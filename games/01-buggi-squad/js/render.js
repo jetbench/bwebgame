@@ -26,17 +26,23 @@
 
   /* ───────── UI 영역 (논리 좌표) ───────── */
   var ui = {
-    mute: function () { return { x: W - 46, y: 14, w: 36, h: 36 }; },
-    home: function () { return { x: W - 84, y: 17, w: 30, h: 30 }; },   // 게임 모음(허브)으로
+    // HUD 1줄: 시간·점수 + 오른쪽 버튼 3개 (집·일시정지·음소거)
+    mute: function () { return { x: W - 36, y: 4, w: 30, h: 30 }; },
+    pause: function () { return { x: W - 70, y: 4, w: 30, h: 30 }; },
+    home: function () { return { x: W - 104, y: 4, w: 30, h: 30 }; },   // 게임 모음(허브)으로
     cards: function (H) {
       var cw = 108, ch = 196, gap = 8, x0 = (W - (cw * 3 + gap * 2)) / 2, y = H * 0.5 - ch / 2 + 10;
       return [0, 1, 2].map(function (i) { return { x: x0 + i * (cw + gap), y: y, w: cw, h: ch }; });
     },
+    reroll: function (H) { return { x: W / 2 - 80, y: H * 0.5 + 124, w: 160, h: 40 }; },
+    energy: function (H) { var y = H * 0.5 - 70; return [{ x: 22, y: y, w: 152, h: 170 }, { x: W - 174, y: y, w: 152, h: 170 }]; },
+    gifts: function (H) { var y = H * 0.5 - 14, w = 104, g = 8, x0 = (W - w * 3 - g * 2) / 2; return [0, 1, 2].map(function (i) { return { x: x0 + i * (w + g), y: y, w: w, h: 86 }; }); },
+    stageArrows: function (H) { var y = H * 0.5 - 4; return [{ x: 60, y: y, w: 50, h: 44 }, { x: W - 110, y: y, w: 50, h: 44 }]; },
     upgrades: function (H) {
       var y = H * 0.5 + 54;
       return { magazine: { x: 24, y: y, w: W - 48, h: 52 }, damage: { x: 24, y: y + 60, w: W - 48, h: 52 } };
     },
-    restart: function (H) { return { x: 60, y: H * 0.5 + 190, w: W - 120, h: 58 }; }
+    restart: function (H) { return { x: 50, y: H * 0.5 + 190, w: W - 100, h: 58 }; }
   };
   function inRect(p, r) { return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
 
@@ -118,7 +124,7 @@
   function drawBlocks(ctx, w, game) {
     ctx.save();
     ctx.beginPath(); ctx.rect(-50, w.ceilY, W + 100, w.H); ctx.clip();
-    var blink = Math.floor(game.clock * 6) % 2 === 0;
+    var blink = Math.floor(game.clock * 6) % 2 === 0, t = game.clock;
     for (var i = 0; i < w.blocks.length; i++) {
       var b = w.blocks[i];
       if (b.y > w.H || b.y + b.h < w.ceilY - 4) continue;
@@ -126,154 +132,38 @@
       var sq = b.squash > 0 ? Math.sin(b.squash / C.squashTime * Math.PI) * C.squashAmount : 0;
       ctx.save();
       ctx.translate(cx, cy);
-      if (b.kind === 'bubble') { drawBubble(ctx, b, sq); ctx.restore(); continue; }
-      ctx.scale(1 + sq, 1 - sq); // 스쿼시: 블록·방울에만
+      if (b.kind === 'boss') G.sprites.boss(ctx, b, t);
+      else G.sprites.block(ctx, b, t, sq);
       var hw = b.w / 2, hh = b.h / 2;
-      var danger = b.y + b.h >= w.dangerY - C.warnDistance;
-      if (b.kind === 'boss') drawBoss(ctx, b, hw, hh, game);
-      else if (b.kind === 'hard') drawHard(ctx, b, hw, hh);
-      else if (b.kind === 'bomb') drawBomb(ctx, b, hw, hh, game);
-      else {
-        var col = G.world.tierColor(b.maxHp);
-        rr(ctx, -hw, -hh + 3, b.w, b.h, 10); ctx.fillStyle = 'rgba(16,21,28,0.22)'; ctx.fill(); // 그림자
-        rr(ctx, -hw, -hh, b.w, b.h, 10); ctx.fillStyle = b.flash > 0 ? '#ffffff' : col; ctx.fill(); // 흰 플래시 (숫자는 위에 그대로)
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -hw + 5, -hh + 4, b.w - 10, 7, 4); ctx.fill();
+      if (b.kind !== 'bubble' && b.kind !== 'boss' && b.y + b.h >= w.dangerY - C.warnDistance && blink) {
         rr(ctx, -hw, -hh, b.w, b.h, 10);
-        ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
-        var hp = Math.ceil(b.hp);
-        text(ctx, '' + hp, 0, 2, hp >= 100 ? 15 : 19, P.ink);
-      }
-      if (danger && blink) {
-        rr(ctx, -hw, -hh, b.w, b.h, 10);
-        ctx.fillStyle = 'rgba(255,59,59,0.35)'; ctx.fill();
+        ctx.fillStyle = 'rgba(255,59,59,0.3)'; ctx.fill();
         ctx.lineWidth = 3; ctx.strokeStyle = P.warn; ctx.stroke();
       }
-      if (b.flash > 0 && b.kind === 'boss') { rr(ctx, -hw, -hh, b.w, b.h, 16); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fill(); }
       ctx.restore();
     }
     ctx.restore();
   }
 
-  function drawBubble(ctx, b, sq) {
-    var r = b.w / 2 + 2, wob = Math.sin(b.wob) * 0.04;
-    var sx = 1 + sq + wob, sy = 1 - sq - wob;
-    // 친구 (크기만 줄임, 비율 유지. 방울 스쿼시는 방울에만)
-    G.sprites.drawAtHead(ctx, 'buka' === b.friend ? 'buka' : 'ybuggi', 0, -6, Math.sin(b.wob * 0.7) * 0.15, 1, 0.62);
-    ctx.save();
-    ctx.scale(sx, sy);
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(200,240,255,0.32)'; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.4, r * 0.22, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
-    if (b.flash > 0) { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill(); }
-    ctx.restore();
-    // HP 뱃지
-    ctx.beginPath(); ctx.arc(r * 0.7, r * 0.7, 10, 0, Math.PI * 2);
-    ctx.fillStyle = P.accent; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
-    text(ctx, '' + Math.ceil(b.hp), r * 0.7, r * 0.7 + 1, 11, '#fff');
-  }
-
-  /* 단단함: 회청 + 리벳 4개 + 맞을수록 금 3단계. 숫자는 흰 글자 */
-  var CRACKS = [
-    [[-0.05, -0.5], [0.08, -0.18], [-0.1, 0.02]],
-    [[0.5, 0.1], [0.18, 0.05], [0.1, 0.3], [-0.12, 0.5]],
-    [[-0.5, -0.12], [-0.22, -0.02], [-0.3, 0.28], [0.05, 0.22]]
-  ];
-  function drawHard(ctx, b, hw, hh) {
-    rr(ctx, -hw, -hh + 3, b.w, b.h, 7); ctx.fillStyle = 'rgba(16,21,28,0.28)'; ctx.fill();
-    rr(ctx, -hw, -hh, b.w, b.h, 7); ctx.fillStyle = b.flash > 0 ? '#ffffff' : C.hardColor; ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)'; rr(ctx, -hw + 4, -hh + 4, b.w - 8, 5, 2.5); ctx.fill();
-    ctx.fillStyle = 'rgba(16,21,28,0.18)'; rr(ctx, -hw + 4, hh - 8, b.w - 8, 4, 2); ctx.fill();
-    // 금 (남은 HP 75% / 50% / 25% 아래에서 한 줄씩)
-    var k = b.hp / b.maxHp, stage = k < 0.25 ? 3 : k < 0.5 ? 2 : k < 0.75 ? 1 : 0;
-    if (stage) {
-      ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      for (var c = 0; c < stage; c++) {
-        var pts = CRACKS[c];
-        ctx.beginPath(); ctx.moveTo(pts[0][0] * b.w, pts[0][1] * b.h);
-        for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0] * b.w, pts[j][1] * b.h);
-        ctx.stroke();
-      }
-    }
-    rr(ctx, -hw, -hh, b.w, b.h, 7); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
-    // 리벳
-    var o = 7;
-    for (var i = 0; i < 4; i++) {
-      var rx = (i % 2 ? 1 : -1) * (hw - o), ry = (i < 2 ? -1 : 1) * (hh - o);
-      ctx.beginPath(); ctx.arc(rx, ry, 3, 0, Math.PI * 2); ctx.fillStyle = '#dfe7f5'; ctx.fill();
-      ctx.lineWidth = 1.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    }
-    var hp = Math.ceil(b.hp);
-    text(ctx, '' + hp, 0, 2, hp >= 100 ? 15 : 18, '#ffffff', 'center', 4);
-  }
-
-  /* 폭발: 빨강 + 도화선, 맞을수록 빨리 깜빡임 (4 → 10Hz) */
-  function drawBomb(ctx, b, hw, hh, game) {
-    var k = Math.max(0, b.hp / b.maxHp);
-    var hz = C.bombBlinkMin + (C.bombBlinkMax - C.bombBlinkMin) * (1 - k);
-    var on = Math.sin(game.clock * hz * Math.PI * 2) > 0.2;
-    rr(ctx, -hw, -hh + 3, b.w, b.h, 12); ctx.fillStyle = 'rgba(16,21,28,0.25)'; ctx.fill();
-    rr(ctx, -hw, -hh, b.w, b.h, 12); ctx.fillStyle = b.flash > 0 ? '#ffffff' : on ? '#ffd23f' : C.bombColor; ctx.fill();
-    if (on) { rr(ctx, -hw + 5, -hh + 5, b.w - 10, b.h - 10, 9); ctx.fillStyle = C.bombColor; ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; rr(ctx, -hw + 6, -hh + 5, b.w - 12, 6, 3); ctx.fill();
-    rr(ctx, -hw, -hh, b.w, b.h, 12); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    // 도화선 아이콘: 오른쪽 위 구석의 둥근 폭탄 + 꼬인 줄 + 불꽃
-    var fx0 = hw - 11, fy0 = -hh + 11;
-    ctx.beginPath(); ctx.arc(fx0, fy0, 6, 0, Math.PI * 2); ctx.fillStyle = P.ink; ctx.fill();
-    ctx.strokeStyle = P.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(fx0 + 3, fy0 - 5); ctx.quadraticCurveTo(fx0 + 9, fy0 - 12, fx0 + 4, fy0 - 15); ctx.stroke();
-    var sp = 2.5 + (on ? 1.5 : 0);
-    ctx.beginPath(); ctx.arc(fx0 + 4, fy0 - 15, sp, 0, Math.PI * 2); ctx.fillStyle = on ? '#ffffff' : '#ffd23f'; ctx.fill();
-    var hp = Math.ceil(b.hp);
-    text(ctx, '' + hp, -2, 4, hp >= 100 ? 15 : 18, '#ffffff', 'center', 4);
-  }
-
-  function drawBoss(ctx, b, hw, hh, game) {
-    rr(ctx, -hw, -hh + 4, b.w, b.h, 16); ctx.fillStyle = 'rgba(16,21,28,0.25)'; ctx.fill();
-    rr(ctx, -hw, -hh, b.w, b.h, 16); ctx.fillStyle = P.danger; ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(ctx, -hw + 8, -hh + 6, b.w - 16, 10, 5); ctx.fill();
-    rr(ctx, -hw, -hh, b.w, b.h, 16); ctx.lineWidth = 3.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    // 화난 눈 (블록이라 모양 자유)
-    var e = Math.sin(game.clock * 3) * 2;
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.ellipse(-36, -10 + e, 12, 14, 0, 0, Math.PI * 2); ctx.ellipse(36, -10 + e, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = P.ink;
-    ctx.beginPath(); ctx.arc(-34, -6 + e, 6, 0, Math.PI * 2); ctx.arc(38, -6 + e, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = P.ink;
-    ctx.beginPath(); ctx.moveTo(-52, -30); ctx.lineTo(-22, -20); ctx.moveTo(52, -30); ctx.lineTo(22, -20); ctx.stroke();
-    // 입 (HP 바는 HUD 아래 전폭)
-    ctx.beginPath(); ctx.moveTo(-26, 26); ctx.quadraticCurveTo(0, 12, 26, 26); ctx.lineWidth = 5; ctx.stroke();
-    // 빛나는 약점면 (×2): 왼쪽 → 위 → 오른쪽 차례로 바뀜. 벽·천장 반사각으로 노린다
-    var pulse = 0.5 + 0.5 * Math.sin(game.clock * 10);
-    var x0, y0, x1, y1;
-    if (b.weak === 'left') { x0 = -hw; y0 = -hh + 8; x1 = -hw; y1 = hh - 8; }
-    else if (b.weak === 'right') { x0 = hw; y0 = -hh + 8; x1 = hw; y1 = hh - 8; }
-    else { x0 = -hw + 10; y0 = -hh; x1 = hw - 10; y1 = -hh; }
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,242,122,' + (0.35 + 0.3 * pulse) + ')'; ctx.lineWidth = 16 + pulse * 6;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = '#fff27a'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    var lx = (x0 + x1) / 2 + (b.weak === 'left' ? -1 : b.weak === 'right' ? 1 : 0) * 1, ly = (y0 + y1) / 2 + (b.weak === 'top' ? -2 : 0);
-    text(ctx, '×2', b.weak === 'left' ? lx + 16 : b.weak === 'right' ? lx - 16 : lx, b.weak === 'top' ? ly + 14 : ly, 13, P.coin, 'center', 4);
-  }
-
   function drawBossBar(ctx, w, game) {
-    var b = w.boss;
+    var b = w.mid || w.boss, name = w.mid ? '왕방울' : '철통 대장';
     if (!b || (b.dead && !w.winning)) return;
     var y = C.hudHeight + 1, h = 12, k = Math.max(0, b.hp / b.maxHp);
     ctx.fillStyle = 'rgba(16,21,28,0.75)'; ctx.fillRect(0, y, W, h);
-    var g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, P.warn); g.addColorStop(1, P.accent);
+    var g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, w.mid ? C.midColor : P.warn); g.addColorStop(1, P.accent);
     ctx.fillStyle = g; ctx.fillRect(2, y + 2, (W - 4) * k, h - 4);
     if (b.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(2, y + 2, (W - 4) * k, h - 4); }
-    text(ctx, '보스 ' + Math.ceil(Math.max(0, b.hp)) + ' / ' + b.maxHp, W / 2, y + h / 2 + 0.5, 9, '#ffffff', 'center', 3);
+    var extra = w.mid && w.mid.state === 'fight' ? '  ·  도망까지 ' + Math.ceil(w.mid.escapeT) + '초' : '';
+    text(ctx, name + ' ' + Math.ceil(Math.max(0, b.hp)) + ' / ' + b.maxHp + extra, W / 2, y + h / 2 + 0.5, 9, '#ffffff', 'center', 3);
   }
 
   /* 보스 등장 연출: 붉은 비네트 + 노란 버기가 깃발 소품을 흔들며 뛰어든다 */
   function drawBossIntro(ctx, w, game, H) {
+    if (w.midIntroT > 0) { // 중간보스 등장: 비네트만 짧게
+      var mk = w.midIntroT / 1.2, mg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
+      mg.addColorStop(0, 'rgba(183,155,255,0)'); mg.addColorStop(1, C.bossVignette);
+      ctx.globalAlpha = Math.min(1, mk * 2); ctx.fillStyle = mg; ctx.fillRect(-view.offsetX / view.scale - 2, 0, view.cssW / view.scale + 4, H); ctx.globalAlpha = 1;
+    }
     if (w.bossIntroT <= 0) return;
     var k = 1 - w.bossIntroT / C.bossIntroTime;   // 0 → 1
     var a = Math.min(1, k * 4, (1 - k) * 3);
@@ -302,6 +192,39 @@
     }
   }
 
+  /* ───────── 적: 예고(빨간 조준 그림자) · 젤리탄 · 중간보스 ───────── */
+  function drawThreats(ctx, w, game) {
+    var t = game.clock, i, b;
+    ctx.lineCap = 'round';
+    // 도화선 푸딩 조준: 몸에서 잠근 지점까지 빨간 그림자 + 바닥 표적
+    for (i = 0; i < w.blocks.length; i++) {
+      b = w.blocks[i];
+      if (b.dead || b.kind !== 'pud' || b.aimT <= 0) continue;
+      var k = 1 - b.aimT / b.aimDur, sx = b.x + b.w / 2, sy = b.y + b.h * 0.6;
+      ctx.strokeStyle = C.aimShadowColor; ctx.lineWidth = 4 + k * 6;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(b.aimX, b.aimY); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.aimX, b.aimY, 22 - k * 8, 0, Math.PI * 2); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,59,59,' + (0.4 + k * 0.5) + ')'; ctx.stroke();
+    }
+    var m = w.mid;
+    if (m && m.aimT > 0 && m.angles) {
+      var mk = 1 - m.aimT / m.aimDur;
+      ctx.strokeStyle = C.aimShadowColor; ctx.lineWidth = 4 + mk * 6;
+      for (i = 0; i < m.angles.length; i++) {
+        var a = m.angles[i];
+        ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * m.r, m.y + Math.sin(a) * m.r); ctx.lineTo(m.x + Math.cos(a) * (m.r + 220 + mk * 200), m.y + Math.sin(a) * (m.r + 220 + mk * 200)); ctx.stroke();
+      }
+    }
+    // 내려찍기 경고: 열 하나가 빨갛게
+    if (w.slam) {
+      var sk = 1 - w.slam.t / w.slam.max, x0 = w.slam.col * w.cell;
+      ctx.fillStyle = 'rgba(255,59,59,' + (0.12 + 0.25 * sk + (Math.floor(t * 10) % 2 ? 0.08 : 0)) + ')';
+      ctx.fillRect(x0, w.boss ? w.boss.y + w.boss.h : w.ceilY, w.cell, w.H);
+      text(ctx, '쾅!', x0 + w.cell / 2, w.feetY - 90, 16 + sk * 6, P.warn, 'center', 4);
+    }
+    if (m) { ctx.save(); ctx.translate(m.x, m.y); G.sprites.mid(ctx, m, t); ctx.restore(); }
+    for (i = 0; i < w.ebullets.length; i++) G.sprites.bullet(ctx, w.ebullets[i], t);
+  }
+
   /* ───────── 조준선 ───────── */
   function drawAim(ctx, w, game) {
     var m = G.world.muzzle(w, w.player.x);
@@ -320,76 +243,6 @@
   }
 
   /* ───────── 공 / 구슬 ───────── */
-  var steelGrad = null, steelCtx = null;
-  function getSteel(ctx) {
-    if (steelGrad && steelCtx === ctx) return steelGrad;
-    // 반지름 1 기준 은색 그라데이션 (공마다 translate+scale 로 재사용: 매 공 새 객체 없음)
-    steelGrad = ctx.createRadialGradient(-0.4, -0.45, 0.05, 0, 0, 1.1);
-    steelGrad.addColorStop(0, '#ffffff'); steelGrad.addColorStop(0.35, '#d7dee8'); steelGrad.addColorStop(0.8, '#8d99ab'); steelGrad.addColorStop(1, '#5d6878');
-    steelCtx = ctx;
-    return steelGrad;
-  }
-
-  /** 공 하나 (게임·카드 미리보기 공용). look 비트: twin 1, drill 2, split 4, bomb 8, steel 16, drillbomb 32, steelsplit 64 */
-  function drawBall(ctx, x, y, r, color, look, t, spin, vx, vy) {
-    var L = G.world.LOOK;
-    ctx.save(); ctx.translate(x, y);
-    if (look) { // 흰 외곽 글로우 (진화 공)
-      ctx.beginPath(); ctx.arc(0, 0, r + 3.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
-    }
-    if (look & L.drill) { // 드릴: 회전하는 꼬리 (진행 반대쪽) + 날
-      var back = (vx || vy) ? Math.atan2(-vy, -vx) : Math.PI / 2;
-      ctx.save(); ctx.rotate(back);
-      ctx.fillStyle = (look & L.drillbomb) ? '#ff9f1c' : '#9aa6b8'; ctx.strokeStyle = P.ink; ctx.lineWidth = 1.2;
-      for (var d = 0; d < 3; d++) {
-        var ph = spin + d * 2.094, off = Math.sin(ph) * r * 0.55;
-        ctx.beginPath(); ctx.moveTo(r * 0.6, off - r * 0.35); ctx.lineTo(r * (2.3 - d * 0.35), off * 0.4); ctx.lineTo(r * 0.6, off + r * 0.35); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
-    }
-    // 몸통
-    var wob = look & L.split;
-    if (wob) { // 분열: 출렁이는 테두리
-      ctx.beginPath();
-      for (var k = 0; k <= 14; k++) {
-        var a = k / 14 * Math.PI * 2, rr2 = r * (1 + 0.16 * Math.sin(a * 5 + t * 9));
-        if (k === 0) ctx.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2); else ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2);
-      }
-      ctx.closePath();
-    } else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); }
-    if (look & L.steel) {
-      ctx.save(); ctx.scale(r, r); ctx.fillStyle = getSteel(ctx); ctx.fill(); ctx.restore();
-    } else if (look & L.bomb) ctx.fillStyle = '#ffd23f', ctx.fill();
-    else { ctx.fillStyle = color; ctx.fill(); }
-    ctx.lineWidth = 1.8; ctx.strokeStyle = P.ink; ctx.stroke();
-    if (look & (L.steel | L.bomb)) { // 주인 공 색 점 (누가 쐈는지)
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2); ctx.fillStyle = (look & L.steel) && (look & L.bomb) ? '#ffd23f' : color; ctx.fill();
-    }
-    if (look & L.bomb) { // 폭발: 금 + 맥박
-      var pr = r + 2.5 + Math.sin(t * 12 + spin) * 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.lineWidth = 1.8; ctx.strokeStyle = '#ff9f1c'; ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.35, r * 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-
-  /* 진화 공은 모양·색·애니 프레임별로 offscreen canvas 에 한 번 구워 drawImage 만 한다 (공 120개 + 파편 최대에서도 가볍게) */
-  var ballCache = {}, BALL_PX = 5, BALL_FRAMES = 6, BALL_HALF = 20; // 논리 반경 6 공 기준, ±20 단위 상자
-  function ballSprite(look, color, f) {
-    var key = look + color + f, c = ballCache[key];
-    if (c) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = BALL_HALF * 2 * BALL_PX;
-    var g = c.getContext('2d');
-    g.scale(BALL_PX, BALL_PX); g.translate(BALL_HALF, BALL_HALF);
-    var ph = f / BALL_FRAMES;
-    drawBall(g, 0, 0, C.ballRadius, color, look, ph * 0.7, ph * 2.094, -1, 0); // 꼬리는 +x 쪽으로 구워 두고 그릴 때 돌린다
-    ballCache[key] = c;
-    return c;
-  }
-
   function drawBalls(ctx, w, game) {
     var balls = w.balls, t = game.clock, L = G.world.LOOK;
     ctx.lineCap = 'round';
@@ -414,12 +267,7 @@
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
         ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.3, 0, Math.PI * 2); ctx.fill();
       } else {
-        var f = Math.floor(t * 8.6 + b.spin) % BALL_FRAMES;
-        var img = ballSprite(b.look, b.color, f), k = b.r / C.ballRadius, hs = BALL_HALF * k;
-        ctx.save(); ctx.translate(b.x, b.y);
-        if (b.look & L.drill) ctx.rotate(Math.atan2(-b.vy, -b.vx));
-        ctx.drawImage(img, -hs, -hs, hs * 2, hs * 2);
-        ctx.restore();
+        G.sprites.bakedBall(ctx, b, t);
       }
     }
   }
@@ -454,9 +302,40 @@
       var q = w.rescues[r];
       G.sprites.draw(ctx, q.kind, q.x, q.y + 20, q.rot);
     }
+    for (var kk = 0; kk < w.knocked.length; kk++) { // 튕겨 나간 친구 (2초 안에 주우면 복귀)
+      var kn = w.knocked[kk];
+      ctx.globalAlpha = kn.t < 0.6 && Math.floor(t * 10) % 2 ? 0.4 : 1;
+      G.sprites.draw(ctx, kn.kind, kn.x, kn.y, kn.landed ? Math.sin(t * 8) * 0.15 : t * 9);
+      ctx.globalAlpha = 1;
+      if (kn.landed) text(ctx, '줍기!', kn.x, kn.y - 58, 11, P.accent, 'center', 3);
+    }
     ctx.fillStyle = 'rgba(16,21,28,0.18)';
     ctx.beginPath(); ctx.ellipse(pl.x, w.feetY + 3, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // 발밑 HP 반원 링
+    var hk = w.hp / w.maxHp;
+    ctx.lineCap = 'round'; ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(16,21,28,0.2)'; ctx.beginPath(); ctx.arc(pl.x, w.feetY + 2, 24, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = hk > 0.4 ? P.buggi : P.accent; ctx.beginPath(); ctx.arc(pl.x, w.feetY + 2, 24, 0.85 * Math.PI - 0.7 * Math.PI * hk, 0.85 * Math.PI); ctx.stroke();
+    // 피격 무적: 투명도 100 ↔ 40% 6회 깜빡임
+    var inv = w.invulnT > 0 && w.lastHitBy, blinkA = inv ? (Math.floor((1 - w.invulnT / C.invulnTime) * 12) % 2 ? 0.4 : 1) : 1;
+    ctx.globalAlpha = blinkA;
     G.sprites.draw(ctx, 'buggi', pl.x, w.feetY, pl.tilt - pl.recoil * 0.05);
+    ctx.globalAlpha = 1;
+    var hy = w.feetY - C.buggiHeight * 0.45;
+    if (w.bubbleShield || w.practice) { // 비눗방울 방패(#8fd3ff 40%, 육각 무늬) / 연습 보호막(흰 점선)
+      var R0 = 40 + Math.sin(t * 3) * 1.5;
+      ctx.beginPath(); ctx.arc(pl.x, hy, R0, 0, Math.PI * 2);
+      if (w.bubbleShield) {
+        ctx.fillStyle = C.shieldColor; ctx.fill();
+        ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.2;
+        for (var hx = -3; hx <= 3; hx++) for (var hy2 = -3; hy2 <= 3; hy2++) {
+          var cx = pl.x + hx * 14 + (hy2 % 2 ? 7 : 0), cy = hy + hy2 * 12;
+          ctx.beginPath(); for (var e = 0; e < 6; e++) { var an = e / 6 * Math.PI * 2; ctx[e ? 'lineTo' : 'moveTo'](cx + Math.cos(an) * 7, cy + Math.sin(an) * 7); } ctx.closePath(); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(pl.x, hy, R0, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(42,143,214,0.8)'; ctx.stroke();
+      } else { ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke(); ctx.setLineDash([]); }
+    }
     // 탄창 표시
     var mag = G.world.magazine(w);
     var n = Math.min(mag, 12), sx = pl.x - (n - 1) * 4;
@@ -525,34 +404,50 @@
     ctx.fillStyle = 'rgba(255,246,229,0.94)';
     ctx.fillRect(0, 0, W, hh);
     ctx.fillStyle = P.ink; ctx.fillRect(0, hh - 2.5, W, 2.5);
-    // 시간 + 보스까지 진행
-    var t = w.t, boss = C.bossAt;
-    text(ctx, fmtTime(t), 12, 20, 20, P.ink, 'left');
-    var bx = 12, by = 36, bw = 118;
-    rr(ctx, bx, by, bw, 9, 4.5); ctx.fillStyle = 'rgba(16,21,28,0.15)'; ctx.fill();
-    rr(ctx, bx, by, Math.max(9, bw * Math.min(1, t / boss)), 9, 4.5); ctx.fillStyle = P.danger; ctx.fill();
-    text(ctx, w.bossSpawned ? '보스!' : '보스까지 ' + fmtTime(boss - t), bx, by + 18, 10, P.ink, 'left', 0, '700');
+    // 1줄: 스테이지·시간 / 점수 / 버튼
+    text(ctx, 'S' + w.stage + '  ' + fmtTime(w.t), 10, 18, 17, P.ink, 'left');
+    var ev = G.stage.nextEvent(w);
+    text(ctx, ev ? ev.name + ' ' + fmtTime(Math.max(0, ev.t)) : '보스전!', 92, 19, 10, ev && ev.name === '중간보스' ? '#7a5cd6' : P.danger, 'left', 0, '800');
+    text(ctx, '' + Math.floor(w.score), 222, 18, 15, P.ink, 'right');
+    text(ctx, '점', 224, 19, 9, '#3a4250', 'left', 0, '800');
+    // 2줄: 하트 세그먼트 바 (찬 칸 #00e07a, 잃은 칸 #ff4f9a 테두리)
+    var n = w.maxHp, segW = Math.min(26, 150 / n), x0 = 10, y = 38;
+    for (var i = 0; i < n; i++) {
+      var fill = Math.max(0, Math.min(1, w.hp - i));
+      rr(ctx, x0 + i * (segW + 3), y, segW, 11, 4);
+      ctx.fillStyle = 'rgba(16,21,28,0.08)'; ctx.fill();
+      if (fill > 0) { ctx.save(); ctx.clip(); ctx.fillStyle = P.buggi; ctx.fillRect(x0 + i * (segW + 3), y, segW * fill, 11); ctx.restore(); }
+      rr(ctx, x0 + i * (segW + 3), y, segW, 11, 4);
+      ctx.lineWidth = fill > 0 ? 1.6 : 2; ctx.strokeStyle = fill > 0 ? P.ink : P.accent; ctx.stroke();
+    }
+    var hx = x0 + n * (segW + 3) + 2;
+    if (w.practice) text(ctx, '연습막', hx, y + 6, 9, '#3a8fd6', 'left', 0, '800');
+    else if (w.cheer) text(ctx, '응원!', hx, y + 6, 9, P.accent, 'left', 0, '900');
     // 레벨 + 경험치
-    var lx = 140;
-    text(ctx, 'Lv ' + (w.level + 1), lx, 20, 15, P.ink, 'left');
-    rr(ctx, lx, by, 98, 9, 4.5); ctx.fillStyle = 'rgba(16,21,28,0.15)'; ctx.fill();
-    rr(ctx, lx, by, Math.max(9, 98 * Math.min(1, w.xp / w.need)), 9, 4.5); ctx.fillStyle = P.xp; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = P.ink; rr(ctx, lx, by, 98, 9, 4.5); ctx.stroke();
-    // 코인 · 파괴 수
-    ctx.beginPath(); ctx.arc(196, 20, 6, 0, Math.PI * 2); ctx.fillStyle = P.coin; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    text(ctx, '' + Math.floor(game.bankCoins + (game.phase === 'play' || game.phase === 'levelup' ? w.coinsRun : 0)), 206, 20, 14, P.ink, 'left');
-    text(ctx, '점수 ' + Math.floor(w.score), 140, 54, 11, P.ink, 'left', 0, '800');
-    // 음소거
+    var lx = 196, lw = W - lx - 10;
+    text(ctx, 'Lv' + (w.level + 1), lx, y + 6, 11, P.ink, 'left');
+    rr(ctx, lx + 34, y + 1, lw - 34, 9, 4.5); ctx.fillStyle = 'rgba(16,21,28,0.15)'; ctx.fill();
+    rr(ctx, lx + 34, y + 1, Math.max(9, (lw - 34) * Math.min(1, w.xp / w.need)), 9, 4.5); ctx.fillStyle = P.xp; ctx.fill();
+    // 3줄: 에너지 바 6px (#ffd36b, 가득 차면 반짝)
+    var ek = Math.min(1, w.energy / w.energyNeed), ey = 53;
+    rr(ctx, 10, ey, W - 20, 6, 3); ctx.fillStyle = 'rgba(16,21,28,0.15)'; ctx.fill();
+    rr(ctx, 10, ey, Math.max(6, (W - 20) * ek), 6, 3); ctx.fillStyle = '#ffd36b'; ctx.fill();
+    if (ek > 0.9 || w.pendingEnergy > 0) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(game.clock * 12); rr(ctx, 10, ey, (W - 20) * ek, 6, 3); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = 1; }
+    rr(ctx, 10, ey, W - 20, 6, 3); ctx.lineWidth = 1.2; ctx.strokeStyle = P.ink; ctx.stroke();
+    // 버튼
     var m = ui.mute();
-    rr(ctx, m.x, m.y, m.w, m.h, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
-    drawSpeaker(ctx, m.x + m.w / 2, m.y + m.h / 2, G.audio.isMuted());
-    if (w.combo >= 3) text(ctx, '×' + w.combo, W - 10, 56, 13, P.accent, 'right', 4);
+    rr(ctx, m.x, m.y, m.w, m.h, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
+    ctx.save(); ctx.translate(m.x + m.w / 2, m.y + m.h / 2); ctx.scale(0.8, 0.8); drawSpeaker(ctx, 0, 0, G.audio.isMuted()); ctx.restore();
+    var pz = ui.pause();
+    rr(ctx, pz.x, pz.y, pz.w, pz.h, 9); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
+    ctx.fillStyle = P.ink; ctx.fillRect(pz.x + 10, pz.y + 9, 4, 12); ctx.fillRect(pz.x + 17, pz.y + 9, 4, 12);
+    if (w.combo >= 3) text(ctx, '×' + w.combo, W - 10, hh + 26, 13, P.accent, 'right', 4);
     drawHome(ctx, game);
   }
 
   /** 허브로 돌아가는 작은 집 버튼. 판 도중에는 두 번 눌러야 나간다 */
   function drawHome(ctx, game) {
-    var r = ui.home(), cx = r.x + r.w / 2, cy = r.y + r.h / 2, armed = game.homeArmT > 0;
+    var r = ui.home(), cx = r.x + r.w / 2, cy = r.y + r.h / 2 + 1, armed = game.homeArmT > 0;
     rr(ctx, r.x, r.y, r.w, r.h, 9); ctx.fillStyle = armed ? P.accent : '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
     ctx.fillStyle = armed ? '#fff' : P.ink;
     ctx.beginPath(); ctx.moveTo(cx - 8, cy - 1); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 8, cy - 1); ctx.closePath(); ctx.fill();
@@ -674,24 +569,24 @@
     var L = G.world.LOOK, look = c.look || 0, r = 11;
     var col = C.buggiBallColor;
     if (c.id === 'multi' && c.lv === 0) { // 공 +1: 공 두 개
-      drawBall(ctx, x - 9, y + 3, r * 0.8, col, look, t, t * 14, 0, -1);
-      drawBall(ctx, x + 9, y - 3, r * 0.8, col, look, t, t * 14 + 1, 0, -1);
+      G.sprites.ball(ctx, x - 9, y + 3, r * 0.8, col, look, t, t * 14, 0, -1);
+      G.sprites.ball(ctx, x + 9, y - 3, r * 0.8, col, look, t, t * 14 + 1, 0, -1);
       return;
     }
     if (look & L.twin) {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 11, y + 3); ctx.lineTo(x + 11, y - 3); ctx.stroke();
-      drawBall(ctx, x - 11, y + 3, r * 0.75, col, look, t, t * 14, 0, -1);
-      drawBall(ctx, x + 11, y - 3, r * 0.75, col, look, t, t * 14 + 1, 0, -1);
+      G.sprites.ball(ctx, x - 11, y + 3, r * 0.75, col, look, t, t * 14, 0, -1);
+      G.sprites.ball(ctx, x + 11, y - 3, r * 0.75, col, look, t, t * 14 + 1, 0, -1);
       return;
     }
     if (c.id === 'pierce' && c.lv === 0 && !(look & L.drill)) { // 관통: 공이 블록을 뚫는 그림
       rr(ctx, x - 5, y - 13, 10, 26, 3); ctx.fillStyle = P.cream; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
-      drawBall(ctx, x + 2, y, r * 0.85, col, look, t, t * 14, -1, 0);
+      G.sprites.ball(ctx, x + 2, y, r * 0.85, col, look, t, t * 14, -1, 0);
       return;
     }
     if (c.id === 'split' && c.lv === 0 && !(look & L.split)) {
-      drawBall(ctx, x - 4, y + 4, r * 0.85, col, look, t, 0, 0, -1);
-      drawBall(ctx, x + 12, y - 9, r * 0.55, col, look, t, 0, 0, -1);
+      G.sprites.ball(ctx, x - 4, y + 4, r * 0.85, col, look, t, 0, 0, -1);
+      G.sprites.ball(ctx, x + 12, y - 9, r * 0.55, col, look, t, 0, 0, -1);
       return;
     }
     if (c.id === 'explode' && c.lv === 0 && !(look & L.bomb)) {
@@ -701,7 +596,7 @@
       ctx.strokeStyle = 'rgba(16,21,28,0.35)'; ctx.lineWidth = 2;
       for (var s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(x - 22 + s * 4, y + 6 - s * 6); ctx.lineTo(x - 13 + s * 4, y + 6 - s * 6); ctx.stroke(); }
     }
-    drawBall(ctx, x, y, r * (look ? 1.2 : 1.1), col, look, t, t * 14, 0, 1);
+    G.sprites.ball(ctx, x, y, r * (look ? 1.2 : 1.1), col, look, t, t * 14, 0, 1);
   }
 
   function wrapText(ctx, s, x, y, maxW, size, lh) {
@@ -715,44 +610,129 @@
     for (var j = 0; j < lines.length; j++) text(ctx, lines[j], x, y + j * lh, size, '#3a4250', 'center', 0, '600');
   }
 
+  function drawEnergy(ctx, w, game, H) {
+    dim(ctx, H, 0.5);
+    var k = Math.min(1, game.energyT / 0.25), er = ui.energy(H);
+    text(ctx, '에너지 가득!', W / 2, er[0].y - 46, 30 * (0.7 + 0.3 * k), '#ffd36b', 'center', 6);
+    text(ctx, '공격? 방어?', W / 2, er[0].y - 16, 15, '#ffffff', 'center', 4);
+    var opts = [
+      { icon: '⚔', name: '창', l1: '스킬 1개 +1레벨', l2: '(없으면 화력 +15%)', col: '#ffd36b' },
+      { icon: '🛡', name: '방패', l1: '하트 1칸 회복', l2: '+ 비눗방울 방패', col: '#8fd3ff' }
+    ];
+    for (var i = 0; i < 2; i++) {
+      var r = er[i], o = opts[i], chosen = game.energyResult && game.energyResult.kind === (i ? 'shield' : 'spear');
+      var pop = Math.min(1, Math.max(0, (game.energyT - i * 0.06) / 0.18)), sc = (0.6 + 0.4 * pop) * (chosen ? 1.08 : 1);
+      ctx.save(); ctx.translate(r.x + r.w / 2, r.y + r.h / 2); ctx.scale(sc, sc); ctx.globalAlpha = game.energyResult && !chosen ? 0.35 : pop;
+      rr(ctx, -r.w / 2, -r.h / 2 + 5, r.w, r.h, 18); ctx.fillStyle = 'rgba(16,21,28,0.35)'; ctx.fill();
+      rr(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 18); ctx.fillStyle = P.cream; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r.h / 2 + 50, 32, 0, Math.PI * 2); ctx.fillStyle = o.col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
+      text(ctx, o.icon, 0, -r.h / 2 + 52, 30, P.ink, 'center', 0);
+      text(ctx, o.name, 0, 16, 20, P.ink);
+      text(ctx, o.l1, 0, 42, 12, '#3a4250', 'center', 0, '800');
+      text(ctx, o.l2, 0, 60, 11, '#3a4250', 'center', 0, '700');
+      ctx.restore();
+    }
+    if (game.energyResult) text(ctx, game.energyResult.text, W / 2, er[0].y + er[0].h + 34, 20, P.accent, 'center', 5);
+    else text(ctx, '하트 ' + (Math.round(w.hp * 10) / 10) + ' / ' + w.maxHp, W / 2, er[0].y + er[0].h + 34, 14, '#ffffff', 'center', 4);
+  }
+
+  var REASON = { pud: '도화선 푸딩의 젤리탄', mid: '왕방울의 부채꼴 젤리탄', slam: '철통 대장 내려찍기' };
+  function reasonText(w) {
+    var r = w.overBy || '';
+    if (r === 'line:boss') return '철통 대장이 바닥선에 닿았어';
+    if (r.indexOf('line:') === 0) return '바닥선에 닿은 ' + (C.monsterNames[r.slice(5)] || '몬스터') + ' (하트 0)';
+    return (REASON[r] || '공격') + ' (하트 0)';
+  }
+
   function drawOver(ctx, w, game, H) {
+    if (game.phase === 'over') { drawGift(ctx, w, game, H); return; }
     dim(ctx, H, 0.45);
     var k = Math.min(1, game.overClock / 0.3);
     var top = H * 0.5 - 250;
     ctx.save(); ctx.translate(0, (1 - k) * 40); ctx.globalAlpha = k;
     rr(ctx, 14, top, W - 28, 520, 22); ctx.fillStyle = P.cream; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
-    var cleared = game.phase === 'clear';
-    text(ctx, cleared ? '보스 격파! 클리어!' : '와르르… 막혔다!', W / 2, top + 34, 24, cleared ? P.accent : P.ink);
-    // 버기 (+ 친구들)
-    G.sprites.draw(ctx, 'buggi', W / 2, top + 112, Math.sin(game.clock * 3) * 0.08);
-    for (var i = 0; i < w.friends.length; i++) G.sprites.draw(ctx, w.friends[i].kind, W / 2 + (i % 2 ? -1 : 1) * (40 + Math.floor(i / 2) * 32), top + 112, Math.sin(game.clock * 3 + i) * 0.08, 1, 0.8);
-    // 기록 = 점수 (파괴 + 클리어 보너스 + 남은 시간 보너스). 게임오버/클리어 같은 기준
+    var res = game.endRes || {};
+    text(ctx, '스테이지 ' + w.stage + ' 클리어!', W / 2, top + 32, 24, P.accent);
+    G.sprites.draw(ctx, 'buggi', W / 2, top + 106, Math.sin(game.clock * 3) * 0.08);
+    for (var i = 0; i < w.friends.length; i++) G.sprites.draw(ctx, w.friends[i].kind, W / 2 + (i % 2 ? -1 : 1) * (40 + Math.floor(i / 2) * 32), top + 106, Math.sin(game.clock * 3 + i) * 0.08, 1, 0.8);
     var sp = w.scoreParts, nb = game.newBest;
-    text(ctx, '점수 ' + game.lastScore, W / 2, top + 134, 24, cleared ? P.accent : P.ink);
-    text(ctx, '파괴 ' + sp.destroy + ' + 클리어 ' + sp.clear + ' + 시간 ' + sp.time, W / 2, top + 156, 11, '#3a4250', 'center', 0, '700');
-    text(ctx, fmtTime(game.lastTime) + '  ·  블록 ' + w.destroyed + '개  ·  진화 ' + (w.evolutions + w.fusions) + '회', W / 2, top + 172, 11, '#3a4250', 'center', 0, '700');
-    text(ctx, (nb ? '★ 새 최고 점수! ' : '최고 점수 ') + game.best, W / 2, top + 191, 15, nb ? P.accent : '#3a4250');
-    // 다음 목표
-    var goal;
-    if (!nb && game.best > game.lastScore) goal = '최고까지 ' + (game.best - game.lastScore) + '점!';
-    else if (cleared) goal = '다음 목표: 더 빨리 깨서 시간 보너스!';
-    else if (game.lastTime < C.bossAt) goal = '다음 목표: 보스까지 ' + (C.bossAt - game.lastTime) + '초 더!';
-    else goal = '다음 목표: 보스 격파 +' + C.scoreClear + '!';
-    rr(ctx, 30, top + 204, W - 60, 32, 16); ctx.fillStyle = P.accent; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    text(ctx, goal, W / 2, top + 220, 15, '#fff', 'center', 4);
-    // 코인 + 영구 강화
-    text(ctx, '+' + Math.floor(game.runCoins) + ' 코인  (보유 ' + Math.floor(game.bankCoins) + ')', W / 2, top + 250, 15, '#8a6a00');
+    text(ctx, '점수 ' + game.lastScore + (nb ? '  ★ 최고!' : ''), W / 2, top + 128, 20, nb ? P.accent : P.ink);
+    text(ctx, '파괴 ' + sp.destroy + ' + 클리어 ' + sp.clear + ' + 시간 ' + sp.time + '  ·  ' + fmtTime(game.lastTime), W / 2, top + 150, 10, '#3a4250', 'center', 0, '700');
+    text(ctx, res.unlockedNow ? '스테이지 ' + res.unlockedNow + ' 열림!' : '최고 점수 ' + game.best, W / 2, top + 176, 15, res.unlockedNow ? '#7a5cd6' : '#3a4250');
+    // 스테이지 선택
+    var ar = ui.stageArrows(H), sel = G.meta.selected(), un = G.meta.unlocked();
+    for (var a = 0; a < 2; a++) {
+      var r = ar[a], on = a ? sel < un : sel > 1;
+      rr(ctx, r.x, r.y, r.w, r.h, 12); ctx.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,0.4)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = on ? P.ink : 'rgba(16,21,28,0.3)'; ctx.stroke();
+      text(ctx, a ? '▶' : '◀', r.x + r.w / 2, r.y + r.h / 2 + 1, 18, on ? P.ink : 'rgba(16,21,28,0.3)');
+    }
+    text(ctx, '스테이지 ' + sel, W / 2, ar[0].y + 16, 20, P.ink);
+    text(ctx, '몬스터 HP ×' + Math.pow(C.stageHpGrowth, sel - 1).toFixed(2), W / 2, ar[0].y + 36, 10, '#3a4250', 'center', 0, '700');
+    text(ctx, '+' + Math.floor(game.runCoins) + ' 코인  (보유 ' + Math.floor(game.bankCoins) + ')', W / 2, ar[0].y + 54, 12, '#8a6a00');
     var ups = ui.upgrades(H);
+    ups.magazine.y += 18; ups.damage.y += 18;
     drawUpgrade(ctx, ups.magazine, 'magazine', game, '●', '시작 연사량 +1');
     drawUpgrade(ctx, ups.damage, 'damage', game, '⚔', '공 공격력 +1');
     var rs = ui.restart(H);
+    bigButton(ctx, rs, '다음 판!', P.buggi, game);
+    ctx.restore();
+  }
+
+  function bigButton(ctx, rs, label, color, game) {
     var pulse = 1 + Math.sin(game.clock * 5) * 0.03;
     ctx.save(); ctx.translate(rs.x + rs.w / 2, rs.y + rs.h / 2); ctx.scale(pulse, pulse);
     rr(ctx, -rs.w / 2, -rs.h / 2 + 4, rs.w, rs.h, 18); ctx.fillStyle = 'rgba(16,21,28,0.3)'; ctx.fill();
-    rr(ctx, -rs.w / 2, -rs.h / 2, rs.w, rs.h, 18); ctx.fillStyle = P.buggi; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
-    text(ctx, '탭해서 다시!', 0, 1, 22, '#fff', 'center', 5);
+    rr(ctx, -rs.w / 2, -rs.h / 2, rs.w, rs.h, 18); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
+    text(ctx, label, 0, 1, 22, '#fff', 'center', 5);
+    ctx.restore();
+  }
+
+  /* 실패 화면: "GAME OVER" 대신 크림 배경 "다음 판 선물!" — 노란 버카가 선물상자를 건넨다 (3번 흔들림 → 1.2초에 열림) */
+  function drawGift(ctx, w, game, H) {
+    var bg = -view.offsetX / view.scale - 2;
+    ctx.globalAlpha = Math.min(1, game.overClock / 0.25);
+    ctx.fillStyle = P.cream; ctx.fillRect(bg, 0, view.cssW / view.scale + 4, H);
+    ctx.globalAlpha = 1;
+    var res = game.endRes || {}, top = H * 0.5 - 270, oc = game.overClock;
+    var gifted = !!res.gifts;
+    text(ctx, gifted ? '다음 판 선물!' : '조금만 더 버티면 선물!', W / 2, top + 28, 26, P.accent);
+    text(ctx, reasonText(w), W / 2, top + 58, 13, '#3a4250', 'center', 0, '800');
+    text(ctx, '점수 ' + game.lastScore + '  ·  ' + fmtTime(game.lastTime) + '  ·  최고 ' + game.best, W / 2, top + 80, 12, P.ink, 'center', 0, '800');
+    // 노란 버카 + 선물상자 (버카 몸은 그대로, 상자는 소품)
+    var bx = W / 2 - 50, by = top + 196;
+    G.sprites.draw(ctx, 'buka', bx, by, Math.sin(game.clock * 3) * 0.06);
+    var gx = W / 2 + 26, gy = by - 30, open = gifted && oc > 1.2, shake = !open && oc > 0.2 ? Math.sin(oc * 30) * 0.25 * (Math.floor(oc / 0.33) % 2 ? 1 : 0) : 0;
+    ctx.save(); ctx.translate(gx, gy); ctx.rotate(shake);
+    rr(ctx, -26, -18, 52, 40, 6); ctx.fillStyle = gifted ? P.accent : '#b79bff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
+    ctx.fillStyle = '#ffd36b'; ctx.fillRect(-5, -18, 10, 40);
+    ctx.save(); if (open) { ctx.translate(-30, -16); ctx.rotate(-0.6); ctx.translate(30, 16); ctx.translate(0, -6); }
+    rr(ctx, -30, -28, 60, 12, 4); ctx.fillStyle = gifted ? '#ff7ab3' : '#c9b6ff'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd36b'; ctx.fillRect(-5, -28, 10, 12);
     ctx.restore();
     ctx.restore();
+    if (open && gifted && oc < 2) G.fx.sparks(gx, gy - 20, '#ffd36b', 1);
+    var y2 = top + 226;
+    if (!gifted) {
+      text(ctx, '1:30 넘게 버티면 다음 판 선물을 받아요', W / 2, y2, 13, '#3a4250', 'center', 0, '800');
+      text(ctx, '(이번 판 ' + fmtTime(game.lastTime) + ')', W / 2, y2 + 20, 12, '#3a4250', 'center', 0, '700');
+    } else if (open) {
+      text(ctx, '연속 ' + res.tier + '번째 도전 선물 — 하나 골라요', W / 2, y2, 13, P.ink, 'center', 0, '800');
+      var gr = ui.gifts(H), ch = res.choice || 0;
+      for (var i = 0; i < gr.length; i++) {
+        var r = gr[i], g = res.gifts[i], on = i === ch;
+        rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = on ? '#fff0f7' : '#ffffff'; ctx.fill(); ctx.lineWidth = on ? 3.5 : 2; ctx.strokeStyle = on ? P.accent : P.ink; ctx.stroke();
+        text(ctx, g.icon, r.x + r.w / 2, r.y + 22, 20, on ? P.accent : P.ink);
+        text(ctx, g.name, r.x + r.w / 2, r.y + 50, 13, P.ink, 'center', 0, '900');
+        text(ctx, g.desc, r.x + r.w / 2, r.y + 69, 10, '#3a4250', 'center', 0, '700');
+      }
+      var extras = [];
+      if (res.pending.rerolls) extras.push('🍀 럭키 재뽑기 ×' + res.pending.rerolls);
+      if (res.pending.cheer) extras.push('응원 버프: 받는 피해 −10%, 몬스터 HP −15%');
+      if (res.pending.revenge) extras.push('복수대: 구한 친구가 처음부터 합류');
+      for (var e = 0; e < extras.length; e++) text(ctx, '+ ' + extras[e], W / 2, gr[0].y + gr[0].h + 18 + e * 17, 11, '#7a5cd6', 'center', 0, '800');
+    }
+    var rs = ui.restart(H);
+    if (game.overClock > C.restartDelay) bigButton(ctx, rs, gifted ? '선물 들고 다시!' : '다시!', P.accent, game);
   }
 
   function drawUpgrade(ctx, r, key, game, icon, label) {
@@ -792,16 +772,24 @@
     if (game.phase === 'play') drawAim(ctx, w, game);
     drawOrbs(ctx, w);
     drawBalls(ctx, w, game);
+    drawThreats(ctx, w, game);
     drawSquad(ctx, w, game);
     drawParticles(ctx);
     drawPopups(ctx);
     drawHud(ctx, w, game);
     drawBossBar(ctx, w, game);
     drawBossIntro(ctx, w, game, H);
-    if (w.bossWarnT > 0 && Math.floor(game.clock * 5) % 2 === 0) text(ctx, '⚠ 보스 블록 등장! ⚠', W / 2, H * 0.38, 26, P.danger, 'center', 6);
+    if (w.bossWarnT > 0 && Math.floor(game.clock * 5) % 2 === 0) text(ctx, '⚠ 철통 대장 등장! ⚠', W / 2, H * 0.38, 26, P.danger, 'center', 6);
+    if (w.midIntroT > 0 && Math.floor(game.clock * 5) % 2 === 0) text(ctx, '⚠ 중간보스 왕방울! ⚠', W / 2, H * 0.42, 24, '#7a5cd6', 'center', 6);
+    if (w.hurtT > 0) { // 피격: 화면 가장자리 #ff4f9a 비네트 20%
+      var hg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+      hg.addColorStop(0, 'rgba(255,79,154,0)'); hg.addColorStop(1, C.hurtVignette);
+      ctx.globalAlpha = w.hurtT / C.hurtVignetteTime; ctx.fillStyle = hg; ctx.fillRect(-view.offsetX / view.scale - 2, 0, view.cssW / view.scale + 4, H); ctx.globalAlpha = 1;
+    }
     if (fx.flashScreen > 0) { ctx.globalAlpha = Math.min(0.6, fx.flashScreen * 3); dim(ctx, H, 0); ctx.fillStyle = fx.flashColor; ctx.fillRect(-view.offsetX / view.scale - 2, 0, view.cssW / view.scale + 4, H); ctx.globalAlpha = 1; }
     if (game.phase === 'play' && game.onboardStart >= 0) drawOnboarding(ctx, w, game);
     if (game.phase === 'levelup') drawCards(ctx, w, game, H);
+    if (game.phase === 'energy') drawEnergy(ctx, w, game, H);
     if (game.phase === 'over' || game.phase === 'clear') drawOver(ctx, w, game, H);
     if (game.homeArmT > 0) {
       var hr = ui.home();

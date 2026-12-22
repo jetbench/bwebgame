@@ -6,9 +6,9 @@ window.BUGGI_GAMES = [
     status: 'live',
     title: '와르르 버기 스쿼드',
     titleEn: 'Buggi Crash Squad',
-    desc: '내려오는 숫자 블록 벽을 공으로 와르르! 친구를 구하고 진화 공을 합성해 2:30 보스를 깨자.',
-    tags: ['공 튕기기', '빌드 성장', '세로 화면', '터치'],
-    version: 'v0.2',
+    desc: '내려오는 젤리 몬스터를 공으로 와르르! 하트 5칸으로 젤리탄을 피하고, 중간보스 왕방울과 철통 대장을 깨서 다음 스테이지로.',
+    tags: ['공 튕기기', '몬스터', '스테이지', '터치'],
+    version: 'v0.3',
     playtime: '한 판 약 3분',
     href: 'games/01-buggi-squad/index.html',
     preview: 'buggi-squad'

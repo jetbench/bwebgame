@@ -54,7 +54,6 @@ G.CONFIG = {
   fallSpeedStart: 9,        // 하강 속도 (논리단위/초)
   fallSpeedPerMin: 6,       // 분당 증가
   fallCatchup: 4.0,         // 벽이 멀리 있으면 이 배율로 빨리 내려옴
-  fallDangerMul: 0.45,      // 가장 낮은 블록이 경고 구역(위험선 위 warnDistance)에 들어오면 하강 ×0.45
   catchupLine: 0.42,        // 가장 낮은 블록이 이 높이(화면 비율)보다 위면 빨리 내려옴
   hpStart: 2,
   hpPerSec: 0.15,
@@ -187,8 +186,97 @@ G.CONFIG = {
     coins: 'buggicrash_coins',
     upgrades: 'buggicrash_upgrades',
     mute: 'buggicrash_mute',
-    onboard: 'buggicrash_onboard'
+    onboard: 'buggicrash_onboard',
+    stage: 'buggicrash_stage',          // 열린 최고 스테이지
+    stageSel: 'buggicrash_stage_sel',   // 고른 스테이지
+    failStreak: 'buggicrash_failStreak',// {stage, n} 같은 스테이지 연속 실패
+    pendingItem: 'buggicrash_pendingItem', // 다음 1판 선물
+    runs: 'buggicrash_runs'             // 지금까지 판 수 (연습 보호막)
   },
+
+  /* ── v0.3 몬스터 (칸에 고정, 자유 이동 없음) ── */
+  monsterColors: { mol: '#ff9ec4', can: '#8a9bb8', wing: '#3fe0c0', pud: '#ff5a3c' },
+  monsterNames: { mol: '몰랑이', can: '깡통이', wing: '날개사탕', pud: '도화선 푸딩', hard: '단단한 상자', bomb: '폭발 상자', boss: '철통 대장', mid: '왕방울' },
+  monsterNum: '#fff6e5',    // 배 숫자 색
+  monsterShrink: 0.2,       // HP가 줄수록 몸이 최대 20% 작아짐
+  canHpMul: 2,
+  wingHpMul: 0.5,
+  canChance: 0.18,          // 몬스터 중 깡통이 비율
+  wingChance: 0.22,         // 몬스터 중 날개사탕 비율
+  shooterBase: 0.10,        // 사수(도화선 푸딩) 비율: 스테이지1 10%, +5%/스테이지, 최대 35%
+  shooterPerStage: 0.05,
+  shooterMax: 0.35,
+  firstShooterAt: 8,        // 첫 사수가 반드시 나오는 시간
+
+  /* ── 적 공격 (공정성 규칙) ── */
+  shootInterval: 3,         // 같은 푸딩이 3초마다
+  shootTelegraph: 0.7,      // 모든 공격 예고 ≥ 0.6초 (빨간 조준 그림자)
+  shootMinGap: 1.0,         // 같은 몬스터 다음 공격까지 ≥ 1초
+  maxEnemyBullets: 4,       // 화면의 적 탄 최대 (사수 탄)
+  bulletSpeedBase: 140,     // 젤리탄 속도 = 140 + 10 × 스테이지
+  bulletSpeedPerStage: 10,
+  bulletSpeedCapK: 0.6,     // 탄속 상한 = 버기 이동속도(keyMoveSpeed) × 0.6
+  bulletRadius: 7,
+  aimShadowColor: 'rgba(255,59,59,0.35)',
+
+  /* ── 버기 하트 ── */
+  heartsStart: 5,
+  heartsMax: 7,
+  bulletDamage: 1,
+  lineDamage: 2,            // 위험선에 닿은 몬스터: 하트 2칸 (그 몬스터는 사라짐, 즉사 없음)
+  slamDamage: 2,
+  hitRadiusK: 0.6,          // 피격 판정 = 스프라이트(반지름 = 키의 절반)의 60% 원
+  invulnTime: 1.0,          // 피격 후 무적 (투명도 100↔40% 6회 깜빡임)
+  hurtVignette: 'rgba(255,79,154,0.2)',
+  hurtVignetteTime: 0.25,
+  hurtShake: 4,
+  hurtShakeTime: 0.12,
+  friendKnockTime: 2,       // 친구 방패: 튕겨 나간 친구를 2초 안에 다시 주우면 복귀
+  practiceRuns: 2,          // 첫 2판 연습 보호막 (받는 피해 1회 무효)
+  touchLift: 40,            // 터치 기기: 버기를 40 위에 그려 엄지에 가리지 않게
+  touchDangerLift: 30,
+
+  /* ── 스테이지 타임라인 (한 판 = 스테이지 1개) ── */
+  waveAEnd: 70,             // 0:00~1:10 웨이브 A
+  midAt: 75,                // 1:15 중간보스 (10초 전 경고)
+  midWarn: 10,
+  waveBDensity: 1.4,        // 웨이브 B 몬스터 밀도 +40%
+  waveBEnd: 145,            // ~2:25 웨이브 B, 2:30 최종보스 (bossAt)
+  stageHpGrowth: 1.15,      // 스테이지 n: 몬스터 HP ×1.15^(n−1)
+  stageFallBase: 9,         // 스테이지 n: 하강 속도 9 + n
+  maxStage: 20,
+
+  /* ── 중간보스 왕방울 ── */
+  midColor: '#b79bff',
+  midRadiusK: 0.2,          // 지름 = 화면 폭 40%
+  midHpSeconds: 8,          // HP = 최근 30초 초당 피해 × 8초 (600~2500)
+  midHpMin: 600,
+  midHpMax: 2500,
+  midFanEvery: 4,           // 4초마다 부채꼴 젤리탄 5발 (예고)
+  midFanCount: 5,
+  midFanSpreadDeg: 48,
+  midSummonEvery: 8,        // 8초마다 몰랑이 2마리 소환
+  midWeakMul: 2,            // 등(위쪽) 약점: 천장 반사로 맞히면 ×2
+  midEscapeTime: 20,        // 20초 안에 못 잡으면 도망 + 벽 1줄 추가
+  midEnergy: 10,
+  scoreMid: 1500,
+
+  /* ── 최종보스 철통 대장 ── */
+  slamEvery: 6,             // 내려찍기: 열 1개를 1초 경고 후 2칸 피해
+  slamWarn: 1.0,
+
+  /* ── 에너지 (몬스터만 1개 드롭, 중간보스 10) ── */
+  energyNeeds: [20, 25, 30],// 20 → 25 → 30 (이후 30) 마다 ⚔창 / 🛡방패 2택
+  energyDropChance: 0.19,   // 몬스터 한 마리가 에너지 1개를 떨굴 확률 (한 판 몬스터 ~900마리 → 4~6번)
+  energyFireMul: 1.15,      // 창: 올릴 스킬이 없으면 화력 +15%
+  shieldColor: 'rgba(143,211,255,0.4)',
+
+  /* ── 실패 보상 (다음 1판에만) ── */
+  failMinTime: 90,          // 1:30 이상 버틴 판만 실패로 인정 (그 전엔 보상 0)
+  luckyRerolls: 2,
+  cheerDamageMul: 0.9,      // 응원 버프: 받는 피해 −10%
+  cheerHpMul: 0.85,         //            몬스터 HP −15%
+  magnetDist: 70,
 
   /* ── 팔레트 ── */
   palette: {
