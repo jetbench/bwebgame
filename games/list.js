@@ -15,6 +15,19 @@ window.BUGGI_GAMES = [
   },
   {
     no: 2,
+    status: 'live',
+    title: '버기 블록 레이드',
+    titleEn: 'Buggi Block Raid',
+    desc: '조각을 놓아 줄을 지우면 그 색이 공격·방어·회복! 몬스터의 예고를 읽고 5층 보스까지.',
+    tags: ['블록 퍼즐', '턴제 전투', '부적 빌드', '한 손'],
+    version: 'v0.1',
+    playtime: '한 판 약 3분',
+    href: 'games/02-block-raid/index.html',
+    preview: 'block-raid',
+    thumb: 'games/02-block-raid/assets/thumb.svg'
+  },
+  {
+    no: 3,
     status: 'soon',
     title: '곧 공개',
     desc: '버기의 다음 놀이를 만들고 있어요.',
