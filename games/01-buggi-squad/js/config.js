@@ -178,6 +178,7 @@ G.CONFIG = {
     damage: { name: '공 공격력', max: 5, costs: [80, 200, 400, 650, 950] }
   },
   restartDelay: 0.6,
+  hubUrl: '../../index.html', // 게임 모음(허브). 상대 경로라 file:// 과 GitHub Pages(/bwebgame/) 둘 다 동작
   onboardTime: 3,
 
   /* ── 저장 키 ── */

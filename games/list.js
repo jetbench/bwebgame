@@ -1,0 +1,24 @@
+/* 게임 목록 (허브가 읽는다). fetch/JSON 대신 일반 script 라서 file:// 로 열어도 동작한다.
+ * 새 게임 추가: games/NN-이름/ 폴더를 만들고 아래 배열에 한 줄 추가. 경로는 모두 상대 경로. */
+window.BUGGI_GAMES = [
+  {
+    no: 1,
+    status: 'live',
+    title: '와르르 버기 스쿼드',
+    titleEn: 'Buggi Crash Squad',
+    desc: '내려오는 숫자 블록 벽을 공으로 와르르! 친구를 구하고 진화 공을 합성해 2:30 보스를 깨자.',
+    tags: ['공 튕기기', '빌드 성장', '세로 화면', '터치'],
+    version: 'v0.2',
+    playtime: '한 판 약 3분',
+    href: 'games/01-buggi-squad/index.html',
+    preview: 'buggi-squad'
+  },
+  {
+    no: 2,
+    status: 'soon',
+    title: '곧 공개',
+    desc: '버기의 다음 놀이를 만들고 있어요.',
+    tags: [],
+    preview: 'soon'
+  }
+];

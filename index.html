@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8fd3ff">
+<meta name="description" content="버기 게임랜드 — 버기와 친구들의 작은 브라우저 게임 모음. 설치 없이 바로 플레이.">
+<link rel="icon" href="games/01-buggi-squad/assets/buggi.svg" type="image/svg+xml">
+<title>버기 게임랜드 · Buggi Gameland</title>
+<style>
+  :root {
+    --ink: #10151c; --cream: #fff6e5; --sky: #8fd3ff; --lav: #c9b6ff; --pink: #ff4f9a;
+    --buggi: #00e07a; --coin: #ffd23f; --sub: #4a5262; --radius: 24px;
+    --font: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  html { background: #c9b6ff; }
+  body {
+    font-family: var(--font); color: var(--ink);
+    background: linear-gradient(180deg, var(--sky) 0%, #b4c4ff 45%, var(--lav) 100%) fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* 둥둥 떠다니는 젤리 방울 (장식) */
+  .bubbles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .bubbles i { position: absolute; border-radius: 50%; background: rgba(255,255,255,.22); animation: rise linear infinite; }
+  @keyframes rise { from { transform: translateY(110vh); } to { transform: translateY(-20vh); } }
+
+  .wrap { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 48px; }
+
+  header.hero {
+    display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center;
+    margin: 12px 0 30px; padding: 22px 26px;
+    background: rgba(255,246,229,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 3px solid var(--ink); border-radius: calc(var(--radius) + 6px);
+    box-shadow: 0 6px 0 rgba(16,21,28,.85), 0 24px 48px -24px rgba(40,30,120,.45);
+  }
+  .mascot { width: 104px; height: 124px; position: relative; }
+  .mascot img { width: 100%; height: 100%; object-fit: contain; animation: bob 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 0 rgba(16,21,28,.18)); }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+  h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
+  h1 .en { display: block; font-size: .38em; font-weight: 800; letter-spacing: .08em; color: var(--pink); margin-top: 6px; text-transform: uppercase; }
+  .tagline { margin: 10px 0 0; font-size: 15px; font-weight: 600; color: var(--sub); }
+
+  .section-title { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 14px; }
+  .section-title h2 { margin: 0; font-size: 20px; font-weight: 900; }
+  .section-title span { font-size: 13px; font-weight: 700; color: var(--sub); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 22px; }
+
+  .card {
+    position: relative; display: flex; flex-direction: column;
+    background: var(--cream); border: 3px solid var(--ink); border-radius: var(--radius);
+    box-shadow: 0 6px 0 var(--ink); overflow: hidden;
+    color: inherit; text-decoration: none;
+    transition: transform .18s cubic-bezier(.3,1.6,.5,1), box-shadow .18s;
+  }
+  a.card:hover, a.card:focus-visible { transform: translateY(-4px) rotate(-.4deg); box-shadow: 0 10px 0 var(--ink); outline: none; }
+  a.card:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--ink); }
+  .preview { position: relative; aspect-ratio: 16 / 10; border-bottom: 3px solid var(--ink); background: #b4c4ff; }
+  .preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .no {
+    position: absolute; left: 14px; top: 12px; z-index: 2;
+    font-weight: 900; font-size: 15px; letter-spacing: .04em;
+    background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 11px;
+  }
+  .ver { position: absolute; right: 14px; top: 12px; z-index: 2; font-weight: 800; font-size: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 9px; }
+  .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .title { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: -0.01em; }
+  .title small { display: block; font-size: 12px; font-weight: 800; color: var(--sub); letter-spacing: .04em; margin-top: 3px; }
+  .desc { margin: 0; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: #2b3240; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
+  .tags li { font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 999px; background: rgba(143,211,255,.35); border: 1.5px solid rgba(16,21,28,.25); }
+  .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; }
+  .meta { font-size: 12.5px; font-weight: 700; color: var(--sub); }
+  .play {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--buggi); color: #fff; font-weight: 900; font-size: 16px;
+    padding: 10px 18px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+    text-shadow: 0 2px 0 rgba(16,21,28,.55);
+  }
+  .play svg { width: 14px; height: 14px; }
+
+  .card.soon { border-style: dashed; box-shadow: none; background: rgba(255,246,229,.55); }
+  .card.soon .preview { border-bottom-style: dashed; }
+  .card.soon .title { color: var(--sub); }
+  .soon-pill { font-size: 13px; font-weight: 900; color: var(--pink); border: 2px dashed var(--pink); border-radius: 999px; padding: 6px 12px; }
+
+  footer { margin-top: 36px; text-align: center; font-size: 12.5px; font-weight: 700; color: rgba(16,21,28,.62); line-height: 1.7; }
+
+  @media (max-width: 560px) {
+    .wrap { padding: max(14px, env(safe-area-inset-top)) 14px 36px; }
+    header.hero { grid-template-columns: 1fr; text-align: center; justify-items: center; padding: 18px 18px 20px; gap: 10px; }
+    .mascot { width: 84px; height: 100px; }
+    .grid { gap: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mascot img, .bubbles i { animation: none; }
+    a.card { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bubbles" aria-hidden="true"></div>
+<div class="wrap">
+  <header class="hero">
+    <div class="mascot"><img src="games/01-buggi-squad/assets/buggi.svg" alt="버기"></div>
+    <div>
+      <h1>버기 게임랜드<span class="en">Buggi Gameland</span></h1>
+      <p class="tagline">버기와 친구들의 작은 브라우저 게임 모음 · 설치 없이, 폰에서도 바로</p>
+    </div>
+  </header>
+
+  <div class="section-title"><h2>게임</h2><span id="count"></span></div>
+  <main class="grid" id="grid" aria-live="polite"></main>
+
+  <footer>
+    버기 캐릭터 © 주인 · 게임은 모두 오리지널 · 순수 HTML/Canvas/JS<br>
+    PC는 마우스·키보드, 모바일은 터치로 플레이
+  </footer>
+</div>
+
+<!-- 게임 목록: JSON fetch 대신 일반 script (file:// 에서도 동작) -->
+<script src="games/list.js"></script>
+<script>
+(function () {
+  'use strict';
+  var games = window.BUGGI_GAMES || [];
+  var grid = document.getElementById('grid');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var buggiImg = new Image();
+  buggiImg.src = 'games/01-buggi-squad/assets/buggi.svg';
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  var live = 0, previews = [];
+  games.forEach(function (g) {
+    var el = document.createElement(g.status === 'live' ? 'a' : 'div');
+    el.className = 'card' + (g.status === 'live' ? '' : ' soon');
+    if (g.status === 'live') { el.href = g.href; el.setAttribute('aria-label', g.no + '번 게임 ' + g.title + ' 플레이'); live++; }
+    var tags = (g.tags || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+    el.innerHTML =
+      '<div class="preview"><span class="no">' + pad(g.no) + '</span>' + (g.version ? '<span class="ver">' + esc(g.version) + '</span>' : '') + '<canvas></canvas></div>' +
+      '<div class="body">' +
+        '<h3 class="title">' + esc(g.title) + (g.titleEn ? '<small>' + esc(g.titleEn) + '</small>' : '') + '</h3>' +
+        '<p class="desc">' + esc(g.desc) + '</p>' +
+        (tags ? '<ul class="tags">' + tags + '</ul>' : '') +
+        '<div class="foot">' +
+          (g.status === 'live'
+            ? '<span class="meta">' + esc(g.playtime || '') + '</span><span class="play"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="#fff" stroke="#10151c" stroke-width="1.2" stroke-linejoin="round"/></svg>플레이</span>'
+            : '<span class="meta">준비 중</span><span class="soon-pill">곧 공개</span>') +
+        '</div>' +
+      '</div>';
+    grid.appendChild(el);
+    previews.push({ canvas: el.querySelector('canvas'), kind: g.preview, seed: g.no * 97 });
+  });
+  document.getElementById('count').textContent = '플레이 가능 ' + live + '개';
+
+  /* ───────── 카드 미리보기 (캔버스로 그림) ───────── */
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+  var TIERS = ['#fff6e5', '#ffd36b', '#ff9ec4', '#b79bff', '#6fd0ff'];
+  function drawSquad(c, W, H, t, p) {
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#8fd3ff'); g.addColorStop(1, '#c9b6ff');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    var cols = 9, cell = W / cols, bs = cell - 4, fall = (t * 6) % cell;
+    if (!p.wall) { // 고정 무늬 (매번 같게)
+      p.wall = []; var s = p.seed;
+      for (var r = 0; r < 4; r++) for (var k = 0; k < cols; k++) { s = (s * 9301 + 49297) % 233280; var v = s / 233280; if (v < 0.72) p.wall.push({ r: r, k: k, v: v }); }
+    }
+    for (var i = 0; i < p.wall.length; i++) {
+      var b = p.wall[i], x = b.k * cell + 2, y = (b.r - 1) * cell + fall + 2;
+      var kind = b.v < 0.07 ? 'bomb' : b.v < 0.14 ? 'hard' : 'block';
+      c.fillStyle = kind === 'bomb' ? '#ff5a3c' : kind === 'hard' ? '#8a9bb8' : TIERS[Math.floor(b.v * 7) % 5];
+      rr(c, x, y, bs, bs, bs * 0.22); c.fill(); c.lineWidth = 2; c.strokeStyle = '#10151c'; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.5)'; rr(c, x + 4, y + 3, bs - 8, 4, 2); c.fill();
+      c.fillStyle = kind === 'block' ? '#10151c' : '#fff';
+      c.font = '900 ' + Math.round(bs * 0.42) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(1 + Math.floor(b.v * 40)), x + bs / 2, y + bs / 2 + 1);
+    }
+    // 바닥선
+    var dy = H * 0.8;
+    c.setLineDash([8, 6]); c.lineWidth = 2.5; c.strokeStyle = '#6a4cff'; c.beginPath(); c.moveTo(0, dy); c.lineTo(W, dy); c.stroke(); c.setLineDash([]);
+    // 공 (반사)
+    var bx0 = W * 0.5, by0 = H * 0.86;
+    for (var n = 0; n < 7; n++) {
+      var ph = (t * 0.55 + n / 7) % 1, ang = -Math.PI / 2 + (n - 3) * 0.16;
+      var px = bx0 + Math.cos(ang) * ph * H * 1.6, py = by0 + Math.sin(ang) * ph * H * 1.6;
+      while (px < 6 || px > W - 6) px = px < 6 ? 12 - px : 2 * (W - 6) - px;
+      if (py < cell * 3) continue;
+      c.beginPath(); c.arc(px, py, 5.5, 0, Math.PI * 2); c.fillStyle = n % 3 ? '#00e07a' : '#ffd23f'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = '#10151c'; c.stroke();
+    }
+    // 버기 (svg 그대로, 비율 유지)
+    if (buggiImg.complete && buggiImg.naturalWidth) {
+      var bh = H * 0.3, bw = bh * buggiImg.naturalWidth / buggiImg.naturalHeight;
+      c.drawImage(buggiImg, bx0 - bw / 2, H - bh - 4 + Math.sin(t * 5) * 2, bw, bh);
+    }
+  }
+
+  function drawSoon(c, W, H, t) {
+    c.fillStyle = '#e7ddff'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(16,21,28,.08)'; c.lineWidth = 10;
+    for (var x = -H; x < W; x += 28) { c.beginPath(); c.moveTo(x + (t * 10) % 28, H); c.lineTo(x + H + (t * 10) % 28, 0); c.stroke(); }
+    var r = Math.min(W, H) * 0.2, cx = W / 2, cy = H / 2 + Math.sin(t * 2) * 4;
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fillStyle = 'rgba(200,240,255,.55)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#10151c'; c.stroke();
+    c.beginPath(); c.arc(cx - r * .35, cy - r * .4, r * .2, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,.8)'; c.fill();
+    c.fillStyle = '#10151c'; c.font = '900 ' + Math.round(r * 1.1) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('?', cx, cy + r * 0.05);
+  }
+
+  function frame(now) {
+    var t = now / 1000;
+    for (var i = 0; i < previews.length; i++) {
+      var p = previews[i], cv = p.canvas, dpr = Math.min(2, window.devicePixelRatio || 1);
+      var w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) continue;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (p.kind === 'buggi-squad') drawSquad(c, w, h, t, p); else drawSoon(c, w, h, t);
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+  buggiImg.onload = function () { if (reduce) frame(0); };
+  requestAnimationFrame(frame);
+  window.addEventListener('resize', function () { if (reduce) frame(0); });
+
+  // 배경 방울
+  if (!reduce) {
+    var bb = document.querySelector('.bubbles');
+    for (var k = 0; k < 9; k++) {
+      var d = document.createElement('i'), s = 30 + (k * 37) % 70;
+      d.style.cssText = 'width:' + s + 'px;height:' + s + 'px;left:' + ((k * 23) % 100) + '%;animation-duration:' + (18 + (k * 7) % 16) + 's;animation-delay:-' + (k * 3) + 's';
+      bb.appendChild(d);
+    }
+  }
+})();
+</script>
+</body>
+</html>

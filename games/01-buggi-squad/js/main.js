@@ -24,7 +24,8 @@
     dragging: false, dragX: 0,
     onboardStart: G.storage.isOnboarded() ? -1 : 0,
     buyFlash: { magazine: 0, damage: 0 },
-    restarts: 0
+    restarts: 0,
+    homeArmT: 0
   };
   G.game = game;
 
@@ -50,6 +51,7 @@
     G.audio.unlock();
     if (game.paused) { game.paused = false; game.dragging = false; return; }
     if (R.inRect(p, R.ui.mute())) { G.audio.toggleMute(); return; }
+    if (R.inRect(p, R.ui.home())) { goHome(); return; }
     var H = R.view.viewH;
     if (game.phase === 'play') {
       game.dragging = true; game.dragX = p.x;
@@ -106,6 +108,13 @@
     if (game.paused) { game.paused = false; return; }
     if ((game.phase === 'over' || game.phase === 'clear') && game.overClock >= C.restartDelay) restart();
     else if (game.phase === 'levelup' && game.cardT >= C.cardPickDelay) pickCard(0);
+  }
+
+  /** 게임 모음(허브)으로. 판 도중(플레이·카드)에는 실수 방지로 2초 안에 두 번 눌러야 나간다 */
+  function goHome() {
+    var midRun = game.phase === 'play' || game.phase === 'levelup';
+    if (midRun && game.homeArmT <= 0) { game.homeArmT = 2; game.dragging = false; G.audio.warn(); return; }
+    try { window.location.href = C.hubUrl; } catch (e) { /* 무시 */ }
   }
 
   /* ───────── 카드 ───────── */
@@ -178,6 +187,7 @@
     processInput(dt);
     if (game.paused) return;
     game.clock += dt;
+    if (game.homeArmT > 0) game.homeArmT -= dt;
     G.fx.updateReal(dt);
     if (game.buyFlash.magazine > 0) game.buyFlash.magazine -= dt;
     if (game.buyFlash.damage > 0) game.buyFlash.damage -= dt;
