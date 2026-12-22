@@ -429,6 +429,8 @@
     text('버기', 180, 96, 26, P.lantern, 'center', 900, 5);
     text('블록 레이드', 180, 134, 40, P.paper, 'center', 900, 6);
     text('Buggi Block Raid', 180, 166, 13, '#aab4dd', 'center', 700);
+    var shOn = G.settings.shake === 'on'; // 시작 화면에서도 흔들림 켜기/끄기
+    button(S, 'shakeToggle', 120, 46, 120, 24, '흔들림 ' + (shOn ? '켬' : '끔'), { size: 12, r: 13, fill: shOn ? P.lantern : P.paper });
     // 무대
     for (var k = 0; k < 5; k++) drawCell(70 + k * 44, 316 + Math.sin(t * 2 + k) * 3, 40, [1, 2, 3, 1, 4][k]);
     G.sprites.draw(c, 'buggi', 112, 300, Math.sin(t * 2) * 0.04, 1, 1.15);
@@ -487,13 +489,10 @@
     overlayBg();
     paper(30, 170, 300, 270, 20, P.night);
     text('설정', 180, 200, 22, P.paper, 'center', 900);
-    text('화면 흔들림', 52, 240, 14, P.paper, 'left', 800);
-    var opts = [['off', '끄기'], ['weak', '약하게'], ['strong', '강하게']];
-    for (var k = 0; k < 3; k++) {
-      var on = G.settings.shake === opts[k][0];
-      button(S, 'shake:' + opts[k][0], 48 + k * 90, 256, 82, 34, opts[k][1], { size: 14, fill: on ? P.lantern : P.paper });
-    }
-    text('최대 ' + C.shake[G.settings.shake] + 'px', 180, 304, 11, '#aab4dd', 'center', 700);
+    text('화면 흔들림', 52, 273, 14, P.paper, 'left', 800);
+    var on = G.settings.shake === 'on';
+    button(S, 'shakeToggle', 138, 256, 172, 34, on ? '켜짐 (끄기)' : '꺼짐 (켜기)', { size: 14, fill: on ? P.lantern : P.paper });
+    text(on ? '살짝만 흔들려요 (최대 ' + C.shake.on + 'px)' : '흔들리지 않아요', 180, 304, 11, '#aab4dd', 'center', 700);
     text('소리', 52, 336, 14, P.paper, 'left', 800);
     button(S, 'mute2', 138, 320, 172, 34, G.audio.isMuted() ? '꺼짐 (켜기)' : '켜짐 (끄기)', { size: 14, fill: G.audio.isMuted() ? P.paper : P.lantern });
     button(S, 'closeSettings', 110, 380, 140, 40, '닫기', { size: 16 });

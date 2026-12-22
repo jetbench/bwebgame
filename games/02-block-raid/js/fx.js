@@ -7,7 +7,7 @@
   var parts = [], pi = 0;
   for (var i = 0; i < MAXP; i++) parts.push({ life: 0 });
   var pops = [], orbs = [], flashes = [];
-  var shakeT = 0, shakeAmp = 0;
+  var shakeAmp = 0, shakePh = 0, shakeTau = 0.05;
 
   G.fx = {
     burst: function (x, y, color, n, speed, size) {
@@ -28,21 +28,22 @@
       orbs.push({ x0: x0, y0: y0, x1: x1, y1: y1, color: color, t: -(delay || 0), dur: 0.38, done: done, bend: (Math.random() - 0.5) * 120 });
     },
     flash: function (color, a, dur) { flashes.push({ color: color, a: a, t: 0, dur: dur || 0.25 }); },
-    /** 흔들림: 설정(off/weak/strong) 상한을 넘지 않는다. weak = 2px, 100ms */
+    /** 흔들림: 설정(off/on) 상한 1px을 넘지 않는다. 겹치면 큰 값 + 작은 값의 30%, 부드러운 사인 오프셋이 지수 감쇠 */
     shake: function (k) {
       var cap = C.shake[G.settings.shake] || 0;
       if (!cap) return;
-      shakeAmp = Math.max(shakeAmp, Math.min(cap, cap * (k || 1)));
-      shakeT = C.shakeMs / 1000 * (G.settings.shake === 'strong' ? 2 : 1);
+      var a = cap * Math.min(1, k || 1);
+      shakeAmp = Math.min(cap, Math.max(shakeAmp, a) + 0.3 * Math.min(shakeAmp, a));
+      shakeTau = C.shakeMs / 1000 * 0.4;
     },
     shakeOffset: function () {
-      if (shakeT <= 0) return [0, 0];
-      return [(Math.random() * 2 - 1) * shakeAmp, (Math.random() * 2 - 1) * shakeAmp];
+      if (shakeAmp <= 0.03) return [0, 0];
+      return [Math.sin(shakePh) * shakeAmp, Math.sin(shakePh * 1.37 + 1.3) * shakeAmp * 0.7];
     },
     maxShake: function () { return C.shake[G.settings.shake] || 0; },
     busy: function () { return orbs.length > 0; },
     update: function (dt) {
-      if (shakeT > 0) { shakeT -= dt; if (shakeT <= 0) shakeAmp = 0; }
+      if (shakeAmp > 0.03) { shakeAmp *= Math.exp(-dt / shakeTau); shakePh += dt * C.shakeFreq * Math.PI * 2; } else shakeAmp = 0;
       for (var i = 0; i < MAXP; i++) {
         var p = parts[i]; if (p.life <= 0) continue;
         p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; p.vx *= 0.98; p.rot += p.vr * dt;
@@ -91,6 +92,6 @@
       }
       c.globalAlpha = 1;
     },
-    clear: function () { parts.forEach(function (p) { p.life = 0; }); pops.length = 0; orbs.length = 0; flashes.length = 0; shakeT = 0; }
+    clear: function () { parts.forEach(function (p) { p.life = 0; }); pops.length = 0; orbs.length = 0; flashes.length = 0; shakeAmp = 0; }
   };
 })();

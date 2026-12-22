@@ -59,14 +59,16 @@
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
-    /** 흔들림 0 끔 / 1 약하게 / 2 강하게. 저장값이 없으면 prefers-reduced-motion → 끔, 아니면 약하게 */
+    /** 흔들림 0 끔 / 1 켬. 예전 값('1' 약하게, '2' 강하게)은 켬으로 옮김. 저장값이 없으면 prefers-reduced-motion → 끔, 아니면 켬 */
     getShake: function () {
       var v = rawGet(K.shake);
-      if (v === '0' || v === '1' || v === '2') return Number(v);
+      if (v === '0') return 0;
+      if (v === '1') return 1;
+      if (v === '2') { rawSet(K.shake, '1'); return 1; }
       try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; } catch (e) { /* 무시 */ }
       return 1;
     },
-    setShake: function (m) { return rawSet(K.shake, String(Math.max(0, Math.min(2, m | 0)))); },
+    setShake: function (m) { return rawSet(K.shake, m ? '1' : '0'); },
     getInt: function (key, max) { return getInt(K[key], max || 1e7); },
     setInt: function (key, n) { n = Math.floor(Number(n)); return rawSet(K[key], isFinite(n) && n > 0 ? n : 0); },
     getJson: function (key) { try { var v = rawGet(K[key]); return v ? JSON.parse(v) : null; } catch (e) { return null; } },

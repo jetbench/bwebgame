@@ -98,7 +98,7 @@
     var tau = Math.max(0.03, Math.min(0.16, (time || 0.12) * C.shakeTauMul));
     if (amp >= cur || tau > fx.shakeTau) fx.shakeTau = Math.max(tau, cur > 0.05 ? fx.shakeTau * 0.5 : 0);
   };
-  fx.setShakeMode = function (m) { fx.shakeMode = Math.max(0, Math.min(2, m | 0)); if (!fx.shakeMode) { fx.shakeAmp = 0; fx.shakeX = fx.shakeY = 0; } };
+  fx.setShakeMode = function (m) { fx.shakeMode = Math.max(0, Math.min(1, m | 0)); if (!fx.shakeMode) { fx.shakeAmp = 0; fx.shakeX = fx.shakeY = 0; } };
 
   fx.stop = function (t) {
     if (fx.hitStopCd > 0 || t <= 0) return;

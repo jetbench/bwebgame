@@ -41,14 +41,15 @@
     setUpgrades: function (u) { return rawSet(K.upgrades, JSON.stringify({ hp: u.hp | 0, slot: u.slot | 0 })); },
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
-    /** 흔들림: 'off' | 'weak' | 'strong'. 저장값 없으면 prefers-reduced-motion 이면 off, 아니면 weak */
+    /** 흔들림: 'off' | 'on'. 예전 값 'weak'·'strong'은 'on'으로 옮김. 저장값 없으면 prefers-reduced-motion 이면 off, 아니면 on */
     getShake: function () {
       var v = rawGet(K.shake);
-      if (v === 'off' || v === 'weak' || v === 'strong') return v;
+      if (v === 'off' || v === 'on') return v;
+      if (v === 'weak' || v === 'strong') { rawSet(K.shake, 'on'); return 'on'; }
       try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off'; } catch (e) { /* 무시 */ }
-      return 'weak';
+      return 'on';
     },
-    setShake: function (v) { return rawSet(K.shake, v); },
+    setShake: function (v) { return rawSet(K.shake, v === 'on' ? 'on' : 'off'); },
     getRun: function () {
       try { return G.core.validate(JSON.parse(rawGet(K.run) || 'null')); } catch (e) { return null; }
     },

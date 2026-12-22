@@ -191,7 +191,7 @@
     if (id === 'mute' || id === 'mute2') { G.audio.toggleMute(); return; }
     if (id === 'settings') { S.settingsOpen = true; return; }
     if (id === 'closeSettings') { S.settingsOpen = false; return; }
-    if (id.indexOf('shake:') === 0) { G.settings.shake = id.slice(6); store.setShake(G.settings.shake); G.fx.shake(1); return; }
+    if (id === 'shakeToggle') { G.settings.shake = G.settings.shake === 'on' ? 'off' : 'on'; store.setShake(G.settings.shake); G.fx.shake(1); return; }
     if (id === 'hub') { window.location.href = C.hubUrl; return; }
     if (id === 'menu') {
       // 판 도중엔 두 번 눌러야 처음 화면으로 (판은 저장됨 → 이어하기)

@@ -44,7 +44,7 @@
     restart: function (H) { return { x: 50, y: H * 0.5 + 214, w: W - 100, h: 50 }; },
     failRetry: function (H) { return { x: 50, y: H * 0.5 + 128, w: W - 100, h: 58 }; },
     pauseMenu: function (H) { return { resume: { x: 60, y: H * 0.5 - 30, w: W - 120, h: 56 }, shake: { x: 24, y: H * 0.5 + 44, w: W - 48, h: 42 } }; },
-    shakeSegs: function (r) { return shakeSegs(r); }
+    startShake: function () { return { x: W / 2 - 78, y: C.hudHeight + 8, w: 156, h: 32 }; }   // 판 시작 5초 동안 보이는 흔들림 토글
   };
   function inRect(p, r) { return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
 
@@ -688,19 +688,19 @@
     ctx.restore();
   }
 
-  /** 흔들림 설정 줄 (일시정지 화면·클리어 화면): 끔 / 약하게 / 강하게 */
-  var SHAKE_NAMES = ['끔', '약하게', '강하게'];
-  function shakeSegs(r) { var sw = 62, gap = 4, x0 = r.x + r.w - (sw * 3 + gap * 2) - 6; return [0, 1, 2].map(function (i) { return { x: x0 + i * (sw + gap), y: r.y + 5, w: sw, h: r.h - 10 }; }); }
+  /** 흔들림 켜기/끄기 줄 (시작·일시정지·클리어 화면): 줄 어디를 눌러도 토글 */
   function drawShakeRow(ctx, r) {
-    var m = G.fx.shakeMode, segs = shakeSegs(r);
-    rr(ctx, r.x, r.y, r.w, r.h, 12); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
+    var on = G.fx.shakeMode > 0;
+    rr(ctx, r.x, r.y, r.w, r.h, Math.min(12, r.h / 2)); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
     text(ctx, '화면 흔들림', r.x + 12, r.y + r.h / 2 + 1, 13, P.ink, 'left');
-    for (var i = 0; i < 3; i++) {
-      var s = segs[i];
-      rr(ctx, s.x, s.y, s.w, s.h, 9); ctx.fillStyle = i === m ? P.danger : 'rgba(16,21,28,0.08)'; ctx.fill();
-      text(ctx, SHAKE_NAMES[i], s.x + s.w / 2, s.y + s.h / 2 + 1, 12, i === m ? '#ffffff' : '#3a4250', 'center', 0, '800');
-    }
+    var sw = 58, sh = r.h - 12, sx = r.x + r.w - sw - 7, sy = r.y + 6;
+    rr(ctx, sx, sy, sw, sh, sh / 2); ctx.fillStyle = on ? P.buggi : 'rgba(16,21,28,0.15)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
+    var kx = on ? sx + sw - sh / 2 : sx + sh / 2;
+    ctx.beginPath(); ctx.arc(kx, sy + sh / 2, sh / 2 - 3, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+    text(ctx, on ? '켬' : '끔', on ? sx + (sw - sh) / 2 : sx + sh + (sw - sh) / 2, sy + sh / 2 + 1, 11, on ? '#ffffff' : '#3a4250', 'center', 0, '800');
   }
+  /** 판 시작 5초 동안 흔들림 토글을 보여 준다 (1번 게임은 시작 화면 없이 바로 판이 시작되므로) */
+  function startShakeShown(game) { return !game.paused && game.world && game.world.t < 5; }
 
   /* 실패 화면 (실패 보상 없음, 주인 결정): 패배 이유 + 결과(점수·생존 시간·잡은 몬스터·맞은 횟수) + 다시 하기 */
   function drawFail(ctx, w, game, H) {
@@ -781,6 +781,7 @@
     }
     if (fx.flashScreen > 0) { ctx.globalAlpha = Math.min(0.6, fx.flashScreen * 3); dim(ctx, H, 0); ctx.fillStyle = fx.flashColor; ctx.fillRect(-view.offsetX / view.scale - 2, 0, view.cssW / view.scale + 4, H); ctx.globalAlpha = 1; }
     if (game.phase === 'play' && game.onboardStart >= 0) drawOnboarding(ctx, w, game);
+    if (game.phase === 'play' && startShakeShown(game)) { ctx.globalAlpha = Math.min(1, (5 - w.t) * 2); drawShakeRow(ctx, ui.startShake()); ctx.globalAlpha = 1; }
     if (game.phase === 'levelup') drawCards(ctx, w, game, H);
     if (game.phase === 'energy') drawEnergy(ctx, w, game, H);
     if (game.phase === 'over' || game.phase === 'clear') drawOver(ctx, w, game, H);
@@ -793,5 +794,5 @@
     if (game.paused) drawPaused(ctx, H, game);
   }
 
-  G.render = { resize: resize, draw: draw, view: view, toWorld: toWorld, ui: ui, inRect: inRect };
+  G.render = { resize: resize, draw: draw, view: view, toWorld: toWorld, ui: ui, inRect: inRect, startShakeShown: startShakeShown };
 })();

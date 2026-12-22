@@ -152,8 +152,8 @@ G.CONFIG = {
   shakeRow: 8,              // 줄 파괴 8px
   shakeRowTime: 0.25,       // 250ms
   // v0.3 흔들림 (주인 피드백 「정신없다」): 기본 「약하게」 = 예전의 35%. 지수 감쇠 + 부드러운 사인 오프셋 + 상한
-  shakeModes: [0, 0.35, 0.8], // 끔 / 약하게(기본) / 강하게 — 모든 fx.shake 요청에 곱함
-  shakeCap: 6,              // 같은 프레임에 여러 흔들림이 겹쳐도 이 값(모드 배율 전, px) 넘지 않음
+  shakeModes: [0, 0.17],    // 끔 / 켬(기본) — 모든 fx.shake 요청에 곱함. 켬 = 예전 세기의 17% (주인 피드백: 약하게 35%도 셈)
+  shakeCap: 6,              // 겹쳐도 이 값 × 배율 넘지 않음 → 켬 상한 약 1px
   shakeFreq: 9,             // Hz (부드러운 흔들림)
   shakeTauMul: 0.4,         // 감쇠 시간상수 = 지정 시간 × 이 값 (30~160ms)
   hitStop: 0.05,            // 히트스톱 50ms
@@ -195,7 +195,7 @@ G.CONFIG = {
     stage: 'buggicrash_stage',          // 열린 최고 스테이지
     stageSel: 'buggicrash_stage_sel',   // 고른 스테이지
     runs: 'buggicrash_runs',            // 지금까지 판 수 (연습 보호막)
-    shake: 'buggicrash_shake'           // 화면 흔들림 0 끔 / 1 약하게 / 2 강하게
+    shake: 'buggicrash_shake'           // 화면 흔들림 '0' 끔 / '1' 켬 (예전 '2' 강하게도 켬으로 읽음)
   },
 
   /* ── v0.3 몬스터 (칸에 고정, 자유 이동 없음) ── */

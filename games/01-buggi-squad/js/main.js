@@ -51,11 +51,9 @@
     game.dragging = false; // 재시작 탭이 곧바로 드래그가 되지 않게 (다음 누름부터)
   }
 
-  /** 흔들림 설정 줄 탭: 누른 칸(끔/약하게/강하게), 칸 밖이면 다음 단계. 저장하고 한 번 흔들어 보여 줌 */
-  function tapShake(p, r) {
-    var segs = R.ui.shakeSegs(r), m = -1;
-    for (var i = 0; i < 3; i++) if (p.x >= segs[i].x && p.x <= segs[i].x + segs[i].w) m = i;
-    if (m < 0) m = (G.fx.shakeMode + 1) % 3;
+  /** 흔들림 켜기/끄기 토글. 저장하고 켰으면 한 번 흔들어 보여 줌 */
+  function tapShake() {
+    var m = G.fx.shakeMode ? 0 : 1;
     G.fx.setShakeMode(m);
     G.storage.setShake(m);
     if (m > 0) G.fx.shake(C.shakeRow, C.shakeRowTime);
@@ -67,13 +65,14 @@
     G.audio.unlock();
     if (game.paused) {
       var pm = R.ui.pauseMenu(R.view.viewH);
-      if (R.inRect(p, pm.shake)) { tapShake(p, pm.shake); return; }
+      if (R.inRect(p, pm.shake)) { tapShake(); return; }
       game.paused = false; game.dragging = false; return; // 계속하기 (그 밖 어디든)
     }
     if (R.inRect(p, R.ui.mute())) { G.audio.toggleMute(); return; }
     if (R.inRect(p, R.ui.home())) { goHome(); return; }
     var H = R.view.viewH;
     if ((game.phase === 'play' || game.phase === 'levelup' || game.phase === 'energy') && R.inRect(p, R.ui.pause())) { pause(); return; }
+    if (game.phase === 'play' && R.startShakeShown(game) && R.inRect(p, R.ui.startShake())) { tapShake(); return; } // 판 시작 5초: 흔들림 토글
     if (game.phase === 'play') {
       game.dragging = true; game.dragX = p.x;
       G.world.setAimToward(game.world, p.x, p.y);
@@ -90,7 +89,7 @@
       if (game.phase === 'over') { if (R.inRect(p, R.ui.failRetry(H))) restart(); return; } // 실패: 다시 하기만
       if (game.phase === 'clear') {
         var cs = R.ui.clearShake(H);
-        if (R.inRect(p, cs)) { tapShake(p, cs); return; }
+        if (R.inRect(p, cs)) { tapShake(); return; }
         var ar = R.ui.stageArrows(H);
         if (R.inRect(p, ar[0])) { G.meta.select(G.meta.selected() - 1); G.audio.pick(false); return; }
         if (R.inRect(p, ar[1])) { G.meta.select(G.meta.selected() + 1); G.audio.pick(false); return; }

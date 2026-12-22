@@ -44,8 +44,9 @@
       slot: { max: 1, cost: [25], name: '부적 칸 +1' }
     },
 
-    shake: { off: 0, weak: 2, strong: 5 },   // 흔들림 최대 px (약하게 = 기본, 2px 이하)
-    shakeMs: 100,
+    shake: { off: 0, on: 1 },   // 흔들림 최대 px: 끔 / 켬(기본). 주인 피드백으로 예전 약하게(2px)의 절반, 1번 게임 켬(상한 약 1px)과 같은 세기
+    shakeMs: 120,               // 부드럽게 줄어드는 시간(지수 감쇠 시간상수 = 이 값 × 0.4)
+    shakeFreq: 9,               // Hz, 무작위 떨림 대신 사인 오프셋
 
     keys: {
       best: 'buggi2_best_floor',
