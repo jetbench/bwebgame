@@ -18,7 +18,7 @@
     best: G.storage.getBest(),
     bankCoins: G.storage.getCoins(),
     perm: G.storage.getUpgrades(),
-    newBest: false, lastTime: 0, runCoins: 0,
+    newBest: false, lastTime: 0, lastScore: 0, prevBest: 0, runCoins: 0,
     overClock: 0,
     cards: [], cardT: 0,
     dragging: false, dragX: 0,
@@ -69,11 +69,15 @@
   function onMove(p, hover) {
     if (game.paused || game.phase !== 'play') return;
     var w = game.world;
+    var fdx = p.x - game.dragX;
     if (!hover && game.dragging) {
-      w.player.x = clampX(w.player.x + (p.x - game.dragX) * C.moveDragGain);
+      w.player.x = clampX(w.player.x + fdx * C.moveDragGain);
       game.dragX = p.x;
     }
-    if (!hover || !game.dragging) G.world.setAimToward(w, p.x, p.y);
+    if (!hover || !game.dragging) {
+      // 손가락이 버기보다 충분히 위: 그쪽 조준. 엄지 영역(버기 근처/아래)에서 드래그: 민 방향으로 조준이 돈다
+      if (!G.world.setAimToward(w, p.x, p.y) && !hover && game.dragging) G.world.steerAim(w, fdx);
+    }
   }
 
   function clampX(x) { var m = C.worldWidth / C.cols * 0.45; return Math.max(m, Math.min(C.worldWidth - m, x)); }
@@ -121,10 +125,12 @@
     G.audio.pick(evolved);
     var px = w.player.x, py = w.feetY - C.buggiHeight;
     if (evolved) {
+      // 진화 순간: 0.5초 슬로모 + 흰 플래시 + 이름 팝업
+      G.fx.slow(C.evolveSlow, C.evolveSlowTime);
       G.fx.flash('#ffffff', 0.35);
       G.fx.confetti(px, py, 40);
       G.fx.shake(C.shakeRow, C.shakeRowTime);
-      G.fx.popup(C.worldWidth / 2, R.view.viewH * 0.42, '진화! ' + c.name, C.palette.accent, 26);
+      G.fx.popup(C.worldWidth / 2, R.view.viewH * 0.42, (c.type === 'fusion' ? '합성! ' : '진화! ') + c.name, C.holo, 28);
     } else {
       G.fx.sparks(px, py, C.palette.xp, 16);
       G.fx.popup(px, py - 10, c.name + '!', C.palette.ink, 16);
@@ -153,10 +159,13 @@
     game.overClock = 0;
     game.dragging = false;
     game.lastTime = Math.floor(w.t);
+    game.lastScore = Math.floor(w.score);
     game.runCoins = Math.floor(w.coinsRun);
     game.bankCoins += game.runCoins;
     G.storage.setCoins(game.bankCoins);
-    if (game.lastTime > game.best) { game.best = game.lastTime; game.newBest = true; G.storage.setBest(game.best); }
+    // 최고 기록 = 점수 (파괴 + 클리어 보너스 + 남은 시간 보너스). 게임오버/클리어 같은 기준
+    game.prevBest = game.best;
+    if (game.lastScore > game.best) { game.best = game.lastScore; game.newBest = true; G.storage.setBest(game.best); }
     if (!cleared) {
       G.audio.over();
       G.fx.shake(C.shakeRow, C.shakeRowTime);
@@ -180,8 +189,9 @@
     if (game.phase === 'play') {
       if (G.fx.hitStop > 0) { G.fx.hitStop -= dt; return; } // 히트스톱: 세계만 멈춤
       var w = game.world;
-      G.world.step(w, dt, R.view.viewH);
-      G.fx.update(dt);
+      var wdt = dt * G.fx.timeScale();                      // 슬로모 (진화·보스 격파)
+      G.world.step(w, wdt, R.view.viewH);
+      G.fx.update(wdt);
       if (w.cleared) finish(true);
       else if (w.over) finish(false);
       else if (w.pendingLevels > 0) openCards();
@@ -261,7 +271,8 @@
     restart: restart,
     pick: pickCard,
     down: onDown, move: onMove,
-    finish: finish
+    finish: finish,
+    game: game
   };
 
   boot();
