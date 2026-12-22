@@ -32,6 +32,10 @@ G.CONFIG = {
   ballLife: 9,              // 안전용 최대 수명(초)
   maxBalls: 120,
   aimPreviewLen: 150,       // 예상 궤적 점선 길이
+  maxCeilBounces: 3,        // 천장 반사가 이 횟수를 넘으면 「잭팟」 스파크와 함께 제거
+  ceilLifeAfterFirst: 3,    // 첫 천장 반사 뒤 이 시간(초)이 지나도 제거 (벽 위 공 3초 안에 처리)
+  aimLowZone: -24,          // 손가락이 총구보다 이만큼 위에 있지 않으면 = 엄지 영역
+  aimSteerDegPerUnit: 0.9,  // 엄지 영역에서 좌우 드래그 1단위당 조준 회전(도)
 
   /* ── 연사 ── */
   baseMagazine: 3,          // 탄창 (영구 강화로 증가)
@@ -50,22 +54,37 @@ G.CONFIG = {
   fallSpeedStart: 9,        // 하강 속도 (논리단위/초)
   fallSpeedPerMin: 6,       // 분당 증가
   fallCatchup: 4.0,         // 벽이 멀리 있으면 이 배율로 빨리 내려옴
+  fallDangerMul: 0.45,      // 가장 낮은 블록이 경고 구역(위험선 위 warnDistance)에 들어오면 하강 ×0.45
   catchupLine: 0.42,        // 가장 낮은 블록이 이 높이(화면 비율)보다 위면 빨리 내려옴
   hpStart: 2,
   hpPerSec: 0.15,
-  hpQuad: 14,               // (t/60)^2 계수
-  hpCubic: 6,               // (t/60)^3 계수 (초반은 완만, 후반은 가파르게)
+  hpQuad: 11,               // (t/60)^2 계수
+  hpCubic: 5,               // (t/60)^3 계수 (초반은 완만, 후반은 가파르게)
   hpJitter: 0.45,           // ±45%
-  toughChance: 0.12,        // 단단한 블록(×2) 확률
   firstRowsHp: [1, 2, 2, 3],// 처음 깔린 줄 HP (3초 안에 파괴감)
-  hpTiers: [                // HP 단계별 색
+  hpTiers: [                // HP 단계별 색 (v0.2 채도 상향)
     { min: 0, color: '#fff6e5' },
-    { min: 5, color: '#ffe6b3' },
-    { min: 12, color: '#ffd0e2' },
-    { min: 25, color: '#e0d4ff' },
-    { min: 50, color: '#bfe9ff' },
-    { min: 100, color: '#c8f7d4' }
+    { min: 6, color: '#ffd36b' },
+    { min: 18, color: '#ff9ec4' },
+    { min: 45, color: '#b79bff' },
+    { min: 100, color: '#6fd0ff' }
   ],
+  /* ── 블록 종류 (v0.2) ── */
+  hardChance: 0.08,         // 단단함: 회청 + 리벳, HP×3, 코인×2, 금 3단계, 「캉」
+  hardRampTime: 120,        // 단단함 확률이 0 → hardChance 까지 오르는 시간(초)
+  hardHpMul: 3,
+  hardCoinMul: 2,
+  hardColor: '#8a9bb8',
+  bombChance: 0.07,         // 폭발: 빨강 + 도화선, 깨지면 주변 8칸 피해(연쇄)
+  bombColor: '#ff5a3c',
+  bombHpMul: 0.8,
+  bombDmgMul: 1.4,          // 폭발 피해 = 그 시점 기본 HP × 이 값 + 공 피해
+  bombBlinkMin: 4,          // 깜빡임 Hz (만피) → 최대(빈사)
+  bombBlinkMax: 10,
+  bombRingTime: 0.2,        // 링 확산 시간
+  firstHardAt: 6,           // 1분 안에 두 종류가 반드시 보이게: 이 시간 뒤 첫 줄에 강제 1개
+  firstBombAt: 3,
+  explodePerStep: 40,       // 폭발 처리 한 스텝 최대 개수 (남은 것은 다음 스텝으로 넘김, 버리지 않음)
   warnDistance: 110,        // 위험선에서 이 거리 안의 블록은 빨갛게 깜빡임
 
   /* ── 구출 방울 ── */
@@ -75,17 +94,41 @@ G.CONFIG = {
   bubbleHpPerSec: 0.06,
 
   /* ── 보스 ── */
-  bossAt: 180,              // 3분 버티면 보스
+  bossAt: 150,              // 2:30 버티면 보스
   bossCols: 5,
   bossRows: 2,
-  bossHp: 6000, 
-  bossFallSpeed: 10,
+  bossHpMin: 1500,          // 보스 HP = 최근 dpsWindow초 초당 피해 × bossHpSeconds (최소~최대)
+  bossHpMax: 6000,
+  bossHpSeconds: 15,
+  dpsWindow: 30,
+  bossTopGap: 26,           // 천장과 보스 사이 틈 (공이 위로 넘어가 반사각을 노릴 수 있게)
+  bossFallSpeed: 10,       // 등장 연출 2.5초 동안은 멈춰 있다
+  bossIntroTime: 2.5,       // 등장 연출 (비네트·흔들림·하늘 페이드·노란 버기 깃발)
+  bossWeakMul: 2,           // 빛나는 약점면 피해 배율
+  bossWeakCycle: 4,         // 약점면이 바뀌는 간격(초): 왼쪽 → 위 → 오른쪽
   bossCoinReward: 120,
+  bossSky: '#4a3a8f',
+  bossVignette: 'rgba(255,59,59,0.35)',
+  bossShake: 6,
+  bossKillStop: 0.12,       // 격파 히트스톱 120ms
+  bossKillSlow: 0.4,        // 슬로모 배율
+  bossKillSlowTime: 0.6,
+  bossKillConfetti: 60,
+  clearDelay: 1.3,          // 격파 뒤 클리어 화면까지
+
+  /* ── 점수 (최고 기록 기준) ── */
+  scoreBlockBase: 10,       // 블록 점수 = base + √maxHp × scorePerSqrtHp
+  scorePerSqrtHp: 4,
+  scoreRow: 50,
+  scoreRescue: 200,
+  scoreClear: 10000,
+  scoreTimePar: 240,        // 클리어 시 (par - 걸린 초) × scorePerSecLeft
+  scorePerSecLeft: 100,
 
   /* ── 경험치 / 카드 ── */
   xpNeedBase: 9,
   xpNeedLin: 7,
-  xpNeedQuad: 4.5,
+  xpNeedQuad: 3.5,
   orbHomeDelay: 0.22,
   orbAccel: 2400,
   orbMaxSpeed: 900,
@@ -97,6 +140,11 @@ G.CONFIG = {
   explodeRadius: 1.15,      // 셀 단위
   explodeRadiusEvo: 1.75,
   cardPickDelay: 0.35,      // 카드가 뜬 뒤 이 시간 전에는 탭 무시
+  cardEvolveDelay: 0.15,    // 진화/합성 카드는 0.15초 늦게, 1.15배로 등장
+  cardEvolveScale: 1.15,
+  holo: '#ff4f9a',
+  evolveSlow: 0.35,         // 진화 순간 슬로모 배율
+  evolveSlowTime: 0.5,
 
   /* ── 손맛 ── */
   shakeHit: 0,              // 일반 명중 흔들림(px) — 연속 명중이라 기본 0
@@ -111,7 +159,7 @@ G.CONFIG = {
   squashAmount: 0.14,
   debrisMin: 8,
   debrisMax: 12,
-  maxParticles: 320,
+  maxParticles: 360,        // 고리 버퍼 크기
   maxPopups: 40,
   popupLife: 0.8,
   popupScalePeak: 1.3,
@@ -121,6 +169,8 @@ G.CONFIG = {
   /* ── 소리 ── */
   masterVolume: 0.5,
   popRateLimit: 0.035,      // 뽁 소리 최소 간격(초)
+  crashRateLimit: 0.03,     // 같은 프레임 와르르 중복 제한
+  clankRateLimit: 0.06,
 
   /* ── 메타 ── */
   upgrades: {
@@ -132,7 +182,7 @@ G.CONFIG = {
 
   /* ── 저장 키 ── */
   keys: {
-    best: 'buggicrash_best',
+    best: 'buggicrash_best_score', // v0.2: 최고 기록 = 점수 (v0.1 의 '버틴 초' 키와 섞이지 않게 새 키)
     coins: 'buggicrash_coins',
     upgrades: 'buggicrash_upgrades',
     mute: 'buggicrash_mute',

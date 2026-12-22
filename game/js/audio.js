@@ -6,7 +6,7 @@
 
   var ac = null, master = null, noiseBuf = null;
   var muted = G.storage.getMute();
-  var lastPop = 0;
+  var lastPop = 0, lastCrash = -1, lastBigCrash = -1, lastClank = -1, lastBoom = -1;
 
   function ensure() {
     if (ac) { if (ac.state === 'suspended') { try { ac.resume(); } catch (e) { /* 무시 */ } } return ac; }
@@ -40,11 +40,12 @@
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  function noise(dur, vol, freq, q, delay) {
+  function noise(dur, vol, freq, q, delay, fixed) {
     var t = ac.currentTime + (delay || 0);
     var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = noiseBuf;
-    f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.3), t + dur);
+    f.type = 'bandpass'; f.frequency.setValueAtTime(freq, t);
+    if (!fixed) f.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.3), t + dur);
     f.Q.value = q || 1;
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -74,11 +75,39 @@
       var f = 520 * Math.pow(2, semi / 12);
       tone('sine', f, f * 0.55, 0.07, 0.16);
     },
-    /** 와르르: 노이즈 + 낮은 쿵 */
+    /** 와르르: 노이즈 + 낮은 쿵. 같은 프레임(30ms 안)에 여러 번 불려도 한 번만 */
     crash: function (big) {
       if (!ready()) return;
+      var now = ac.currentTime;
+      if (big) { if (now - lastBigCrash < C.crashRateLimit * 2) return; lastBigCrash = now; }
+      else { if (now - lastCrash < C.crashRateLimit) return; lastCrash = now; }
       noise(big ? 0.35 : 0.16, big ? 0.5 : 0.28, big ? 1400 : 2200, 0.8);
       tone('triangle', big ? 160 : 220, 60, big ? 0.3 : 0.14, big ? 0.35 : 0.18);
+    },
+    /** 캉: 단단한 블록 명중 (금속, bandpass 3000Hz) */
+    clank: function () {
+      if (!ready()) return;
+      var now = ac.currentTime;
+      if (now - lastClank < C.clankRateLimit) return;
+      lastClank = now;
+      noise(0.09, 0.32, 3000, 9, 0, true);
+      tone('square', 2400, 2300, 0.06, 0.04);
+      tone('sine', 3100, 3000, 0.12, 0.05);
+    },
+    /** 펑: 폭발 블록 */
+    boom: function () {
+      if (!ready()) return;
+      var now = ac.currentTime;
+      if (now - lastBoom < 0.05) return;
+      lastBoom = now;
+      noise(0.4, 0.55, 900, 0.7);
+      tone('sine', 120, 40, 0.35, 0.4);
+    },
+    /** 잭팟: 천장에 오래 머문 공 정리 */
+    jackpot: function () {
+      if (!ready()) return;
+      tone('square', 1568, 1568, 0.05, 0.04);
+      tone('square', 2093, 2093, 0.07, 0.04, 0.04);
     },
     coin: function () {
       if (!ready()) return;
