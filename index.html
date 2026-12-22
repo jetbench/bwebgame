@@ -153,7 +153,9 @@
         '</div>' +
       '</div>';
     grid.appendChild(el);
-    previews.push({ canvas: el.querySelector('canvas'), kind: g.preview, seed: g.no * 97 });
+    var th = null;
+    if (g.thumb) { th = new Image(); th.onload = function () { if (reduce) frame(0); }; th.src = g.thumb; }
+    previews.push({ canvas: el.querySelector('canvas'), kind: g.preview, seed: g.no * 97, thumb: th });
   });
   document.getElementById('count').textContent = '플레이 가능 ' + live + '개';
 
@@ -209,6 +211,15 @@
     c.fillText('?', cx, cy + r * 0.05);
   }
 
+  /* 그림 썸네일(게임 폴더의 thumb.svg)을 카드에 꽉 차게, 살짝 숨 쉬듯 */
+  function drawThumb(c, W, H, t, img) {
+    c.fillStyle = '#141A33'; c.fillRect(0, 0, W, H);
+    if (!img.complete || !img.naturalWidth) return;
+    var k = Math.max(W / img.naturalWidth, H / img.naturalHeight) * (1 + Math.sin(t * 1.2) * 0.015);
+    var w = img.naturalWidth * k, h = img.naturalHeight * k;
+    c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+  }
+
   function frame(now) {
     var t = now / 1000;
     for (var i = 0; i < previews.length; i++) {
@@ -217,7 +228,9 @@
       if (!w || !h) continue;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (p.kind === 'buggi-squad') drawSquad(c, w, h, t, p); else drawSoon(c, w, h, t);
+      if (p.kind === 'buggi-squad') drawSquad(c, w, h, t, p);
+      else if (p.thumb) drawThumb(c, w, h, t, p.thumb);
+      else drawSoon(c, w, h, t);
     }
     if (!reduce) requestAnimationFrame(frame);
   }
