@@ -1,0 +1,277 @@
+/* 메인: 화면 단계, 입력, 1/60 고정 스텝 루프, 이벤트 → 소리·손맛, 저장(진행·도감·최고 점수).
+ * 주소 옵션: ?stage=N (바로 시작) ?seed=N ?bot=1|2|3 (봇이 조종) ?debug=1 (치트 키: C 클리어, B 보스로, U 모두 열기) */
+(function () {
+  'use strict';
+  var G = window.G;
+  var C = G.CONFIG, SW = C.W, SH = C.H, DT = C.dt;
+  var R = G.render, UI = R.UI, S = G.storage;
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+  var params = {};
+  location.search.replace(/[?&]([^=&]+)=([^&]*)/g, function (m, k, v) { params[k] = decodeURIComponent(v); });
+
+  var game = {
+    screen: 'title', paused: false, world: null,
+    cleared: S.getCleared(), cards: S.getCards(), best: S.getBest(),
+    ribbon: null, bannerT: 0, result: null, overT: 0, nextT: 0, completeT: 0, completeShowT: 0,
+    showDot: false, bot: params.bot ? new G.Bot(+params.bot || 2, 99) : null,
+    debug: params.debug === '1', fps: 60, frames: 0, fpsT: 0, minFps: 99, lastStageStart: 0
+  };
+  G.game = game;
+  G.fx.setShake(S.getShake());
+
+  function seed() { return params.seed ? (+params.seed >>> 0) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0); }
+
+  function startStage(no, carry) {
+    G.fx.reset();
+    game.world = new G.World(seed());
+    game.world.startStage(no, carry || null);
+    game.screen = 'play'; game.paused = false; game.ribbon = null; game.bannerT = 2.4; game.result = null; game.overT = 0;
+    game.lastStageStart = performance.now();
+    G.input.releaseAll();
+    if (game.bot) game.bot = new G.Bot(game.bot.tier, 99);
+  }
+  /** 게임오버 → 같은 스테이지 처음부터 기본 무기 (점수는 스테이지 시작 때로) */
+  function retry() {
+    var w = game.world;
+    startStage(w.no, { score: w.startScore });
+  }
+  function toTitle() { game.screen = 'title'; game.world = null; game.paused = false; G.fx.reset(); }
+  function goHome() { location.href = '../../index.html'; }
+  function saveBest() { var sc = game.world ? game.world.player.score : 0; if (sc > game.best) { game.best = sc; S.setBest(sc); } }
+  function toggleShake() { var on = G.fx.shakeOn ? 0 : 1; G.fx.setShake(on); S.setShake(on); }
+
+  /* ───────── 이벤트 → 손맛·소리 ───────── */
+  var CNAME = { red: '빨강 확산!', blue: '파랑 관통 레이저!', green: '초록 유도!' };
+  function handleEvents(w) {
+    var fx = G.fx, au = G.audio, P = C.palette;
+    for (var i = 0; i < w.events.length; i++) {
+      var e = w.events[i];
+      switch (e.type) {
+        case 'hit': au.tok(); if (Math.random() < 0.3) fx.sparks(e.x, e.y, '#fff', 2); break;
+        case 'hitBoss': au.tok(); if (Math.random() < 0.25) fx.sparks(e.x, e.y, P.gold, 2); break;
+        case 'kill': au.pop(); fx.whiteFlash(e.x, e.y, (e.b || 12) + 2, 2); fx.gears(e.x, e.y, 4, P.metal, 140); break;
+        case 'partBreak':
+          au.crack(); fx.stop(0.05); fx.gears(e.x, e.y, 12, P.gold, 220); fx.ring(e.x, e.y, 6, 60, 0.4, '#fff', 4);
+          fx.popup(e.x, e.y - 20, e.a + ' 파괴!', P.gold, 15); break;
+        case 'pickSub': au.item(4); fx.popup(e.x, e.y - 24, G.World.SUB_NAMES[e.a] + ' 장착!', P.gold, 15); fx.ring(e.x, e.y, 6, 40, 0.3, P.gold, 3); break;
+        case 'pickWeapon': au.item(1); fx.popup(e.x, e.y - 24, CNAME[e.a], '#fff', 15); fx.ring(e.x, e.y, 6, 36, 0.3, '#fff', 3); break;
+        case 'levelUp': au.item(e.a); fx.popup(e.x, e.y - 24, e.a >= 3 && e.a === 3 ? 'Lv3 윙맨 합류!' : 'Lv' + e.a + '!', '#fff', 16); fx.ring(e.x, e.y, 6, 40, 0.3, P.gold, 3); break;
+        case 'maxBonus': au.item(2); fx.popup(e.x, e.y - 24, '최대! +5000', P.gold, 14); break;
+        case 'bossIntro': au.drum(); game.ribbon = { name: e.a, role: e.b, t: 0 }; break;
+        case 'bossLeave': fx.popup(e.x, e.y + 40, '도망갔다!', '#fff', 16); break;
+        case 'phase': au.phase(); fx.popup(SW / 2, 180, e.a + '단계!', P.magenta, 22); fx.ring(e.x, e.y, 20, 140, 0.5, '#fff', 4); break;
+        case 'bossDown':
+          au.boom(true); fx.stop(0.12); fx.slow(0.35, 0.4); fx.shake(2);
+          fx.gears(e.x, e.y, 30, P.gold, 300); fx.puffs(e.x, e.y, 14, '#fff'); fx.ring(e.x, e.y, 10, 180, 0.6, '#fff', 6);
+          fx.popup(e.x, e.y, e.a === 'mid' ? '중간보스 격파!' : '보스 격파!', P.magenta, 22, 1.4); break;
+        case 'cancel': if (Math.random() < 0.4) fx.spawn('spark', e.x, e.y, 0, -40, 2.5, 0.3, '#FFF6A0'); break;
+        case 'warn': au.warn(); break;
+        case 'hurt': au.hurt(); fx.hurt = 0.4; fx.ring(e.x, e.y, 6, 70, 0.35, '#FF5A7A', 4); fx.popup(e.x, e.y - 30, '아야!', '#FF5A7A', 16); break;
+        case 'bomb': au.bomb(); fx.flash('#FFFFFF', 0.25); fx.ring(e.x, e.y, 10, 420, 0.6, '#9FFFD8', 8); fx.ring(e.x, e.y, 10, 300, 0.5, '#fff', 5); fx.gears(e.x, e.y, 10, P.gold, 260); break;
+        case 'salmon': au.salmon(); fx.popup(SW / 2, SH * 0.45, '연어 돌진! 폭탄 +1', '#FFC8D8', 18, 1.2); break;
+        case 'zap': au.zap(); break;
+        case 'puff': fx.puffs(e.x, e.y, 3, '#F0ECFA'); break;
+        case 'over': au.over(); saveBest(); break;
+        case 'result': onResult(w); break;
+        case 'stageDone': onStageDone(w); break;
+      }
+    }
+  }
+
+  function onResult(w) {
+    G.audio.win();
+    var idx = w.no - 1, newCard = -1;
+    if (!game.cards[idx]) { game.cards[idx] = true; S.setCards(game.cards); newCard = idx; setTimeout(function () { G.audio.flip(); }, 400); }
+    if (w.no > game.cleared) { game.cleared = w.no; S.setCleared(w.no); }
+    game.result = { hits: w.player.hits, newCard: newCard };
+    G.fx.confetti(SW / 2, SH * 0.3, 40);
+    saveBest();
+  }
+  function onStageDone(w) {
+    saveBest();
+    if (game.cards.every(Boolean) && !S.getFlag('complete')) { S.setFlag('complete', true); game.completeShowT = 4; game.completeT = 6; G.fx.confetti(SW / 2, 200, 60); G.audio.win(); }
+    if (w.no >= C.stageCount) { game.screen = 'ending'; return; }
+    game.screen = 'next'; game.nextT = 3;
+  }
+  function goNext() { var w = game.world; startStage(w.no + 1, w.carry()); }
+
+  /* ───────── 입력 ───────── */
+  function onDown(p, secondary) {
+    G.audio.unlock();
+    var fx = G.fx;
+    if (game.completeShowT > 0) { game.completeShowT = 0; return; }
+    switch (game.screen) {
+      case 'title':
+        if (R.inRect(p, UI.tStart)) { G.audio.click(); startStage(Math.min(C.stageCount, game.cleared + 1)); }
+        else if (R.inRect(p, UI.tSelect)) { G.audio.click(); game.screen = 'select'; }
+        else if (R.inRect(p, UI.tDex)) { G.audio.click(); game.screen = 'dex'; }
+        else if (R.inRect(p, UI.tSound)) { G.audio.toggleMute(); G.audio.click(); }
+        else if (R.inRect(p, UI.tShake)) { toggleShake(); G.audio.click(); if (fx.shakeOn) fx.shake(2); }
+        else if (R.inRect(p, UI.tHome)) goHome();
+        return;
+      case 'select':
+        if (R.inRect(p, UI.back)) { game.screen = 'title'; return; }
+        for (var i = 0; i < 12; i++) if (R.inRect(p, R.selRect(i)) && i <= game.cleared) { G.audio.click(); startStage(i + 1); return; }
+        return;
+      case 'dex':
+        if (R.inRect(p, UI.back)) game.screen = 'title';
+        return;
+      case 'over':
+        if (game.overT < 0.25) return;
+        if (R.inRect(p, UI.oTitle)) { toTitle(); return; }
+        retry(); return;   // 어디를 눌러도 바로 다시 (1탭)
+      case 'next':
+        if (R.inRect(p, UI.nSelect)) { game.screen = 'select'; game.world = null; return; }
+        if (R.inRect(p, UI.nNext)) goNext();
+        return;
+      case 'ending':
+        if (R.inRect(p, UI.eDex)) { game.screen = 'dex'; game.world = null; }
+        else if (R.inRect(p, UI.eTitle)) toTitle();
+        return;
+      case 'play':
+        if (game.paused) {
+          if (R.inRect(p, UI.pResume)) game.paused = false;
+          else if (R.inRect(p, UI.pRestart)) { game.paused = false; retry(); }
+          else if (R.inRect(p, UI.pSound)) G.audio.toggleMute();
+          else if (R.inRect(p, UI.pShake)) toggleShake();
+          else if (R.inRect(p, UI.pTitle)) { saveBest(); toTitle(); }
+          else if (R.inRect(p, UI.pHome)) { saveBest(); goHome(); }
+          return;
+        }
+        if (R.inRect(p, UI.pause)) { game.paused = true; return; }
+        if (R.inRect(p, { x: UI.bomb.x - 6, y: UI.bomb.y - 6, w: UI.bomb.w + 12, h: UI.bomb.h + 12 })) { game.wantBomb = true; return; }
+        return;
+    }
+  }
+
+  function gatherInput(first) {
+    var inp = { dx: 0, dy: 0, bomb: false };
+    if (game.bot && game.world.state === 'play') return game.bot.decide(game.world);
+    if (first) {
+      var d = G.input.takeDrag();
+      inp.dx = d.dx / R.view.s * C.player.dragK; inp.dy = d.dy / R.view.s * C.player.dragK;
+    }
+    var k = G.input.keys, sp = C.player.speed * DT;
+    if (k.left) inp.dx -= sp; if (k.right) inp.dx += sp; if (k.up) inp.dy -= sp; if (k.down) inp.dy += sp;
+    if (game.wantBomb) { inp.bomb = true; game.wantBomb = false; }
+    return inp;
+  }
+
+  function processQueue() {
+    var q = G.input.drain();
+    for (var i = 0; i < q.length; i++) {
+      var e = q[i];
+      if (e.type === 'down' || e.type === 'down2') {
+        var p = R.toLogical(e.x, e.y);
+        // 드래그 시작이 버튼 위가 아니면 그냥 이동 (주 포인터)
+        onDown(p, e.type === 'down2');
+      } else if (e.type === 'bomb') {
+        if (game.screen === 'play' && !game.paused) game.wantBomb = true;
+        else if (game.screen === 'over' && game.overT > 0.25) retry();
+      } else if (e.type === 'pause') {
+        if (game.screen === 'play') game.paused = !game.paused;
+        else if (game.screen === 'select' || game.screen === 'dex') game.screen = 'title';
+      } else if (e.type === 'enter') {
+        if (game.screen === 'title') startStage(Math.min(C.stageCount, game.cleared + 1));
+        else if (game.screen === 'over') retry();
+        else if (game.screen === 'next') goNext();
+        else if (game.screen === 'play' && game.paused) game.paused = false;
+      } else if (e.type.indexOf('k:') === 0 && game.debug) debugKey(e.type.slice(2));
+    }
+  }
+
+  /* ───────── 디버그 (치트) ───────── */
+  var debug = {
+    /** 지금 스테이지를 바로 클리어 (보스 격파 처리) */
+    clearStage: function () {
+      var w = game.world; if (!w || w.state !== 'play') return false;
+      if (!w.boss || w.boss.role !== 'final') { w.seg = 'w2'; w.segT = w.stage.bossAt; w.timeline(0); }
+      var b = w.boss; b.enterT = 0; b.inv = 0; w.killBoss(); return true;
+    },
+    toBoss: function (role) {
+      var w = game.world; if (!w) return;
+      if (role === 'mid') { w.seg = 'w1'; w.segT = w.stage.midAt - 0.01; }
+      else { if (w.boss) w.boss = null; w.seg = 'w2'; w.segT = w.stage.bossAt - 0.01; }
+    },
+    unlockAll: function () { game.cleared = 12; S.setCleared(12); },
+    resetSave: function () { game.cleared = 0; game.cards = S.getCards().map(function () { return false; }); S.setCleared(0); S.setCards(game.cards); S.setFlag('complete', false); },
+    startStage: startStage,
+    retry: retry,
+    goNext: goNext,
+    stress: function () { // 최대 부하: 적 탄 150, 적 40, 파티클 200
+      var w = game.world; if (!w) return;
+      for (var i = 0; i < 160; i++) w.eshot(20 + (i * 37) % 320, 40 + (i * 53) % 300, Math.PI / 2 + (i % 7 - 3) * 0.1, 20, i % 2, i % 3 === 0 ? 1 : 0, 'stress');
+      for (var j = 0; j < 40; j++) { var e = w.spawnEnemy({ e: ['beetle', 'umbrella', 'kite', 'spinner', 'carrier'][j % 5], x: 0.1 + (j % 8) * 0.11 }, 0); if (e) { e.y = 30 + Math.floor(j / 8) * 50; e.hp = 9999; } }
+      for (var k = 0; k < 200; k++) G.fx.spawn('gear', 180, 300, Math.cos(k) * 100, Math.sin(k) * 100, 4, 5, '#FFD23F');
+    }
+  };
+  G.debug = debug;
+  function debugKey(k) {
+    if (k === 'c' || k === 'C') debug.clearStage();
+    else if (k === 'b' || k === 'B') debug.toBoss('final');
+    else if (k === 'm' || k === 'M') debug.toBoss('mid');
+    else if (k === 'u' || k === 'U') debug.unlockAll();
+  }
+
+  /* ───────── 루프 ───────── */
+  var acc = 0, last = 0, t = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    var real = last ? Math.min(0.1, (now - last) / 1000) : DT;
+    last = now;
+    t += real;
+    // fps
+    game.frames++; game.fpsT += real;
+    if (game.fpsT >= 0.5) { game.fps = game.frames / game.fpsT; game.frames = 0; game.fpsT = 0; }
+    processQueue();
+    var fx = G.fx;
+    fx.updateReal(real);
+    if (game.completeShowT > 0) game.completeShowT -= real;
+    if (game.completeT > 0) game.completeT -= real;
+    var w = game.world;
+    if (game.screen === 'play' && w && !game.paused) {
+      if (game.ribbon) { game.ribbon.t += real; if (game.ribbon.t > 2.5) game.ribbon = null; }
+      if (game.bannerT > 0) game.bannerT -= real;
+      if (fx.hitStop > 0) { fx.hitStop -= real; G.input.takeDrag(); }
+      else {
+        acc += real * fx.timeScale();
+        var n = 0, first = true;
+        while (acc >= DT && n < 5) {
+          w.step(DT, gatherInput(first));
+          first = false;
+          handleEvents(w);
+          fx.update(DT);
+          acc -= DT; n++;
+          if (w.state === 'over') { game.screen = 'over'; game.overT = 0; break; }
+          if (game.screen !== 'play') break;
+        }
+        if (n >= 5) acc = 0;
+      }
+      // 판정 점: 드래그 중·키보드 이동 중·적탄이 60px 안
+      var p = w.player, k = G.input.keys, near = false, a = w.eb.a;
+      for (var i = 0; i < a.length && !near; i++) if (a[i].on && Math.abs(a[i].x - p.x) < 60 && Math.abs(a[i].y - p.y) < 60) near = true;
+      game.showDot = G.input.isHolding() || k.left || k.right || k.up || k.down || near || !!game.bot;
+    } else if (game.screen === 'over') { game.overT += real; fx.update(real); }
+    else if (game.screen === 'next') {
+      game.nextT -= real; fx.update(real);
+      if (game.nextT <= 0) goNext();
+    } else fx.update(real);
+    R.frame(ctx, game, t);
+    fx.afterFrame();
+  }
+
+  function resize() { R.fit(canvas); }
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && game.screen === 'play') { game.paused = true; G.input.releaseAll(); }
+  });
+
+  G.sprites.init();
+  R.loadPyo();
+  G.input.init(canvas);
+  resize();
+  if (params.stage) startStage(Math.max(1, Math.min(12, +params.stage)));
+  requestAnimationFrame(loop);
+})();

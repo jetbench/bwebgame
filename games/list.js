@@ -4,14 +4,14 @@ window.BUGGI_GAMES = [
   {
     no: 1,
     status: 'live',
-    title: '와르르 버기 스쿼드',
-    titleEn: 'Buggi Crash Squad',
-    desc: '내려오는 젤리 몬스터를 공으로 와르르! 하트 5칸으로 젤리탄을 피하고, 중간보스 왕방울과 철통 대장을 깨서 다음 스테이지로.',
-    tags: ['공 튕기기', '몬스터', '스테이지', '터치'],
-    version: 'v0.3',
-    playtime: '한 판 약 3분',
-    href: 'games/01-buggi-squad/index.html',
-    preview: 'buggi-squad'
+    title: '버기 스카이 레이드',
+    titleEn: 'Buggi Sky Raid',
+    desc: '버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘아라! 보스 부위를 부숴 무기를 빼앗고, 탄을 스쳐 연어 폭탄을. 12스테이지와 표하슬핑 도감.',
+    tags: ['종스크롤 슈팅', '보스전', '12스테이지', '한 손 드래그'],
+    version: 'v0.1',
+    playtime: '스테이지당 약 3분',
+    href: 'games/01-sky-raid/index.html',
+    preview: 'sky-raid'
   },
   {
     no: 2,

@@ -2,49 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="color-scheme" content="only light">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#8fd3ff">
-<meta name="format-detection" content="telephone=no">
-<link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
-<title>와르르 버기 스쿼드 · Buggi Crash Squad</title>
-<style>
-  /* 브라우저 강제 다크 모드(크롬 auto dark, 삼성 인터넷 등)가 버기 색을 바꾸지 않게: 이 사이트는 밝은 테마 고정 */
-  :root { color-scheme: only light; }
-  @media (prefers-color-scheme: dark) { :root { color-scheme: only light; } }
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: #b4c4ff;
-    overscroll-behavior: none;
-    -webkit-user-select: none; user-select: none;
-    -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: none;
-  }
-  #game {
-    position: fixed; left: 0; top: 0; width: 100%; height: 100%;
-    display: block; touch-action: none; outline: none;
-    cursor: crosshair;
-  }
-  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #10151c; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0; url=../01-sky-raid/index.html">
+<title>버기 스카이 레이드로 이동</title>
+<link rel="canonical" href="../01-sky-raid/index.html">
+<script>location.replace('../01-sky-raid/index.html' + location.search);</script>
 </head>
-<body>
-<canvas id="game" tabindex="0" aria-label="와르르 버기 스쿼드 게임 화면. 드래그해서 버기를 움직이고, 손가락 쪽으로 공이 자동 발사됩니다."></canvas>
-<noscript>이 게임은 JavaScript가 필요합니다.</noscript>
-<!-- 순서 중요: 일반 script, 전역 window.G 네임스페이스. 빌드/모듈/fetch 없음 (file:// 실행 가능) -->
-<script src="js/config.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/input.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/blocks.js"></script>
-<script src="js/combat.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/world.js"></script>
-<script src="js/meta.js"></script>
-<script src="js/render.js"></script>
-<script src="js/main.js"></script>
+<body style="font-family:sans-serif;text-align:center;padding:40px">
+1번 게임이 「버기 스카이 레이드」로 바뀌었어요. <a href="../01-sky-raid/index.html">여기를 눌러 이동</a><br>
+<small>예전 「와르르 버기 스쿼드」는 <a href="../../archive/buggi-squad/index.html">보관함</a>에 있어요.</small>
 </body>
 </html>
