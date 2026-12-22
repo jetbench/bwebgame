@@ -143,7 +143,7 @@
       svgImg = new Image();
       svgImg.onload = function () { svgOk = true; try { bake('buggi'); } catch (e) { svgOk = false; bake('buggi'); } };
       svgImg.onerror = function () { svgOk = false; };
-      svgImg.src = 'assets/buggi.svg';
+      svgImg.src = 'assets/buggi.png'; // png(2x, buggi.svg 와 같은 viewBox): 강제 다크 모드가 svg 색을 바꾸는 브라우저 대비
     } catch (e) { /* 대체 그림 유지 */ }
   }
 
