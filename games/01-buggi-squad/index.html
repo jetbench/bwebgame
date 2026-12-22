@@ -2,12 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#8fd3ff">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
 <title>와르르 버기 스쿼드 · Buggi Crash Squad</title>
 <style>
+  /* 브라우저 강제 다크 모드(크롬 auto dark, 삼성 인터넷 등)가 버기 색을 바꾸지 않게: 이 사이트는 밝은 테마 고정 */
+  :root { color-scheme: only light; }
+  @media (prefers-color-scheme: dark) { :root { color-scheme: only light; } }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
     overflow: hidden; background: #b4c4ff;
