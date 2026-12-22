@@ -27,6 +27,7 @@
   /* ───────── UI 영역 (논리 좌표) ───────── */
   var ui = {
     mute: function () { return { x: W - 46, y: 14, w: 36, h: 36 }; },
+    home: function () { return { x: W - 84, y: 17, w: 30, h: 30 }; },   // 게임 모음(허브)으로
     cards: function (H) {
       var cw = 108, ch = 196, gap = 8, x0 = (W - (cw * 3 + gap * 2)) / 2, y = H * 0.5 - ch / 2 + 10;
       return [0, 1, 2].map(function (i) { return { x: x0 + i * (cw + gap), y: y, w: cw, h: ch }; });
@@ -540,12 +541,23 @@
     // 코인 · 파괴 수
     ctx.beginPath(); ctx.arc(196, 20, 6, 0, Math.PI * 2); ctx.fillStyle = P.coin; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = P.ink; ctx.stroke();
     text(ctx, '' + Math.floor(game.bankCoins + (game.phase === 'play' || game.phase === 'levelup' ? w.coinsRun : 0)), 206, 20, 14, P.ink, 'left');
-    text(ctx, '점수 ' + Math.floor(w.score), 250, 52, 11, P.ink, 'left', 0, '800');
+    text(ctx, '점수 ' + Math.floor(w.score), 140, 54, 11, P.ink, 'left', 0, '800');
     // 음소거
     var m = ui.mute();
     rr(ctx, m.x, m.y, m.w, m.h, 10); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
     drawSpeaker(ctx, m.x + m.w / 2, m.y + m.h / 2, G.audio.isMuted());
-    if (w.combo >= 3) text(ctx, '×' + w.combo, W - 56, 20, 15, P.accent, 'right', 4);
+    if (w.combo >= 3) text(ctx, '×' + w.combo, W - 10, 56, 13, P.accent, 'right', 4);
+    drawHome(ctx, game);
+  }
+
+  /** 허브로 돌아가는 작은 집 버튼. 판 도중에는 두 번 눌러야 나간다 */
+  function drawHome(ctx, game) {
+    var r = ui.home(), cx = r.x + r.w / 2, cy = r.y + r.h / 2, armed = game.homeArmT > 0;
+    rr(ctx, r.x, r.y, r.w, r.h, 9); ctx.fillStyle = armed ? P.accent : '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
+    ctx.fillStyle = armed ? '#fff' : P.ink;
+    ctx.beginPath(); ctx.moveTo(cx - 8, cy - 1); ctx.lineTo(cx, cy - 8); ctx.lineTo(cx + 8, cy - 1); ctx.closePath(); ctx.fill();
+    ctx.fillRect(cx - 5.5, cy - 2, 11, 9);
+    ctx.fillStyle = armed ? P.accent : '#fff'; ctx.fillRect(cx - 1.8, cy + 2, 3.6, 5);
   }
 
   function drawSpeaker(ctx, x, y, muted) {
@@ -791,6 +803,12 @@
     if (game.phase === 'play' && game.onboardStart >= 0) drawOnboarding(ctx, w, game);
     if (game.phase === 'levelup') drawCards(ctx, w, game, H);
     if (game.phase === 'over' || game.phase === 'clear') drawOver(ctx, w, game, H);
+    if (game.homeArmT > 0) {
+      var hr = ui.home();
+      var ty = C.hudHeight + 20;
+      rr(ctx, W - 172, ty, 162, 26, 13); ctx.fillStyle = 'rgba(16,21,28,0.85)'; ctx.fill();
+      text(ctx, '한 번 더 누르면 게임 모음으로', W - 91, ty + 13.5, 11, '#ffffff', 'center', 0, '700');
+    }
     if (game.paused) drawPaused(ctx, H);
   }
 
