@@ -1,160 +1,205 @@
-/* 메인: 게임 상태, 고정 시간 단위 루프, 일시정지, 재시작. */
+/* 메인: 게임 단계, 입력 처리, 고정 스텝 루프, 일시정지, 재시작, 메타(코인·영구 강화·최고 기록).
+ * 루프 골격(고정 스텝, dt 상한, 탭 전환 일시정지)은 먹실 홉 main.js 에서 재사용. */
 (function () {
   'use strict';
   var G = window.G;
   var C = G.CONFIG;
+  var R = G.render;
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
   var mainListeners = 0;
 
   var game = {
-    phase: 'play',          // 'play' | 'over'
+    phase: 'play',          // 'play' | 'levelup' | 'over' | 'clear'
     paused: false,
     world: null,
-    particles: [],
+    clock: 0,
     best: G.storage.getBest(),
-    newBest: false,
-    lastScore: 0,
-    clock: 0,               // 표현용 시간 (일시정지 중엔 멈춤)
+    bankCoins: G.storage.getCoins(),
+    perm: G.storage.getUpgrades(),
+    newBest: false, lastTime: 0, runCoins: 0,
     overClock: 0,
-    ignoreUntilUp: false,   // 재시작/재개 탭이 곧바로 실을 걸지 않게
-    showOnboarding: !G.storage.isOnboarded(),
-    trailTimer: 0,
+    cards: [], cardT: 0,
+    dragging: false, dragX: 0,
+    onboardStart: G.storage.isOnboarded() ? -1 : 0,
+    buyFlash: { magazine: 0, damage: 0 },
     restarts: 0
   };
   G.game = game;
 
   function reset() {
-    game.world = G.physics.newWorld();
-    game.particles.length = 0;
+    G.fx.reset();
+    game.world = G.world.newWorld(R.view.viewH, game.perm);
     game.phase = 'play';
     game.newBest = false;
-    game.lastScore = 0;
     game.overClock = 0;
-    game.trailTimer = 0;
+    game.cards = [];
+    game.dragging = G.input.isHolding();
+    game.dragX = game.world.player.x;
   }
 
   function restart() {
     game.restarts++;
     reset();
-    game.ignoreUntilUp = G.input.isHolding();
+    game.dragging = false; // 재시작 탭이 곧바로 드래그가 되지 않게 (다음 누름부터)
   }
 
-  /* ───────── 파티클 (먹 방울) ───────── */
-  function spawn(x, y, vx, vy, r, life, color, alpha) {
-    var ps = game.particles;
-    if (ps.length >= C.maxParticles) ps.shift();
-    ps.push({ x: x, y: y, vx: vx, vy: vy, r: r, life: life, max: life, color: color, alpha: alpha });
-  }
-  function splash(x, y, n, speed, color, rmax) {
-    for (var i = 0; i < n; i++) {
-      var a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
-      spawn(x, y, Math.cos(a) * s, Math.sin(a) * s, 1.5 + Math.random() * rmax, 0.35 + Math.random() * 0.35, color, 0.8);
+  /* ───────── 입력 ───────── */
+  function onDown(p) {
+    G.audio.unlock();
+    if (game.paused) { game.paused = false; game.dragging = false; return; }
+    if (R.inRect(p, R.ui.mute())) { G.audio.toggleMute(); return; }
+    var H = R.view.viewH;
+    if (game.phase === 'play') {
+      game.dragging = true; game.dragX = p.x;
+      G.world.setAimToward(game.world, p.x, p.y);
+    } else if (game.phase === 'levelup') {
+      if (game.cardT < C.cardPickDelay) return;
+      var rects = R.ui.cards(H);
+      for (var i = 0; i < rects.length; i++) if (R.inRect(p, rects[i])) { pickCard(i); return; }
+    } else if (game.phase === 'over' || game.phase === 'clear') {
+      if (game.overClock < C.restartDelay) return;
+      var ups = R.ui.upgrades(H);
+      for (var k in ups) if (R.inRect(p, ups[k])) { buy(k); return; }
+      restart(); // 그 밖 어디든 탭 = 다시 시작
     }
   }
-  function updateParticles(dt) {
-    var ps = game.particles, keep = 0;
-    for (var i = 0; i < ps.length; i++) {
-      var q = ps[i];
-      q.life -= dt;
-      if (q.life <= 0) continue;
-      q.vy -= C.gravity * 0.35 * dt;
-      q.x += q.vx * dt; q.y += q.vy * dt;
-      ps[keep++] = q;
+
+  function onMove(p, hover) {
+    if (game.paused || game.phase !== 'play') return;
+    var w = game.world;
+    if (!hover && game.dragging) {
+      w.player.x = clampX(w.player.x + (p.x - game.dragX) * C.moveDragGain);
+      game.dragX = p.x;
     }
-    ps.length = keep;
+    if (!hover || !game.dragging) G.world.setAimToward(w, p.x, p.y);
   }
 
-  function handleWorldEvents() {
-    var ev = game.world.events;
-    for (var i = 0; i < ev.length; i++) {
-      var e = ev[i];
-      if (e.type === 'attach') splash(e.x, e.y, 6, 120, C.palette.seal, 2);
-      else if (e.type === 'release') splash(e.x, e.y, 5, 90, C.palette.ink, 2.5);
-      else if (e.type === 'wall') splash(e.x, e.y, 3, 60, C.palette.inkLight, 2);
-    }
-    ev.length = 0;
-  }
+  function clampX(x) { var m = C.worldWidth / C.cols * 0.45; return Math.max(m, Math.min(C.worldWidth - m, x)); }
 
-  /* ───────── 입력 처리 ───────── */
-  function onDown() {
-    if (game.paused) { game.paused = false; game.ignoreUntilUp = true; return; }
-    if (game.phase === 'over') {
-      if (game.overClock >= C.restartDelay) restart();
-      game.ignoreUntilUp = true;
-      return;
-    }
-    if (game.ignoreUntilUp) return;
-    if (game.showOnboarding) { game.showOnboarding = false; G.storage.setOnboarded(); }
-    G.physics.tryAttach(game.world);
-  }
-
-  function onUp() {
-    if (game.ignoreUntilUp) { game.ignoreUntilUp = false; return; }
-    if (game.phase === 'play' && !game.paused) G.physics.release(game.world);
-  }
-
-  function processInput() {
+  function processInput(dt) {
     var q = G.input.drain();
     for (var i = 0; i < q.length; i++) {
-      if (q[i] === 'down') onDown(); else onUp();
+      var e = q[i];
+      if (e.type === 'key') { onKey(); continue; }
+      var p = R.toWorld(e.x, e.y);
+      if (e.type === 'down') onDown(p);
+      else if (e.type === 'move') onMove(p, false);
+      else if (e.type === 'hover') onMove(p, true);
+      else if (e.type === 'up') game.dragging = false;
     }
-    // 레벨 동기화: 놓쳤던 이벤트가 있어도 상태가 어긋나지 않게
-    if (game.phase !== 'play' || game.paused || game.ignoreUntilUp) return;
+    if (!G.input.isHolding()) game.dragging = false;
+    var k = G.input.keys;
+    if (game.phase === 'play' && !game.paused && (k.left || k.right)) {
+      var w = game.world;
+      w.player.x = clampX(w.player.x + ((k.right ? 1 : 0) - (k.left ? 1 : 0)) * C.keyMoveSpeed * dt);
+    }
+  }
+
+  function onKey() {
+    G.audio.unlock();
+    if (game.paused) { game.paused = false; return; }
+    if ((game.phase === 'over' || game.phase === 'clear') && game.overClock >= C.restartDelay) restart();
+    else if (game.phase === 'levelup' && game.cardT >= C.cardPickDelay) pickCard(0);
+  }
+
+  /* ───────── 카드 ───────── */
+  function openCards() {
+    game.phase = 'levelup';
+    game.cards = G.world.rollCards(game.world);
+    game.cardT = 0;
+    game.dragging = false;
+    G.audio.levelUp();
+  }
+
+  function pickCard(i) {
+    var w = game.world, c = game.cards[i];
+    if (!c) return;
+    var evolved = G.world.applyCard(w, c);
+    w.pendingLevels = Math.max(0, w.pendingLevels - 1);
+    G.audio.pick(evolved);
+    var px = w.player.x, py = w.feetY - C.buggiHeight;
+    if (evolved) {
+      G.fx.flash('#ffffff', 0.35);
+      G.fx.confetti(px, py, 40);
+      G.fx.shake(C.shakeRow, C.shakeRowTime);
+      G.fx.popup(C.worldWidth / 2, R.view.viewH * 0.42, '진화! ' + c.name, C.palette.accent, 26);
+    } else {
+      G.fx.sparks(px, py, C.palette.xp, 16);
+      G.fx.popup(px, py - 10, c.name + '!', C.palette.ink, 16);
+    }
+    game.phase = 'play';
+    if (w.pendingLevels > 0) openCards();
+  }
+
+  /* ───────── 메타 ───────── */
+  function buy(key) {
+    var def = C.upgrades[key], lv = game.perm[key];
+    if (lv >= def.max) return;
+    var cost = def.costs[lv];
+    if (game.bankCoins < cost) { G.audio.warn(); return; }
+    game.bankCoins -= cost;
+    game.perm[key] = lv + 1;
+    G.storage.setCoins(game.bankCoins);
+    G.storage.setUpgrades(game.perm);
+    game.buyFlash[key] = 0.25;
+    G.audio.pick(true);
+  }
+
+  function finish(cleared) {
     var w = game.world;
-    if (G.input.isHolding()) { if (!w.rope) G.physics.tryAttach(w); }
-    else if (w.rope) G.physics.release(w);
+    game.phase = cleared ? 'clear' : 'over';
+    game.overClock = 0;
+    game.dragging = false;
+    game.lastTime = Math.floor(w.t);
+    game.runCoins = Math.floor(w.coinsRun);
+    game.bankCoins += game.runCoins;
+    G.storage.setCoins(game.bankCoins);
+    if (game.lastTime > game.best) { game.best = game.lastTime; game.newBest = true; G.storage.setBest(game.best); }
+    if (!cleared) {
+      G.audio.over();
+      G.fx.shake(C.shakeRow, C.shakeRowTime);
+      G.fx.flash(C.palette.warn, 0.25);
+    }
   }
 
   /* ───────── 고정 스텝 ───────── */
   function step(dt) {
-    processInput();
+    processInput(dt);
     if (game.paused) return;
     game.clock += dt;
-    updateParticles(dt);
-
-    if (game.phase === 'over') { game.overClock += dt; return; }
-
-    var w = game.world;
-    G.physics.step(w, dt, G.render.view.viewH);
-    handleWorldEvents();
-
-    // 날아갈 때 먹 꼬리
-    var p = w.player;
-    if (!w.rope && !p.onGround && Math.hypot(p.vx, p.vy) > 500) {
-      game.trailTimer -= dt;
-      if (game.trailTimer <= 0) {
-        game.trailTimer = 0.035;
-        spawn(p.x - p.vx * 0.02, p.y - p.vy * 0.02, (Math.random() - 0.5) * 30, (Math.random() - 0.5) * 30, 2 + Math.random() * 3, 0.4, C.palette.ink, 0.45);
-      }
+    G.fx.updateReal(dt);
+    if (game.buyFlash.magazine > 0) game.buyFlash.magazine -= dt;
+    if (game.buyFlash.damage > 0) game.buyFlash.damage -= dt;
+    if (game.onboardStart >= 0 && game.phase === 'play' && game.clock - game.onboardStart > C.onboardTime) {
+      game.onboardStart = -1;
+      G.storage.setOnboarded();
     }
 
-    if (G.physics.isDead(w)) gameOver();
-  }
-
-  function gameOver() {
-    var w = game.world;
-    game.phase = 'over';
-    game.overClock = 0;
-    game.lastScore = G.physics.heightMeters(w);
-    w.rope = null;
-    splash(w.player.x, w.camY + 10, 14, 260, C.palette.ink, 4);
-    if (game.lastScore > game.best) {
-      game.best = game.lastScore;
-      game.newBest = true;
-      G.storage.setBest(game.best);
+    if (game.phase === 'play') {
+      if (G.fx.hitStop > 0) { G.fx.hitStop -= dt; return; } // 히트스톱: 세계만 멈춤
+      var w = game.world;
+      G.world.step(w, dt, R.view.viewH);
+      G.fx.update(dt);
+      if (w.cleared) finish(true);
+      else if (w.over) finish(false);
+      else if (w.pendingLevels > 0) openCards();
+    } else if (game.phase === 'levelup') {
+      game.cardT += dt;
+    } else {
+      game.overClock += dt;
+      G.fx.update(dt);
     }
-    game.ignoreUntilUp = G.input.isHolding();
   }
 
   /* ───────── 루프 ───────── */
-  var last = 0, acc = 0, rafId = 0;
+  var last = 0, acc = 0;
   var fps = { frames: 0, t: 0, value: 0 };
 
   function frame(now) {
-    rafId = window.requestAnimationFrame(frame);
-    G.render.resize(canvas); // 크기/DPR 변화 감지 (회전, 확대, 모니터 이동 포함)
+    window.requestAnimationFrame(frame);
+    R.resize(canvas); // 크기/DPR 변화 감지 (회전, 확대, 모니터 이동 포함)
     if (!last) last = now;
     var dt = (now - last) / 1000;
     last = now;
@@ -164,19 +209,21 @@
     fps.frames++; fps.t += dt;
     if (fps.t >= 1) { fps.value = fps.frames / fps.t; fps.frames = 0; fps.t = 0; }
 
-    if (game.paused) { processInput(); acc = 0; }
+    if (game.paused) { processInput(0); acc = 0; }
     else {
       acc += dt;
       var n = 0;
-      while (acc >= C.fixedDt && n < 24) { step(C.fixedDt); acc -= C.fixedDt; n++; }
-      if (n >= 24) acc = 0;
+      while (acc >= C.fixedDt && n < C.maxStepsPerFrame) { step(C.fixedDt); acc -= C.fixedDt; n++; }
+      if (n >= C.maxStepsPerFrame) acc = 0;
     }
-    G.render.draw(ctx, game);
+    R.draw(ctx, game);
   }
 
   function pause() {
-    if (game.phase !== 'play' || game.paused) return;
+    if (game.paused) return;
+    if (game.phase !== 'play' && game.phase !== 'levelup') return;
     game.paused = true;
+    game.dragging = false;
     G.input.clear();
   }
 
@@ -193,15 +240,16 @@
   function addMain(target, type, fn) { target.addEventListener(type, fn); mainListeners++; }
 
   function boot() {
+    G.sprites.init();
     G.input.init(canvas);
     addMain(document, 'visibilitychange', onVisibility);
     addMain(window, 'pagehide', function () { pause(); });
-    addMain(window, 'resize', function () { G.render.resize(canvas); });
-    addMain(window, 'orientationchange', function () { G.render.resize(canvas); });
-    G.render.resize(canvas);
+    addMain(window, 'resize', function () { R.resize(canvas); });
+    addMain(window, 'orientationchange', function () { R.resize(canvas); });
+    R.resize(canvas);
     reset();
     try { canvas.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
-    rafId = window.requestAnimationFrame(frame);
+    window.requestAnimationFrame(frame);
   }
 
   // 테스트/디버그용 (게임 로직은 이것에 의존하지 않음)
@@ -210,7 +258,10 @@
     fps: function () { return Math.round(fps.value); },
     pause: pause,
     step: function (n) { for (var i = 0; i < (n || 1); i++) step(C.fixedDt); },
-    restart: restart
+    restart: restart,
+    pick: pickCard,
+    down: onDown, move: onMove,
+    finish: finish
   };
 
   boot();
