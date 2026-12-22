@@ -72,7 +72,7 @@
       if (now - lastPop < C.popRateLimit) return;
       lastPop = now;
       var semi = Math.min(combo || 0, 24);
-      var f = 520 * Math.pow(2, semi / 12);
+      var f = 520 * Math.pow(2, semi / 12) * (0.9 + Math.random() * 0.2); // 피치 ±10%, 연쇄 시 한 음씩 올라감
       tone('sine', f, f * 0.55, 0.07, 0.16);
     },
     /** 와르르: 노이즈 + 낮은 쿵. 같은 프레임(30ms 안)에 여러 번 불려도 한 번만 */
@@ -108,6 +108,39 @@
       if (!ready()) return;
       tone('square', 1568, 1568, 0.05, 0.04);
       tone('square', 2093, 2093, 0.07, 0.04, 0.04);
+    },
+    /** 뿅↓: 버기가 맞음 (낮게 떨어지는 음) */
+    hurt: function () {
+      if (!ready()) return;
+      tone('sine', 620, 140, 0.28, 0.3);
+      tone('square', 310, 90, 0.22, 0.05, 0.02);
+    },
+    /** 북 2번: 중간보스·최종보스 등장 */
+    drum: function () {
+      if (!ready()) return;
+      for (var i = 0; i < 2; i++) { tone('sine', 95, 45, 0.3, 0.5, i * 0.28); noise(0.12, 0.35, 300, 0.7, i * 0.28); }
+    },
+    /** 오르골 4음: 다음 판 선물 */
+    musicBox: function () {
+      if (!ready()) return;
+      [1046.5, 1318.5, 1568, 2093].forEach(function (f, i) { tone('triangle', f, f, 0.5, 0.16, i * 0.22); tone('sine', f * 2, f * 2, 0.25, 0.04, i * 0.22); });
+    },
+    /** 퐁: 방패가 막음 */
+    shieldPop: function () {
+      if (!ready()) return;
+      tone('sine', 700, 1500, 0.12, 0.25);
+      noise(0.08, 0.12, 4000, 2);
+    },
+    /** 쾅: 철통 대장 내려찍기 */
+    slam: function () {
+      if (!ready()) return;
+      noise(0.35, 0.6, 700, 0.6);
+      tone('sine', 80, 35, 0.4, 0.5);
+    },
+    /** 퓻: 젤리탄 발사 */
+    shoot: function () {
+      if (!ready()) return;
+      tone('sine', 300, 520, 0.09, 0.1);
     },
     coin: function () {
       if (!ready()) return;

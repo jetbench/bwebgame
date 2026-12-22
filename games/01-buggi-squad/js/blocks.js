@@ -1,5 +1,5 @@
-/* 블록: 벽 생성(일반·단단함·폭발·방울), 피해/파괴, 폭발 연쇄, 보스, 점수, 구슬 보상, 칸(열)별 충돌 목록.
- * world.js 에서 분리 (v0.2). 공·스쿼드·카드는 world.js 에 있다. */
+/* 블록: 벽 생성(몬스터 4종·상자 2종·방울), 피해/파괴, 폭발 연쇄, 최종보스, 점수, 구슬 보상, 칸(열)별 충돌 목록.
+ * v0.3: 숫자 블록 → 칸에 고정된 젤리 몬스터. 몰랑이(기본)·깡통이(HP×2)·날개사탕(HP×0.5)·도화선 푸딩(사수). 상자는 약 15%. */
 (function () {
   'use strict';
   var G = window.G;
@@ -9,6 +9,19 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function baseHp(t) { var m = t / 60; return C.hpStart + C.hpPerSec * t + C.hpQuad * m * m + C.hpCubic * m * m * m; }
+  var MONSTERS = { mol: 1, can: 1, wing: 1, pud: 1 };
+  function isMonster(k) { return MONSTERS[k] === 1; }
+  function shooterRatio(w) { return Math.min(C.shooterMax, C.shooterBase + C.shooterPerStage * (w.stage - 1)); }
+  function pickMonster(w) {
+    var r = Math.random(), sr = shooterRatio(w);
+    if (r < sr) return 'pud';
+    r = (r - sr) / (1 - sr);
+    return r < C.canChance ? 'can' : r < C.canChance + C.wingChance ? 'wing' : 'mol';
+  }
+  function kindHp(w, kind, hp) {
+    var m = kind === 'can' ? C.canHpMul : kind === 'wing' ? C.wingHpMul : kind === 'hard' ? C.hardHpMul : kind === 'bomb' ? C.bombHpMul : 1;
+    return Math.max(kind === 'hard' ? 3 : 1, Math.round(hp * m));
+  }
 
   function tierColor(hp) {
     var t = C.hpTiers, c = t[0].color;
@@ -24,35 +37,40 @@
 
   function mkBlock(w, col, y, hp, kind, row) {
     return { x: col * w.cell + C.blockGap / 2, y: y, w: w.bs, h: w.bs, hp: hp, maxHp: hp, kind: kind, row: row,
-      col: col, span: 1, flash: -1, squash: 0, dead: false, popT: 0, wob: Math.random() * 6.28 };
+      col: col, span: 1, flash: -1, squash: 0, dead: false, popT: 0, wob: Math.random() * 6.28,
+      numT: 0, aimT: 0, shootT: C.shootInterval * (0.5 + Math.random() * 0.6), aimX: 0, aimY: 0 };
   }
 
   /** startKinds: 시작 줄에 미리 넣을 종류 (예: ['bomb']) */
   function spawnRow(w, y, fixedHp, startKinds) {
     var cols = C.cols, row = w.nextRowId++;
-    var n = Math.floor(rand(C.rowFillMin, C.rowFillMax + 1));
+    var dens = w.waveB ? C.waveBDensity : 1;
+    var lo = Math.min(cols, Math.round(C.rowFillMin * dens)), hi = Math.min(cols, Math.round(C.rowFillMax * dens));
+    var n = Math.floor(rand(lo, hi + 1));
     var slots = [];
     for (var i = 0; i < cols; i++) slots.push(i);
     for (var j = slots.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)); var tmp = slots[j]; slots[j] = slots[k]; slots[k] = tmp; }
     var used = slots.slice(0, n), free = slots.slice(n);
-    var base = baseHp(w.t);
-    // 1분 안에 두 종류가 반드시 보이게: 정해진 시간 뒤 첫 줄에 하나씩 강제
+    var base = baseHp(w.t) * w.hpMul;
+    // 1분 안에 상자 두 종류·사수가 반드시 보이게: 정해진 시간 뒤 첫 줄에 하나씩 강제
     var forceHard = !fixedHp && !w.seenHard && w.t >= C.firstHardAt;
     var forceBomb = !fixedHp && !w.seenBomb && w.t >= C.firstBombAt;
+    var forcePud = !fixedHp && !w.seenPud && w.t >= C.firstShooterAt;
     for (var u = 0; u < used.length; u++) {
-      var kind = 'block';
+      var kind = 'mol';
       if (startKinds && startKinds[u]) kind = startKinds[u];
       else if (!fixedHp) {
         if (forceBomb && u === 0) kind = 'bomb';
         else if (forceHard && u === 1) kind = 'hard';
-        else { // 단단함 확률은 hardRampTime 초에 걸쳐 0 → hardChance 로 오른다 (초중반 약한 빌드가 ×3 HP 에 막히지 않게)
+        else if (forcePud && u === 2) kind = 'pud';
+        else { // 상자(단단함·폭발)는 약 15%, 나머지는 몬스터
           var hc = C.hardChance * Math.min(1, w.t / C.hardRampTime), r = Math.random();
-          kind = r < C.bombChance ? 'bomb' : r < C.bombChance + hc ? 'hard' : 'block';
+          kind = r < C.bombChance ? 'bomb' : r < C.bombChance + hc ? 'hard' : pickMonster(w);
         }
       }
-      var hp = fixedHp || Math.max(1, Math.round(base * (1 + C.hpJitter * (Math.random() * 2 - 1))));
-      if (kind === 'hard') { hp = Math.max(3, Math.round(hp * C.hardHpMul)); w.seenHard = true; }
-      else if (kind === 'bomb') { hp = Math.max(1, Math.round(hp * C.bombHpMul)); w.seenBomb = true; }
+      var hp = fixedHp ? Math.max(1, Math.round(fixedHp * w.hpMul)) : Math.max(1, Math.round(base * (1 + C.hpJitter * (Math.random() * 2 - 1))));
+      if (!fixedHp || kind !== 'mol') hp = kindHp(w, kind, hp);
+      if (kind === 'hard') w.seenHard = true; else if (kind === 'bomb') w.seenBomb = true; else if (kind === 'pud') w.seenPud = true;
       addBlock(w, mkBlock(w, used[u], y, hp, kind, row));
     }
     // 구출 방울
@@ -65,7 +83,7 @@
   }
 
   function fillRows(w) {
-    if (w.bossSpawned) return;
+    if (w.bossSpawned || !w.spawnOn) return;
     var guard = 0;
     while (w.topRowY > w.ceilY - w.cell && guard++ < 40) {
       w.topRowY -= w.cell;
@@ -120,9 +138,11 @@
     if (src === 'ball') trackDamage(w, Math.min(dmg, Math.max(0, b.hp)));
     b.hp -= dmg;
     if (b.flash < -C.flashTime) { b.flash = C.flashTime; b.squash = C.squashTime; } // 계속 맞아도 깜빡임이 보이게 간격을 둠
+    b.numT = 0.18; // 배 숫자 톡 튐
     if (src !== 'blast') {
-      if (b.kind === 'hard') G.audio.clank(); else G.audio.pop(w.combo);
-      fx.sparks(x, y, b.kind === 'hard' ? '#dfe7f5' : weak ? P.coin : '#ffffff', weak ? 4 : 2);
+      var metal = b.kind === 'hard' || b.kind === 'can' || b.kind === 'boss';
+      if (metal) G.audio.clank(); else G.audio.pop(w.combo);
+      fx.sparks(x, y, metal ? '#dfe7f5' : weak ? P.coin : '#ffffff', weak ? 4 : 2);
       if (C.shakeHit > 0) fx.shake(C.shakeHit, 0.08);
       if (b.popT <= 0) {
         if (weak) fx.popup(x, y - 8, '약점 ' + dmg + '!', P.coin, 15);
@@ -149,19 +169,21 @@
     if (w.combo % C.comboPopupEvery === 0) {
       fx.popup(clamp(cx, 60, C.worldWidth - 60), cy - 22, '×' + w.combo + ' 콤보', P.accent, 18 + Math.min(10, w.combo / 5));
     }
-    var col = b.kind === 'hard' ? C.hardColor : b.kind === 'bomb' ? C.bombColor : tierColor(b.maxHp);
+    var col = b.kind === 'hard' ? C.hardColor : b.kind === 'bomb' ? C.bombColor : C.monsterColors[b.kind] || tierColor(b.maxHp);
     fx.debris(cx, cy, col, b.w);
+    if (isMonster(b.kind)) { w.kills++; G.audio.pop(w.combo + 2); }
     fx.shake(C.shakeBreak, C.shakeBreakTime);
     fx.stop(C.hitStop);
     G.audio.crash(false);
-    var xp = 1 + Math.floor(Math.sqrt(b.maxHp) / 2);
-    if (b.kind === 'hard') xp = 1 + Math.floor(Math.sqrt(b.maxHp / C.hardHpMul) / 2); // HP×3 이어도 경험치는 일반과 비슷하게
+    var hpm = b.kind === 'hard' ? C.hardHpMul : b.kind === 'can' ? C.canHpMul : 1;
+    var xp = 1 + Math.floor(Math.sqrt(b.maxHp / hpm / w.hpMul) / 2); // 단단한 것·높은 스테이지도 경험치는 비슷하게
     spawnOrbs(w, cx, cy, 'xp', xp, Math.min(4, xp));
     var coins = (w.destroyed <= 3 || Math.random() < C.coinChance ? 1 : 0) + (Math.random() < C.coinBonusChance ? 1 : 0);
     if (b.kind === 'hard') coins = Math.max(1, coins) * C.hardCoinMul;
     if (coins) spawnOrbs(w, cx, cy, 'coin', coins, coins);
+    if (isMonster(b.kind) && Math.random() < C.energyDropChance) spawnOrbs(w, cx, cy, 'en', 1, 1); // 에너지: 몬스터만, 1개씩 (드롭 확률로 판당 4~6번 고르기)
     var depth = w.curBlast ? w.curBlast.depth + 1 : 0;
-    if (b.kind === 'bomb') {
+    if (b.kind === 'bomb' || b.kind === 'pud') { // 폭발 상자·도화선 푸딩은 터질 때 주변 피해 (연쇄)
       w.bombsPopped++;
       w.explosions.push({ kind: 'bomb', x: cx, y: cy, src: b, depth: depth, kills: 0 });
     }
@@ -265,15 +287,16 @@
       rowDec(w, k, k.x + k.w / 2, k.y + k.h / 2, true);
     }
     w.bossDps = recentDps(w);
-    var hp = Math.round(clamp(w.bossDps * C.bossHpSeconds, C.bossHpMin, C.bossHpMax));
+    var hp = Math.round(clamp(w.bossDps * C.bossHpSeconds, C.bossHpMin, C.bossHpMax) * w.cheerMul);
     var row = w.nextRowId++;
     var b = { x: col0 * w.cell + C.blockGap / 2, y: y, w: bw, h: bh, hp: hp, maxHp: hp, kind: 'boss', row: row,
-      col: col0, span: cols, flash: -1, squash: 0, dead: false, popT: 0, wob: 0, weak: 'left', weakT: 0, spawnT: w.t };
+      col: col0, span: cols, flash: -1, squash: 0, dead: false, popT: 0, wob: 0, weak: 'left', weakT: 0, spawnT: w.t,
+      numT: 0, slamT: C.bossIntroTime + 2 };
     addBlock(w, b);
     w.boss = b;
     w.bossIntroT = C.bossIntroTime;
     w.bossWarnT = C.bossIntroTime;
-    G.audio.boss();
+    G.audio.boss(); G.audio.drum();
     fx.flash(C.warn, 0.2);
     fx.shake(C.bossShake, 0.8);
   }
@@ -325,6 +348,12 @@
     if (type === 'xp') {
       w.xp += val;
       while (w.xp >= w.need) { w.xp -= w.need; w.level++; w.need = G.world.xpNeed(w.level); w.pendingLevels++; if (w.firstLevelAt < 0) w.firstLevelAt = w.t; }
+    } else if (type === 'en') {
+      w.energy += val;
+      while (w.energy >= w.energyNeed) {
+        w.energy -= w.energyNeed; w.pendingEnergy++; w.energyIdx++;
+        w.energyNeed = C.energyNeeds[Math.min(w.energyIdx, C.energyNeeds.length - 1)];
+      }
     } else {
       w.coinsRun += val;
       if (w.coinSoundT <= 0) { G.audio.coin(); w.coinSoundT = 0.07; }
@@ -339,6 +368,7 @@
     baseHp: baseHp, tierColor: tierColor, addBlock: addBlock, spawnRow: spawnRow, fillRows: fillRows,
     buildGrid: buildGrid, hitBlock: hitBlock, destroyBlock: destroyBlock, popBubble: popBubble,
     updateExplosions: updateExplosions, spawnBoss: spawnBoss, updateBoss: updateBoss,
-    spawnOrbs: spawnOrbs, collect: collect, tickDps: tickDps, recentDps: recentDps, squadCount: squadCount
+    spawnOrbs: spawnOrbs, collect: collect, tickDps: tickDps, recentDps: recentDps, squadCount: squadCount,
+    isMonster: isMonster, mkBlock: mkBlock, kindHp: kindHp, rowDec: rowDec, addScore: addScore
   };
 })();

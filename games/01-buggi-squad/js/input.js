@@ -13,13 +13,13 @@
   var listenerCount = 0;
   var lastPos = { x: 0, y: 0, has: false };
 
-  function push(type, x, y) {
+  function push(type, x, y, pt) {
     // move 는 마지막 것만 남겨도 된다 (큐가 무한히 쌓이지 않게)
     if (type === 'move' || type === 'hover') {
       var last = queue[queue.length - 1];
       if (last && last.type === type) { last.x = x; last.y = y; return; }
     }
-    queue.push({ type: type, x: x, y: y });
+    queue.push({ type: type, x: x, y: y, pt: pt || '' });
     if (queue.length > 64) queue.splice(0, queue.length - 64);
   }
 
@@ -50,7 +50,7 @@
       primary = e.pointerId;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       var p = pos(e);
-      push('down', p.x, p.y);
+      push('down', p.x, p.y, e.pointerType);
     }, { passive: false });
 
     on(canvas, 'pointermove', function (e) {

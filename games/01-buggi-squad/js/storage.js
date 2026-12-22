@@ -59,6 +59,10 @@
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
+    getInt: function (key, max) { return getInt(K[key], max || 1e7); },
+    setInt: function (key, n) { n = Math.floor(Number(n)); return rawSet(K[key], isFinite(n) && n > 0 ? n : 0); },
+    getJson: function (key) { try { var v = rawGet(K[key]); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+    setJson: function (key, o) { try { return rawSet(K[key], o == null ? '' : JSON.stringify(o)); } catch (e) { return false; } },
     setOnboarded: function () { return rawSet(K.onboard, '1'); }
   };
 })();

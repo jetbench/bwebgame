@@ -13,7 +13,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 ## 게임 목록
 | 번호 | 게임 | 경로 |
 |---|---|---|
-| 01 | 와르르 버기 스쿼드 (Buggi Crash Squad) v0.2 | `games/01-buggi-squad/index.html` |
+| 01 | 와르르 버기 스쿼드 (Buggi Crash Squad) v0.3 | `games/01-buggi-squad/index.html` |
 | 02 | 곧 공개 | — |
 
 ## 01 · 와르르 버기 스쿼드

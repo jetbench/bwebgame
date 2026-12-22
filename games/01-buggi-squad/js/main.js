@@ -25,13 +25,27 @@
     onboardStart: G.storage.isOnboarded() ? -1 : 0,
     buyFlash: { magazine: 0, damage: 0 },
     restarts: 0,
-    homeArmT: 0
+    homeArmT: 0,
+    energyT: 0, energyResult: null,  // 에너지 2택
+    endRes: null, giftT: 0,          // 판 결과 (실패 보상 선물)
+    touch: false, runOpts: null
   };
   G.game = game;
 
   function reset() {
     G.fx.reset();
-    game.world = G.world.newWorld(R.view.viewH, game.perm);
+    game.runOpts = G.meta.startRun(game.touch ? C.touchLift : 0);
+    game.world = G.world.newWorld(R.view.viewH, game.perm, game.runOpts);
+    game.endRes = null;
+    var gift = game.runOpts.gift;
+    if (gift) { // 선물 들고 시작
+      var g = game.runOpts, msg = [];
+      if (g.item) msg.push(g.item === 'heart' ? '하트 +1' : g.item === 'magnet' ? '자석' : G.world.CARDS[g.item.slice(6)].names[0] + ' 시작');
+      if (g.rerolls) msg.push('🍀 재뽑기 ' + g.rerolls);
+      if (g.cheer) msg.push('응원 버프');
+      if (g.revenge) msg.push('복수대 합류');
+      G.fx.popup(C.worldWidth / 2, R.view.viewH * 0.45, '선물: ' + msg.join(' · '), C.palette.accent, 15);
+    }
     game.phase = 'play';
     game.newBest = false;
     game.overClock = 0;
@@ -53,6 +67,7 @@
     if (R.inRect(p, R.ui.mute())) { G.audio.toggleMute(); return; }
     if (R.inRect(p, R.ui.home())) { goHome(); return; }
     var H = R.view.viewH;
+    if ((game.phase === 'play' || game.phase === 'levelup' || game.phase === 'energy') && R.inRect(p, R.ui.pause())) { pause(); return; }
     if (game.phase === 'play') {
       game.dragging = true; game.dragX = p.x;
       G.world.setAimToward(game.world, p.x, p.y);
@@ -60,11 +75,29 @@
       if (game.cardT < C.cardPickDelay) return;
       var rects = R.ui.cards(H);
       for (var i = 0; i < rects.length; i++) if (R.inRect(p, rects[i])) { pickCard(i); return; }
+      if (game.world.rerolls > 0 && R.inRect(p, R.ui.reroll(H))) { // 🍀 럭키 재뽑기
+        game.world.rerolls--; game.cards = G.world.rollCards(game.world); game.cardT = C.cardPickDelay; G.audio.pick(false); return;
+      }
+    } else if (game.phase === 'energy') {
+      if (game.energyT < C.cardPickDelay || game.energyResult) return;
+      var er = R.ui.energy(H);
+      if (R.inRect(p, er[0])) pickEnergy('spear'); else if (R.inRect(p, er[1])) pickEnergy('shield');
     } else if (game.phase === 'over' || game.phase === 'clear') {
       if (game.overClock < C.restartDelay) return;
-      var ups = R.ui.upgrades(H);
-      for (var k in ups) if (R.inRect(p, ups[k])) { buy(k); return; }
-      restart(); // 그 밖 어디든 탭 = 다시 시작
+      var res = game.endRes;
+      if (game.phase === 'over' && res && res.gifts) { // 선물 3택1 (상자가 열린 뒤)
+        if (game.overClock < 1.2) return;
+        var gr = R.ui.gifts(H);
+        for (var gi = 0; gi < gr.length; gi++) if (R.inRect(p, gr[gi])) { G.meta.chooseGift(res, gi); G.audio.pick(false); return; }
+      }
+      if (game.phase === 'clear') {
+        var ar = R.ui.stageArrows(H);
+        if (R.inRect(p, ar[0])) { G.meta.select(G.meta.selected() - 1); G.audio.pick(false); return; }
+        if (R.inRect(p, ar[1])) { G.meta.select(G.meta.selected() + 1); G.audio.pick(false); return; }
+        var ups = R.ui.upgrades(H);
+        for (var k in ups) if (R.inRect(p, ups[k])) { buy(k); return; }
+      }
+      if (R.inRect(p, R.ui.restart(H)) || game.phase === 'clear') restart();
     }
   }
 
@@ -82,6 +115,12 @@
     }
   }
 
+  /** 터치 기기: 버기를 40 위에 그려 엄지에 가리지 않게 (판 도중에도 바로 적용) */
+  function setTouch(on) {
+    game.touch = on;
+    if (game.world) G.world.setLift(game.world, on ? C.touchLift : 0);
+  }
+
   function clampX(x) { var m = C.worldWidth / C.cols * 0.45; return Math.max(m, Math.min(C.worldWidth - m, x)); }
 
   function processInput(dt) {
@@ -90,7 +129,10 @@
       var e = q[i];
       if (e.type === 'key') { onKey(); continue; }
       var p = R.toWorld(e.x, e.y);
-      if (e.type === 'down') onDown(p);
+      if (e.type === 'down') {
+        if (e.pt === 'touch' && !game.touch) setTouch(true);
+        onDown(p);
+      }
       else if (e.type === 'move') onMove(p, false);
       else if (e.type === 'hover') onMove(p, true);
       else if (e.type === 'up') game.dragging = false;
@@ -115,6 +157,22 @@
     var midRun = game.phase === 'play' || game.phase === 'levelup';
     if (midRun && game.homeArmT <= 0) { game.homeArmT = 2; game.dragging = false; G.audio.warn(); return; }
     try { window.location.href = C.hubUrl; } catch (e) { /* 무시 */ }
+  }
+
+  /* ───────── 에너지 2택 ───────── */
+  function openEnergy() {
+    game.phase = 'energy';
+    game.energyT = 0; game.energyResult = null;
+    game.dragging = false;
+    G.audio.levelUp();
+  }
+  function pickEnergy(kind) {
+    var w = game.world;
+    var r = kind === 'spear' ? G.combat.pickSpear(w) : G.combat.pickShield(w);
+    w.pendingEnergy = Math.max(0, w.pendingEnergy - 1);
+    game.energyResult = { kind: kind, text: r.text, t: 0 };
+    G.audio.pick(r.evolve);
+    if (r.evolve) { G.fx.slow(C.evolveSlow, C.evolveSlowTime); G.fx.flash('#ffffff', 0.35); }
   }
 
   /* ───────── 카드 ───────── */
@@ -175,7 +233,9 @@
     // 최고 기록 = 점수 (파괴 + 클리어 보너스 + 남은 시간 보너스). 게임오버/클리어 같은 기준
     game.prevBest = game.best;
     if (game.lastScore > game.best) { game.best = game.lastScore; game.newBest = true; G.storage.setBest(game.best); }
-    if (!cleared) {
+    game.endRes = G.meta.endRun(w, cleared);
+    if (!cleared && game.endRes.gifts) G.audio.musicBox();
+    if (!cleared && !game.endRes.gifts) {
       G.audio.over();
       G.fx.shake(C.shakeRow, C.shakeRowTime);
       G.fx.flash(C.palette.warn, 0.25);
@@ -205,8 +265,12 @@
       if (w.cleared) finish(true);
       else if (w.over) finish(false);
       else if (w.pendingLevels > 0) openCards();
+      else if (w.pendingEnergy > 0) openEnergy();
     } else if (game.phase === 'levelup') {
       game.cardT += dt;
+    } else if (game.phase === 'energy') {
+      game.energyT += dt;
+      if (game.energyResult) { game.energyResult.t += dt; if (game.energyResult.t > 0.7) { game.phase = 'play'; game.energyResult = null; } }
     } else {
       game.overClock += dt;
       G.fx.update(dt);
@@ -241,7 +305,7 @@
 
   function pause() {
     if (game.paused) return;
-    if (game.phase !== 'play' && game.phase !== 'levelup') return;
+    if (game.phase !== 'play' && game.phase !== 'levelup' && game.phase !== 'energy') return;
     game.paused = true;
     game.dragging = false;
     G.input.clear();
@@ -267,6 +331,7 @@
     addMain(window, 'resize', function () { R.resize(canvas); });
     addMain(window, 'orientationchange', function () { R.resize(canvas); });
     R.resize(canvas);
+    try { if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) game.touch = true; } catch (e) { /* 무시 */ }
     reset();
     try { canvas.focus({ preventScroll: true }); } catch (e) { /* 무시 */ }
     window.requestAnimationFrame(frame);
@@ -277,6 +342,7 @@
     listeners: function () { return G.input.listenerCount() + mainListeners; },
     fps: function () { return Math.round(fps.value); },
     pause: pause,
+    pickEnergy: pickEnergy,
     step: function (n) { for (var i = 0; i < (n || 1); i++) step(C.fixedDt); },
     restart: restart,
     pick: pickCard,

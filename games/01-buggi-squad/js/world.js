@@ -31,14 +31,26 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  function newWorld(H, perm) {
+  /** opts: { stage, practice, item, rerolls, cheer, revenge, lift } (v0.3) */
+  function newWorld(H, perm, opts) {
+    opts = opts || {};
     var cell = C.worldWidth / C.cols;
+    var stage = Math.max(1, opts.stage || 1), cheer = !!opts.cheer;
     var w = {
       t: 0, H: H,
       cell: cell, bs: cell - C.blockGap,
       blocks: [], balls: [], orbs: [], rescues: [], explosions: [], grid: null,
       rowCounts: {}, nextRowId: 1, topRowY: 0,
-      fallSpeed: C.fallSpeedStart,
+      fallSpeed: C.stageFallBase + stage,
+      stage: stage, cheer: cheer, cheerMul: cheer ? C.cheerHpMul : 1, cheerDmg: cheer ? C.cheerDamageMul : 1,
+      hpMul: Math.pow(C.stageHpGrowth, stage - 1) * (cheer ? C.cheerHpMul : 1),
+      hp: C.heartsStart, maxHp: C.heartsStart, invulnT: 0, hurtT: 0, practice: !!opts.practice, bubbleShield: false,
+      ebullets: [], knocked: [], slam: null, lastHitBy: null, overBy: null, lift: opts.lift || 0,
+      energy: 0, energyIdx: 0, energyNeed: C.energyNeeds[0], pendingEnergy: 0, energyPicks: 0, spearPicks: 0, shieldPicks: 0, fireMul: 1,
+      spawnOn: true, waveB: false, phase: 'A', mid: null, midDone: false, midWarned: false, midResult: null, midSpawnAt: -1, midIntroT: 0,
+      rerolls: opts.rerolls || 0, magnet: false, item: opts.item || null, kills: 0, seenPud: false,
+      stats: { hits: 0, blocked: 0, friendHits: 0, friendBack: 0, shots: 0, cancelled: 0, minTele: 99, maxBulletSpeed: 0, offscreen: 0,
+        midAt: -1, midFirstHit: -1, midKilled: false, midEscaped: false, lineHits: 0 },
       perm: perm,
       player: { x: C.worldWidth / 2, ax: 0.26, ay: -0.966, ammo: 0, fireT: 0, reloadT: 0, recoil: 0, tilt: 0, lastX: C.worldWidth / 2 },
       friends: [],
@@ -59,8 +71,16 @@
       coinSoundT: 0, coinPopup: null, coinPopupSum: 0
     };
     w.need = xpNeed(0);
+    // 시작 선물 (실패 보상 1판)
+    var it = opts.item;
+    if (it === 'heart') { w.maxHp = w.hp = C.heartsStart + 1; }
+    else if (it === 'magnet') w.magnet = true;
+    else if (it && it.indexOf('skill:') === 0 && CARDS[it.slice(6)]) w.cards[it.slice(6)] = 1;
     w.player.ammo = magazine(w);
     layout(w);
+    if (opts.revenge) { // 복수대: 지난 판에 구한 친구가 처음부터 합류
+      w.friends.push({ kind: opts.revenge, x: w.player.x + C.squadSpacing, color: C.friendColors[0], ammo: 0, fireT: 0, reloadT: 0.4, recoil: 0, tilt: 0, join: 0.6 });
+    }
     // 미리 깔린 줄 (아래 줄일수록 약함 → 3초 안에 파괴감). 둘째 줄에 폭발 블록 하나 → 첫 연쇄를 일찍 맛봄
     var y0 = C.hudHeight + H * C.startRowTop - cell * 0.5;
     for (var i = 0; i < C.startRows; i++) {
@@ -74,13 +94,14 @@
 
   function layout(w) {
     w.ceilY = C.hudHeight;
-    w.dangerY = w.H - C.dangerFromBottom;
-    w.feetY = w.H - C.buggiFeetFromBottom;
+    w.dangerY = w.H - C.dangerFromBottom - (w.lift ? C.touchDangerLift : 0);
+    w.feetY = w.H - C.buggiFeetFromBottom - (w.lift || 0); // 터치: 엄지에 가리지 않게 위로
   }
 
+  function setLift(w, lift) { w.lift = lift; layout(w); }
   function xpNeed(lv) { return Math.round(C.xpNeedBase + C.xpNeedLin * lv + C.xpNeedQuad * lv * lv); }
   function magazine(w) { return C.baseMagazine + w.perm.magazine + (w.cards.multi >= 1 ? 1 : 0) + (w.cards.multi >= 2 ? 1 : 0); }
-  function damage(w) { return 1 + w.perm.damage + (w.cards.damage >= 1 ? 1 : 0) + (w.cards.damage >= 2 ? 2 : 0); }
+  function damage(w) { return (1 + w.perm.damage + (w.cards.damage >= 1 ? 1 : 0) + (w.cards.damage >= 2 ? 2 : 0)) * w.fireMul; }
   function rateMul(w) { return w.cards.rate >= 2 ? 0.55 : w.cards.rate >= 1 ? 0.75 : 1; }
   function ballLook(w) {
     var c = w.cards, k = 0;
@@ -234,6 +255,7 @@
             break;
           }
         }
+        if (!hitK && w.mid && G.stage.ballHit(w, b)) { fixAngle(b); continue; }
         if (hitK) {
           k = hitK;
           var wasLast = b.last === k;
@@ -332,12 +354,12 @@
       if (o.age < C.orbHomeDelay) { o.vx *= 0.92; o.vy *= 0.92; }
       else {
         var dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1;
-        if (d < C.orbCollectDist) { B.collect(w, o.type, o.val); continue; }
+        if (d < (w.magnet ? C.magnetDist : C.orbCollectDist)) { B.collect(w, o.type, o.val); continue; }
         o.vx += dx / d * C.orbAccel * dt; o.vy += dy / d * C.orbAccel * dt;
         var sp = Math.hypot(o.vx, o.vy);
         if (sp > C.orbMaxSpeed) { o.vx *= C.orbMaxSpeed / sp; o.vy *= C.orbMaxSpeed / sp; }
         // 빙빙 돌지 않게: 지나치면 바로 모음
-        if (o.age > 1.6) { B.collect(w, o.type, o.val); continue; }
+        if (o.age > (w.magnet ? 0.5 : 1.6)) { B.collect(w, o.type, o.val); continue; }
       }
       o.x += o.vx * dt; o.y += o.vy * dt;
       orbs[keep++] = o;
@@ -355,19 +377,21 @@
     if (w.bossWarnT > 0) w.bossWarnT -= dt;
     if (w.bossIntroT > 0) w.bossIntroT -= dt;
     B.tickDps(w, dt);
+    G.stage.update(w, dt);
 
     // 하강
     var lowest = -1e9;
     for (var i = 0; i < w.blocks.length; i++) { var k = w.blocks[i]; if (!k.dead && k.kind !== 'bubble') lowest = Math.max(lowest, k.y + k.h); }
-    var target = w.bossSpawned ? C.bossFallSpeed : C.fallSpeedStart + C.fallSpeedPerMin * w.t / 60;
+    var target = w.bossSpawned ? C.bossFallSpeed : C.stageFallBase + w.stage + C.fallSpeedPerMin * w.t / 60;
+    if (w.mid) target *= 0.5; // 중간보스전: 벽은 천천히
     if (w.winning || w.bossIntroT > 0) target = 0;  // 보스 등장 연출 중·격파 뒤에는 벽이 멈춘다
     else if (!w.bossSpawned && lowest < w.ceilY + (w.H - w.ceilY) * C.catchupLine) target *= C.fallCatchup; // 보스전엔 빨리 내려오기 없음
-    else if (!w.bossSpawned && lowest > w.dangerY - C.warnDistance) target *= C.fallDangerMul; // 위험선 근처: 천천히 (한 번 밀려도 만회할 틈)
     w.fallSpeed += (target - w.fallSpeed) * Math.min(1, dt * 2);
     var dy = w.fallSpeed * dt;
     for (var j = 0; j < w.blocks.length; j++) {
       var b = w.blocks[j];
       b.y += dy;
+      if (b.numT > 0) b.numT -= dt;
       if (b.flash > -1) b.flash -= dt;
       if (b.squash > 0) b.squash -= dt;
       if (b.popT > 0) b.popT -= dt;
@@ -382,11 +406,13 @@
     updateShooting(w, dt);
     updateBalls(w, dt);
     B.updateExplosions(w);
+    G.combat.step(w, dt);
     updateSquad(w, dt);
     updateOrbs(w, dt);
 
-    // 정리 + 위험/게임오버 판정
+    // 정리 + 위험선 판정
     var keep = 0, warn = false;
+    w.lineHitThisStep = false;
     for (var m = 0; m < w.blocks.length; m++) {
       var q = w.blocks[m];
       if (q.dead) continue;
@@ -394,7 +420,20 @@
       if (q.kind === 'bubble') {
         if (bottom >= w.dangerY) { q.dead = true; B.popBubble(w, q, false); continue; }
       } else if (!w.winning) {
-        if (bottom >= w.dangerY) { w.over = true; w.overBy = q.kind; }
+        if (bottom >= w.dangerY) {
+          if (q.kind === 'boss') { w.over = true; w.overBy = 'line:boss'; w.hp = 0; }
+          else { // 위험선에 닿은 몬스터: 하트 2칸, 그 몬스터는 사라짐 (즉사 없음)
+            q.dead = true;
+            B.rowDec(w, q, q.x + q.w / 2, q.y + q.h / 2, true);
+            fx.debris(q.x + q.w / 2, q.y + q.h / 2, C.monsterColors[q.kind] || C.hardColor, q.w);
+            fx.popup(q.x + q.w / 2, q.y, '쿵!', P.warn, 16);
+            w.stats.lineHits++;
+            w.invulnT = 0; // 줄 피해는 무적과 상관없이 들어온다 (같은 줄 여러 마리는 아래에서 한 번만)
+            if (!w.lineHitThisStep) G.combat.hurt(w, C.lineDamage, 'line:' + q.kind);
+            w.lineHitThisStep = true;
+            continue;
+          }
+        }
         if (bottom >= w.dangerY - C.warnDistance) warn = true;
       }
       w.blocks[keep++] = q;
@@ -466,7 +505,7 @@
   }
 
   G.world = {
-    newWorld: newWorld, step: step, setAimToward: setAimToward, steerAim: steerAim, muzzle: muzzle,
+    newWorld: newWorld, step: step, setLift: setLift, setAimToward: setAimToward, steerAim: steerAim, muzzle: muzzle,
     rollCards: rollCards, applyCard: applyCard, tierColor: B.tierColor, xpNeed: xpNeed, rateMul: rateMul,
     magazine: magazine, damage: damage, ballLook: ballLook, CARDS: CARDS, FUSIONS: FUSIONS, LOOK: LOOK
   };
