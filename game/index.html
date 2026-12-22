@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#F3EBDD">
+<meta name="theme-color" content="#8fd3ff">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="data:,">
-<title>먹실 홉 · Ink Thread Hop</title>
+<link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
+<title>와르르 버기 스쿼드 · Buggi Crash Squad</title>
 <style>
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: #F3EBDD;
+    overflow: hidden; background: #b4c4ff;
     overscroll-behavior: none;
     -webkit-user-select: none; user-select: none;
     -webkit-touch-callout: none;
@@ -20,20 +20,22 @@
   #game {
     position: fixed; left: 0; top: 0; width: 100%; height: 100%;
     display: block; touch-action: none; outline: none;
-    cursor: pointer;
+    cursor: crosshair;
   }
-  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: serif; color: #1E1E24; }
+  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #10151c; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="먹실 홉 게임 화면. 누르고 있으면 실을 걸고, 떼면 날아갑니다."></canvas>
+<canvas id="game" tabindex="0" aria-label="와르르 버기 스쿼드 게임 화면. 드래그해서 버기를 움직이고, 손가락 쪽으로 공이 자동 발사됩니다."></canvas>
 <noscript>이 게임은 JavaScript가 필요합니다.</noscript>
-<!-- 순서 중요: 일반 script, 전역 window.G 네임스페이스. 빌드/모듈 없음 (file:// 실행 가능) -->
+<!-- 순서 중요: 일반 script, 전역 window.G 네임스페이스. 빌드/모듈/fetch 없음 (file:// 실행 가능) -->
 <script src="js/config.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/input.js"></script>
-<script src="js/physics.js"></script>
-<script src="js/character.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
 <script src="js/render.js"></script>
 <script src="js/main.js"></script>
 </body>

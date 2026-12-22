@@ -1,7 +1,8 @@
-/* localStorage 래퍼. 시크릿 모드/차단/깨진 값이어도 절대 throw 하지 않는다. */
+/* localStorage 래퍼. 시크릿 모드/차단/깨진 값이어도 절대 throw 하지 않는다. (먹실 홉에서 재사용) */
 (function () {
   'use strict';
   var G = window.G;
+  var K = G.CONFIG.keys;
   var memory = {}; // 저장소를 못 쓰면 세션 동안만 메모리에 보관
 
   function rawGet(key) {
@@ -22,21 +23,42 @@
     }
   }
 
+  function getInt(key, max) {
+    var n = Math.floor(Number(rawGet(key)));
+    return isFinite(n) && n > 0 && n < max ? n : 0;
+  }
+
   G.storage = {
-    getBest: function () {
-      var n = Math.floor(Number(rawGet(G.CONFIG.storageKey)));
-      return isFinite(n) && n > 0 && n < 1e7 ? n : 0;
-    },
+    getBest: function () { return getInt(K.best, 1e7); },
     setBest: function (n) {
       n = Math.floor(Number(n));
       if (!isFinite(n) || n < 0) return false;
-      return rawSet(G.CONFIG.storageKey, n);
+      return rawSet(K.best, n);
     },
-    isOnboarded: function () {
-      return rawGet(G.CONFIG.onboardKey) === '1';
+    getCoins: function () { return getInt(K.coins, 1e9); },
+    setCoins: function (n) {
+      n = Math.floor(Number(n));
+      if (!isFinite(n) || n < 0) n = 0;
+      return rawSet(K.coins, n);
     },
-    setOnboarded: function () {
-      return rawSet(G.CONFIG.onboardKey, '1');
-    }
+    getUpgrades: function () {
+      var out = { magazine: 0, damage: 0 };
+      try {
+        var o = JSON.parse(rawGet(K.upgrades) || '{}');
+        for (var k in out) {
+          var v = Math.floor(Number(o && o[k]));
+          if (isFinite(v) && v > 0) out[k] = Math.min(v, G.CONFIG.upgrades[k].max);
+        }
+      } catch (e) { /* 깨진 값 → 기본값 */ }
+      return out;
+    },
+    setUpgrades: function (u) {
+      try { return rawSet(K.upgrades, JSON.stringify({ magazine: u.magazine | 0, damage: u.damage | 0 })); }
+      catch (e) { return false; }
+    },
+    getMute: function () { return rawGet(K.mute) === '1'; },
+    setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
+    isOnboarded: function () { return rawGet(K.onboard) === '1'; },
+    setOnboarded: function () { return rawSet(K.onboard, '1'); }
   };
 })();
