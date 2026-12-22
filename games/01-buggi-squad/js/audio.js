@@ -120,11 +120,6 @@
       if (!ready()) return;
       for (var i = 0; i < 2; i++) { tone('sine', 95, 45, 0.3, 0.5, i * 0.28); noise(0.12, 0.35, 300, 0.7, i * 0.28); }
     },
-    /** 오르골 4음: 다음 판 선물 */
-    musicBox: function () {
-      if (!ready()) return;
-      [1046.5, 1318.5, 1568, 2093].forEach(function (f, i) { tone('triangle', f, f, 0.5, 0.16, i * 0.22); tone('sine', f * 2, f * 2, 0.25, 0.04, i * 0.22); });
-    },
     /** 퐁: 방패가 막음 */
     shieldPop: function () {
       if (!ready()) return;

@@ -287,7 +287,7 @@
       rowDec(w, k, k.x + k.w / 2, k.y + k.h / 2, true);
     }
     w.bossDps = recentDps(w);
-    var hp = Math.round(clamp(w.bossDps * C.bossHpSeconds, C.bossHpMin, C.bossHpMax) * w.cheerMul);
+    var hp = Math.round(clamp(w.bossDps * C.bossHpSeconds, C.bossHpMin, C.bossHpMax));
     var row = w.nextRowId++;
     var b = { x: col0 * w.cell + C.blockGap / 2, y: y, w: bw, h: bh, hp: hp, maxHp: hp, kind: 'boss', row: row,
       col: col0, span: cols, flash: -1, squash: 0, dead: false, popT: 0, wob: 0, weak: 'left', weakT: 0, spawnT: w.t,

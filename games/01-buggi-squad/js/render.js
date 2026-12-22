@@ -34,15 +34,17 @@
       var cw = 108, ch = 196, gap = 8, x0 = (W - (cw * 3 + gap * 2)) / 2, y = H * 0.5 - ch / 2 + 10;
       return [0, 1, 2].map(function (i) { return { x: x0 + i * (cw + gap), y: y, w: cw, h: ch }; });
     },
-    reroll: function (H) { return { x: W / 2 - 80, y: H * 0.5 + 124, w: 160, h: 40 }; },
     energy: function (H) { var y = H * 0.5 - 70; return [{ x: 22, y: y, w: 152, h: 170 }, { x: W - 174, y: y, w: 152, h: 170 }]; },
-    gifts: function (H) { var y = H * 0.5 - 14, w = 104, g = 8, x0 = (W - w * 3 - g * 2) / 2; return [0, 1, 2].map(function (i) { return { x: x0 + i * (w + g), y: y, w: w, h: 86 }; }); },
     stageArrows: function (H) { var y = H * 0.5 - 4; return [{ x: 60, y: y, w: 50, h: 44 }, { x: W - 110, y: y, w: 50, h: 44 }]; },
     upgrades: function (H) {
-      var y = H * 0.5 + 54;
-      return { magazine: { x: 24, y: y, w: W - 48, h: 52 }, damage: { x: 24, y: y + 60, w: W - 48, h: 52 } };
+      var y = H * 0.5 + 70;
+      return { magazine: { x: 24, y: y, w: W - 48, h: 44 }, damage: { x: 24, y: y + 50, w: W - 48, h: 44 } };
     },
-    restart: function (H) { return { x: 50, y: H * 0.5 + 190, w: W - 100, h: 58 }; }
+    clearShake: function (H) { return { x: 24, y: H * 0.5 + 170, w: W - 48, h: 38 }; },   // 클리어 화면 흔들림 설정
+    restart: function (H) { return { x: 50, y: H * 0.5 + 214, w: W - 100, h: 50 }; },
+    failRetry: function (H) { return { x: 50, y: H * 0.5 + 128, w: W - 100, h: 58 }; },
+    pauseMenu: function (H) { return { resume: { x: 60, y: H * 0.5 - 30, w: W - 120, h: 56 }, shake: { x: 24, y: H * 0.5 + 44, w: W - 48, h: 42 } }; },
+    shakeSegs: function (r) { return shakeSegs(r); }
   };
   function inRect(p, r) { return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
 
@@ -422,7 +424,6 @@
     }
     var hx = x0 + n * (segW + 3) + 2;
     if (w.practice) text(ctx, '연습막', hx, y + 6, 9, '#3a8fd6', 'left', 0, '800');
-    else if (w.cheer) text(ctx, '응원!', hx, y + 6, 9, P.accent, 'left', 0, '900');
     // 레벨 + 경험치
     var lx = 196, lw = W - lx - 10;
     text(ctx, 'Lv' + (w.level + 1), lx, y + 6, 11, P.ink, 'left');
@@ -645,7 +646,7 @@
   }
 
   function drawOver(ctx, w, game, H) {
-    if (game.phase === 'over') { drawGift(ctx, w, game, H); return; }
+    if (game.phase === 'over') { drawFail(ctx, w, game, H); return; }
     dim(ctx, H, 0.45);
     var k = Math.min(1, game.overClock / 0.3);
     var top = H * 0.5 - 250;
@@ -670,9 +671,9 @@
     text(ctx, '몬스터 HP ×' + Math.pow(C.stageHpGrowth, sel - 1).toFixed(2), W / 2, ar[0].y + 36, 10, '#3a4250', 'center', 0, '700');
     text(ctx, '+' + Math.floor(game.runCoins) + ' 코인  (보유 ' + Math.floor(game.bankCoins) + ')', W / 2, ar[0].y + 54, 12, '#8a6a00');
     var ups = ui.upgrades(H);
-    ups.magazine.y += 18; ups.damage.y += 18;
     drawUpgrade(ctx, ups.magazine, 'magazine', game, '●', '시작 연사량 +1');
     drawUpgrade(ctx, ups.damage, 'damage', game, '⚔', '공 공격력 +1');
+    drawShakeRow(ctx, ui.clearShake(H));
     var rs = ui.restart(H);
     bigButton(ctx, rs, '다음 판!', P.buggi, game);
     ctx.restore();
@@ -687,52 +688,41 @@
     ctx.restore();
   }
 
-  /* 실패 화면: "GAME OVER" 대신 크림 배경 "다음 판 선물!" — 노란 버카가 선물상자를 건넨다 (3번 흔들림 → 1.2초에 열림) */
-  function drawGift(ctx, w, game, H) {
-    var bg = -view.offsetX / view.scale - 2;
-    ctx.globalAlpha = Math.min(1, game.overClock / 0.25);
-    ctx.fillStyle = P.cream; ctx.fillRect(bg, 0, view.cssW / view.scale + 4, H);
-    ctx.globalAlpha = 1;
-    var res = game.endRes || {}, top = H * 0.5 - 270, oc = game.overClock;
-    var gifted = !!res.gifts;
-    text(ctx, gifted ? '다음 판 선물!' : '조금만 더 버티면 선물!', W / 2, top + 28, 26, P.accent);
-    text(ctx, reasonText(w), W / 2, top + 58, 13, '#3a4250', 'center', 0, '800');
-    text(ctx, '점수 ' + game.lastScore + '  ·  ' + fmtTime(game.lastTime) + '  ·  최고 ' + game.best, W / 2, top + 80, 12, P.ink, 'center', 0, '800');
-    // 노란 버카 + 선물상자 (버카 몸은 그대로, 상자는 소품)
-    var bx = W / 2 - 50, by = top + 196;
-    G.sprites.draw(ctx, 'buka', bx, by, Math.sin(game.clock * 3) * 0.06);
-    var gx = W / 2 + 26, gy = by - 30, open = gifted && oc > 1.2, shake = !open && oc > 0.2 ? Math.sin(oc * 30) * 0.25 * (Math.floor(oc / 0.33) % 2 ? 1 : 0) : 0;
-    ctx.save(); ctx.translate(gx, gy); ctx.rotate(shake);
-    rr(ctx, -26, -18, 52, 40, 6); ctx.fillStyle = gifted ? P.accent : '#b79bff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
-    ctx.fillStyle = '#ffd36b'; ctx.fillRect(-5, -18, 10, 40);
-    ctx.save(); if (open) { ctx.translate(-30, -16); ctx.rotate(-0.6); ctx.translate(30, 16); ctx.translate(0, -6); }
-    rr(ctx, -30, -28, 60, 12, 4); ctx.fillStyle = gifted ? '#ff7ab3' : '#c9b6ff'; ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffd36b'; ctx.fillRect(-5, -28, 10, 12);
-    ctx.restore();
-    ctx.restore();
-    if (open && gifted && oc < 2) G.fx.sparks(gx, gy - 20, '#ffd36b', 1);
-    var y2 = top + 226;
-    if (!gifted) {
-      text(ctx, '1:30 넘게 버티면 다음 판 선물을 받아요', W / 2, y2, 13, '#3a4250', 'center', 0, '800');
-      text(ctx, '(이번 판 ' + fmtTime(game.lastTime) + ')', W / 2, y2 + 20, 12, '#3a4250', 'center', 0, '700');
-    } else if (open) {
-      text(ctx, '연속 ' + res.tier + '번째 도전 선물 — 하나 골라요', W / 2, y2, 13, P.ink, 'center', 0, '800');
-      var gr = ui.gifts(H), ch = res.choice || 0;
-      for (var i = 0; i < gr.length; i++) {
-        var r = gr[i], g = res.gifts[i], on = i === ch;
-        rr(ctx, r.x, r.y, r.w, r.h, 14); ctx.fillStyle = on ? '#fff0f7' : '#ffffff'; ctx.fill(); ctx.lineWidth = on ? 3.5 : 2; ctx.strokeStyle = on ? P.accent : P.ink; ctx.stroke();
-        text(ctx, g.icon, r.x + r.w / 2, r.y + 22, 20, on ? P.accent : P.ink);
-        text(ctx, g.name, r.x + r.w / 2, r.y + 50, 13, P.ink, 'center', 0, '900');
-        text(ctx, g.desc, r.x + r.w / 2, r.y + 69, 10, '#3a4250', 'center', 0, '700');
-      }
-      var extras = [];
-      if (res.pending.rerolls) extras.push('🍀 럭키 재뽑기 ×' + res.pending.rerolls);
-      if (res.pending.cheer) extras.push('응원 버프: 받는 피해 −10%, 몬스터 HP −15%');
-      if (res.pending.revenge) extras.push('복수대: 구한 친구가 처음부터 합류');
-      for (var e = 0; e < extras.length; e++) text(ctx, '+ ' + extras[e], W / 2, gr[0].y + gr[0].h + 18 + e * 17, 11, '#7a5cd6', 'center', 0, '800');
+  /** 흔들림 설정 줄 (일시정지 화면·클리어 화면): 끔 / 약하게 / 강하게 */
+  var SHAKE_NAMES = ['끔', '약하게', '강하게'];
+  function shakeSegs(r) { var sw = 62, gap = 4, x0 = r.x + r.w - (sw * 3 + gap * 2) - 6; return [0, 1, 2].map(function (i) { return { x: x0 + i * (sw + gap), y: r.y + 5, w: sw, h: r.h - 10 }; }); }
+  function drawShakeRow(ctx, r) {
+    var m = G.fx.shakeMode, segs = shakeSegs(r);
+    rr(ctx, r.x, r.y, r.w, r.h, 12); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = P.ink; ctx.stroke();
+    text(ctx, '화면 흔들림', r.x + 12, r.y + r.h / 2 + 1, 13, P.ink, 'left');
+    for (var i = 0; i < 3; i++) {
+      var s = segs[i];
+      rr(ctx, s.x, s.y, s.w, s.h, 9); ctx.fillStyle = i === m ? P.danger : 'rgba(16,21,28,0.08)'; ctx.fill();
+      text(ctx, SHAKE_NAMES[i], s.x + s.w / 2, s.y + s.h / 2 + 1, 12, i === m ? '#ffffff' : '#3a4250', 'center', 0, '800');
     }
-    var rs = ui.restart(H);
-    if (game.overClock > C.restartDelay) bigButton(ctx, rs, gifted ? '선물 들고 다시!' : '다시!', P.accent, game);
+  }
+
+  /* 실패 화면 (실패 보상 없음, 주인 결정): 패배 이유 + 결과(점수·생존 시간·잡은 몬스터·맞은 횟수) + 다시 하기 */
+  function drawFail(ctx, w, game, H) {
+    dim(ctx, H, 0.45);
+    var k = Math.min(1, game.overClock / 0.3), top = H * 0.5 - 200;
+    ctx.save(); ctx.translate(0, (1 - k) * 40); ctx.globalAlpha = k;
+    rr(ctx, 14, top, W - 28, 400, 22); ctx.fillStyle = P.cream; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = P.ink; ctx.stroke();
+    text(ctx, '하트가 다 떨어졌다…', W / 2, top + 32, 24, P.ink);
+    text(ctx, reasonText(w), W / 2, top + 60, 13, '#3a4250', 'center', 0, '800');
+    G.sprites.draw(ctx, 'buggi', W / 2, top + 140, Math.sin(game.clock * 3) * 0.08);
+    var nb = game.newBest;
+    text(ctx, '점수 ' + game.lastScore, W / 2, top + 166, 24, P.ink);
+    text(ctx, (nb ? '★ 새 최고 점수! ' : '최고 점수 ') + game.best, W / 2, top + 190, 13, nb ? P.accent : '#3a4250');
+    var cells = [['생존 시간', fmtTime(game.lastTime)], ['잡은 몬스터', '' + w.kills], ['맞은 횟수', '' + w.stats.hits]];
+    for (var c = 0; c < 3; c++) {
+      var cx = 24 + c * ((W - 48) / 3) + (W - 48) / 6;
+      rr(ctx, cx - 48, top + 206, 96, 56, 12); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
+      text(ctx, cells[c][0], cx, top + 221, 11, '#3a4250', 'center', 0, '800');
+      text(ctx, cells[c][1], cx, top + 245, 19, P.ink);
+    }
+    ctx.restore();
+    if (game.overClock > C.restartDelay) bigButton(ctx, ui.failRetry(H), '다시 하기!', P.buggi, game);
   }
 
   function drawUpgrade(ctx, r, key, game, icon, label) {
@@ -743,20 +733,23 @@
     ctx.fillStyle = flash ? '#fff200' : can ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = can ? P.ink : 'rgba(16,21,28,0.4)'; ctx.stroke();
     text(ctx, icon, r.x + 24, r.y + r.h / 2 + 1, 20, P.ink);
-    text(ctx, label, r.x + 46, r.y + 18, 15, P.ink, 'left');
+    text(ctx, label, r.x + 46, r.y + r.h * 0.34, 15, P.ink, 'left');
     var pips = '';
     for (var i = 0; i < def.max; i++) pips += i < lv ? '■' : '□';
-    text(ctx, pips, r.x + 46, r.y + 37, 11, P.danger, 'left', 0, '700');
-    rr(ctx, r.x + r.w - 96, r.y + 10, 86, r.h - 20, 10);
+    text(ctx, pips, r.x + 46, r.y + r.h * 0.72, 11, P.danger, 'left', 0, '700');
+    rr(ctx, r.x + r.w - 96, r.y + 7, 86, r.h - 14, 10);
     ctx.fillStyle = maxed ? '#c8f7d4' : can ? P.coin : 'rgba(16,21,28,0.12)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = P.ink; ctx.stroke();
     text(ctx, maxed ? 'MAX' : '¢ ' + cost, r.x + r.w - 53, r.y + r.h / 2 + 1, 15, P.ink);
   }
 
-  function drawPaused(ctx, H) {
-    dim(ctx, H, 0.5);
-    text(ctx, '잠깐 쉬는 중', W / 2, H / 2 - 20, 28, '#fff', 'center', 6);
-    text(ctx, '탭해서 계속', W / 2, H / 2 + 20, 18, P.coin, 'center', 5);
+  /* 일시정지: 계속하기 + 화면 흔들림 설정 (그 밖 어디를 눌러도 계속) */
+  function drawPaused(ctx, H, game) {
+    dim(ctx, H, 0.55);
+    var u = ui.pauseMenu(H);
+    text(ctx, '잠깐 쉬는 중', W / 2, u.resume.y - 44, 28, '#fff', 'center', 6);
+    bigButton(ctx, u.resume, '계속하기', P.buggi, game);
+    drawShakeRow(ctx, u.shake);
   }
 
   /* ───────── 메인 그리기 ───────── */
@@ -797,7 +790,7 @@
       rr(ctx, W - 172, ty, 162, 26, 13); ctx.fillStyle = 'rgba(16,21,28,0.85)'; ctx.fill();
       text(ctx, '한 번 더 누르면 게임 모음으로', W - 91, ty + 13.5, 11, '#ffffff', 'center', 0, '700');
     }
-    if (game.paused) drawPaused(ctx, H);
+    if (game.paused) drawPaused(ctx, H, game);
   }
 
   G.render = { resize: resize, draw: draw, view: view, toWorld: toWorld, ui: ui, inRect: inRect };

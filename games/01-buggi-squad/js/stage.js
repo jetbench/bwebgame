@@ -42,7 +42,7 @@
   /* ───────── 왕방울 ───────── */
   function spawnMid(w) {
     var r = C.worldWidth * C.midRadiusK;
-    var hp = Math.round(clamp(B.recentDps(w) * C.midHpSeconds, C.midHpMin, C.midHpMax) * w.cheerMul);
+    var hp = Math.round(clamp(B.recentDps(w) * C.midHpSeconds, C.midHpMin, C.midHpMax));
     w.mid = { kind: 'mid', x: C.worldWidth / 2, y: w.ceilY - r, ty: w.ceilY + r + 16, r: r, hp: hp, maxHp: hp, t: 0, state: 'enter',
       fanT: 2.2, sumT: C.midSummonEvery * 0.6, aimT: 0, aimDur: 0, angles: null, split: false, flash: -1, numT: 0, popT: 0, escapeT: C.midEscapeTime };
     w.midSpawnAt = w.t;

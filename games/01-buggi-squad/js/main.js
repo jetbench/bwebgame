@@ -27,7 +27,7 @@
     restarts: 0,
     homeArmT: 0,
     energyT: 0, energyResult: null,  // 에너지 2택
-    endRes: null, giftT: 0,          // 판 결과 (실패 보상 선물)
+    endRes: null,                    // 판 결과 (스테이지 열림)
     touch: false, runOpts: null
   };
   G.game = game;
@@ -37,15 +37,6 @@
     game.runOpts = G.meta.startRun(game.touch ? C.touchLift : 0);
     game.world = G.world.newWorld(R.view.viewH, game.perm, game.runOpts);
     game.endRes = null;
-    var gift = game.runOpts.gift;
-    if (gift) { // 선물 들고 시작
-      var g = game.runOpts, msg = [];
-      if (g.item) msg.push(g.item === 'heart' ? '하트 +1' : g.item === 'magnet' ? '자석' : G.world.CARDS[g.item.slice(6)].names[0] + ' 시작');
-      if (g.rerolls) msg.push('🍀 재뽑기 ' + g.rerolls);
-      if (g.cheer) msg.push('응원 버프');
-      if (g.revenge) msg.push('복수대 합류');
-      G.fx.popup(C.worldWidth / 2, R.view.viewH * 0.45, '선물: ' + msg.join(' · '), C.palette.accent, 15);
-    }
     game.phase = 'play';
     game.newBest = false;
     game.overClock = 0;
@@ -60,10 +51,25 @@
     game.dragging = false; // 재시작 탭이 곧바로 드래그가 되지 않게 (다음 누름부터)
   }
 
+  /** 흔들림 설정 줄 탭: 누른 칸(끔/약하게/강하게), 칸 밖이면 다음 단계. 저장하고 한 번 흔들어 보여 줌 */
+  function tapShake(p, r) {
+    var segs = R.ui.shakeSegs(r), m = -1;
+    for (var i = 0; i < 3; i++) if (p.x >= segs[i].x && p.x <= segs[i].x + segs[i].w) m = i;
+    if (m < 0) m = (G.fx.shakeMode + 1) % 3;
+    G.fx.setShakeMode(m);
+    G.storage.setShake(m);
+    if (m > 0) G.fx.shake(C.shakeRow, C.shakeRowTime);
+    G.audio.pick(false);
+  }
+
   /* ───────── 입력 ───────── */
   function onDown(p) {
     G.audio.unlock();
-    if (game.paused) { game.paused = false; game.dragging = false; return; }
+    if (game.paused) {
+      var pm = R.ui.pauseMenu(R.view.viewH);
+      if (R.inRect(p, pm.shake)) { tapShake(p, pm.shake); return; }
+      game.paused = false; game.dragging = false; return; // 계속하기 (그 밖 어디든)
+    }
     if (R.inRect(p, R.ui.mute())) { G.audio.toggleMute(); return; }
     if (R.inRect(p, R.ui.home())) { goHome(); return; }
     var H = R.view.viewH;
@@ -75,29 +81,23 @@
       if (game.cardT < C.cardPickDelay) return;
       var rects = R.ui.cards(H);
       for (var i = 0; i < rects.length; i++) if (R.inRect(p, rects[i])) { pickCard(i); return; }
-      if (game.world.rerolls > 0 && R.inRect(p, R.ui.reroll(H))) { // 🍀 럭키 재뽑기
-        game.world.rerolls--; game.cards = G.world.rollCards(game.world); game.cardT = C.cardPickDelay; G.audio.pick(false); return;
-      }
     } else if (game.phase === 'energy') {
       if (game.energyT < C.cardPickDelay || game.energyResult) return;
       var er = R.ui.energy(H);
       if (R.inRect(p, er[0])) pickEnergy('spear'); else if (R.inRect(p, er[1])) pickEnergy('shield');
     } else if (game.phase === 'over' || game.phase === 'clear') {
       if (game.overClock < C.restartDelay) return;
-      var res = game.endRes;
-      if (game.phase === 'over' && res && res.gifts) { // 선물 3택1 (상자가 열린 뒤)
-        if (game.overClock < 1.2) return;
-        var gr = R.ui.gifts(H);
-        for (var gi = 0; gi < gr.length; gi++) if (R.inRect(p, gr[gi])) { G.meta.chooseGift(res, gi); G.audio.pick(false); return; }
-      }
+      if (game.phase === 'over') { if (R.inRect(p, R.ui.failRetry(H))) restart(); return; } // 실패: 다시 하기만
       if (game.phase === 'clear') {
+        var cs = R.ui.clearShake(H);
+        if (R.inRect(p, cs)) { tapShake(p, cs); return; }
         var ar = R.ui.stageArrows(H);
         if (R.inRect(p, ar[0])) { G.meta.select(G.meta.selected() - 1); G.audio.pick(false); return; }
         if (R.inRect(p, ar[1])) { G.meta.select(G.meta.selected() + 1); G.audio.pick(false); return; }
         var ups = R.ui.upgrades(H);
         for (var k in ups) if (R.inRect(p, ups[k])) { buy(k); return; }
       }
-      if (R.inRect(p, R.ui.restart(H)) || game.phase === 'clear') restart();
+      restart(); // 클리어 화면: 버튼 밖 어디든 = 다음 판
     }
   }
 
@@ -234,8 +234,7 @@
     game.prevBest = game.best;
     if (game.lastScore > game.best) { game.best = game.lastScore; game.newBest = true; G.storage.setBest(game.best); }
     game.endRes = G.meta.endRun(w, cleared);
-    if (!cleared && game.endRes.gifts) G.audio.musicBox();
-    if (!cleared && !game.endRes.gifts) {
+    if (!cleared) {
       G.audio.over();
       G.fx.shake(C.shakeRow, C.shakeRowTime);
       G.fx.flash(C.palette.warn, 0.25);
@@ -324,6 +323,7 @@
   function addMain(target, type, fn) { target.addEventListener(type, fn); mainListeners++; }
 
   function boot() {
+    G.fx.setShakeMode(G.storage.getShake()); // 저장값, 없으면 prefers-reduced-motion → 끔, 아니면 약하게
     G.sprites.init();
     G.input.init(canvas);
     addMain(document, 'visibilitychange', onVisibility);

@@ -151,6 +151,11 @@ G.CONFIG = {
   shakeBreakTime: 0.12,     // 120ms
   shakeRow: 8,              // 줄 파괴 8px
   shakeRowTime: 0.25,       // 250ms
+  // v0.3 흔들림 (주인 피드백 「정신없다」): 기본 「약하게」 = 예전의 35%. 지수 감쇠 + 부드러운 사인 오프셋 + 상한
+  shakeModes: [0, 0.35, 0.8], // 끔 / 약하게(기본) / 강하게 — 모든 fx.shake 요청에 곱함
+  shakeCap: 6,              // 같은 프레임에 여러 흔들림이 겹쳐도 이 값(모드 배율 전, px) 넘지 않음
+  shakeFreq: 9,             // Hz (부드러운 흔들림)
+  shakeTauMul: 0.4,         // 감쇠 시간상수 = 지정 시간 × 이 값 (30~160ms)
   hitStop: 0.05,            // 히트스톱 50ms
   hitStopCooldown: 0.35,    // 히트스톱 연속 발동 간격
   flashTime: 0.05,          // 흰 플래시 50ms
@@ -189,9 +194,8 @@ G.CONFIG = {
     onboard: 'buggicrash_onboard',
     stage: 'buggicrash_stage',          // 열린 최고 스테이지
     stageSel: 'buggicrash_stage_sel',   // 고른 스테이지
-    failStreak: 'buggicrash_failStreak',// {stage, n} 같은 스테이지 연속 실패
-    pendingItem: 'buggicrash_pendingItem', // 다음 1판 선물
-    runs: 'buggicrash_runs'             // 지금까지 판 수 (연습 보호막)
+    runs: 'buggicrash_runs',            // 지금까지 판 수 (연습 보호막)
+    shake: 'buggicrash_shake'           // 화면 흔들림 0 끔 / 1 약하게 / 2 강하게
   },
 
   /* ── v0.3 몬스터 (칸에 고정, 자유 이동 없음) ── */
@@ -271,12 +275,7 @@ G.CONFIG = {
   energyFireMul: 1.15,      // 창: 올릴 스킬이 없으면 화력 +15%
   shieldColor: 'rgba(143,211,255,0.4)',
 
-  /* ── 실패 보상 (다음 1판에만) ── */
-  failMinTime: 90,          // 1:30 이상 버틴 판만 실패로 인정 (그 전엔 보상 0)
-  luckyRerolls: 2,
-  cheerDamageMul: 0.9,      // 응원 버프: 받는 피해 −10%
-  cheerHpMul: 0.85,         //            몬스터 HP −15%
-  magnetDist: 70,
+  /* 실패 보상은 없다 (주인 결정 2026-12-22: 하트가 생겼으니 잘 피하는 게 실력). */
 
   /* ── 팔레트 ── */
   palette: {

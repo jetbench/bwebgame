@@ -1,4 +1,5 @@
-/* 손맛: 파티클(고리 버퍼), 링, 팝업 글자, 화면 흔들림, 히트스톱, 슬로모. */
+/* 손맛: 파티클(고리 버퍼), 링, 팝업 글자, 화면 흔들림, 히트스톱, 슬로모, 피격 비네트.
+ * v0.3 흔들림: 설정(끔/약하게/강하게) 배율 × 상한(cap) × 지수 감쇠 × 부드러운 사인 오프셋 (프레임마다 무작위 지터 없음). */
 (function () {
   'use strict';
   var G = window.G;
@@ -13,18 +14,20 @@
     head: 0, alive: 0,
     rings: [],
     popups: [],
-    shakeAmp: 0, shakeTime: 0, shakeMax: 0,
+    shakeAmp: 0, shakeTau: 0.05, shakePh: 0, shakeMode: 1, shakePeak: 0,
     hitStop: 0, hitStopCd: 0,
     flashScreen: 0, flashColor: '#fff',
     shakeX: 0, shakeY: 0,
-    slowT: 0, slowK: 1
+    slowT: 0, slowK: 1,
+    hurt: 0
   };
 
   fx.reset = function () {
     for (var i = 0; i < N; i++) pool[i].life = 0;
     fx.head = 0; fx.alive = 0;
     fx.rings.length = 0; fx.popups.length = 0;
-    fx.shakeAmp = fx.shakeTime = fx.shakeMax = 0;
+    fx.shakeAmp = 0; fx.shakePeak = 0;
+    fx.hurt = 0;
     fx.hitStop = fx.hitStopCd = 0; fx.flashScreen = 0;
     fx.shakeX = fx.shakeY = 0;
     fx.slowT = 0; fx.slowK = 1;
@@ -83,12 +86,19 @@
     return p;
   };
 
+  /** 흔들림 요청. amp = 예전 기준 px, time = 예전 지속(초). 설정 배율을 곱하고, 겹치면 큰 것 + 작은 것의 30% 를 더하되 상한을 넘지 않는다 */
   fx.shake = function (amp, time) {
-    if (amp <= 0) return;
-    if (amp >= fx.shakeAmp * (fx.shakeTime / Math.max(fx.shakeMax, 0.001))) {
-      fx.shakeAmp = amp; fx.shakeTime = time; fx.shakeMax = time;
-    }
+    var m = C.shakeModes[fx.shakeMode] || 0;
+    if (amp <= 0 || m <= 0) return;
+    amp *= m;
+    var cur = fx.shakeAmp;
+    var next = Math.max(cur, amp) + Math.min(cur, amp) * 0.3;
+    fx.shakeAmp = Math.min(next, C.shakeCap * m);
+    if (fx.shakeAmp > fx.shakePeak) fx.shakePeak = fx.shakeAmp;
+    var tau = Math.max(0.03, Math.min(0.16, (time || 0.12) * C.shakeTauMul));
+    if (amp >= cur || tau > fx.shakeTau) fx.shakeTau = Math.max(tau, cur > 0.05 ? fx.shakeTau * 0.5 : 0);
   };
+  fx.setShakeMode = function (m) { fx.shakeMode = Math.max(0, Math.min(2, m | 0)); if (!fx.shakeMode) { fx.shakeAmp = 0; fx.shakeX = fx.shakeY = 0; } };
 
   fx.stop = function (t) {
     if (fx.hitStopCd > 0 || t <= 0) return;
@@ -103,10 +113,12 @@
     if (fx.hitStopCd > 0) fx.hitStopCd -= dt;
     if (fx.flashScreen > 0) fx.flashScreen -= dt;
     if (fx.slowT > 0) { fx.slowT -= dt; if (fx.slowT <= 0) fx.slowK = 1; }
-    if (fx.shakeTime > 0) {
-      fx.shakeTime -= dt;
-      var k = Math.max(0, fx.shakeTime / fx.shakeMax) * fx.shakeAmp;
-      fx.shakeX = (Math.random() * 2 - 1) * k; fx.shakeY = (Math.random() * 2 - 1) * k;
+    if (fx.hurt > 0) fx.hurt -= dt;
+    if (fx.shakeAmp > 0.05) {
+      fx.shakeAmp *= Math.exp(-dt / fx.shakeTau);  // 지수 감쇠
+      fx.shakePh += dt * C.shakeFreq * Math.PI * 2;
+      fx.shakeX = Math.sin(fx.shakePh) * fx.shakeAmp;  // 부드러운 오프셋 (두 축 위상·주기 다르게)
+      fx.shakeY = Math.sin(fx.shakePh * 1.37 + 1.3) * fx.shakeAmp * 0.7;
     } else { fx.shakeX = fx.shakeY = 0; fx.shakeAmp = 0; }
     var pp = fx.popups, keep = 0;
     for (var i = 0; i < pp.length; i++) {

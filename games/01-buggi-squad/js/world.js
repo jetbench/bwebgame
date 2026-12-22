@@ -31,24 +31,24 @@
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  /** opts: { stage, practice, item, rerolls, cheer, revenge, lift } (v0.3) */
+  /** opts: { stage, practice, lift } (v0.3) */
   function newWorld(H, perm, opts) {
     opts = opts || {};
     var cell = C.worldWidth / C.cols;
-    var stage = Math.max(1, opts.stage || 1), cheer = !!opts.cheer;
+    var stage = Math.max(1, opts.stage || 1);
     var w = {
       t: 0, H: H,
       cell: cell, bs: cell - C.blockGap,
       blocks: [], balls: [], orbs: [], rescues: [], explosions: [], grid: null,
       rowCounts: {}, nextRowId: 1, topRowY: 0,
       fallSpeed: C.stageFallBase + stage,
-      stage: stage, cheer: cheer, cheerMul: cheer ? C.cheerHpMul : 1, cheerDmg: cheer ? C.cheerDamageMul : 1,
-      hpMul: Math.pow(C.stageHpGrowth, stage - 1) * (cheer ? C.cheerHpMul : 1),
+      stage: stage,
+      hpMul: Math.pow(C.stageHpGrowth, stage - 1),
       hp: C.heartsStart, maxHp: C.heartsStart, invulnT: 0, hurtT: 0, practice: !!opts.practice, bubbleShield: false,
       ebullets: [], knocked: [], slam: null, lastHitBy: null, overBy: null, lift: opts.lift || 0,
       energy: 0, energyIdx: 0, energyNeed: C.energyNeeds[0], pendingEnergy: 0, energyPicks: 0, spearPicks: 0, shieldPicks: 0, fireMul: 1,
       spawnOn: true, waveB: false, phase: 'A', mid: null, midDone: false, midWarned: false, midResult: null, midSpawnAt: -1, midIntroT: 0,
-      rerolls: opts.rerolls || 0, magnet: false, item: opts.item || null, kills: 0, seenPud: false,
+      kills: 0, seenPud: false,
       stats: { hits: 0, blocked: 0, friendHits: 0, friendBack: 0, shots: 0, cancelled: 0, minTele: 99, maxBulletSpeed: 0, offscreen: 0,
         midAt: -1, midFirstHit: -1, midKilled: false, midEscaped: false, lineHits: 0 },
       perm: perm,
@@ -71,16 +71,8 @@
       coinSoundT: 0, coinPopup: null, coinPopupSum: 0
     };
     w.need = xpNeed(0);
-    // 시작 선물 (실패 보상 1판)
-    var it = opts.item;
-    if (it === 'heart') { w.maxHp = w.hp = C.heartsStart + 1; }
-    else if (it === 'magnet') w.magnet = true;
-    else if (it && it.indexOf('skill:') === 0 && CARDS[it.slice(6)]) w.cards[it.slice(6)] = 1;
     w.player.ammo = magazine(w);
     layout(w);
-    if (opts.revenge) { // 복수대: 지난 판에 구한 친구가 처음부터 합류
-      w.friends.push({ kind: opts.revenge, x: w.player.x + C.squadSpacing, color: C.friendColors[0], ammo: 0, fireT: 0, reloadT: 0.4, recoil: 0, tilt: 0, join: 0.6 });
-    }
     // 미리 깔린 줄 (아래 줄일수록 약함 → 3초 안에 파괴감). 둘째 줄에 폭발 블록 하나 → 첫 연쇄를 일찍 맛봄
     var y0 = C.hudHeight + H * C.startRowTop - cell * 0.5;
     for (var i = 0; i < C.startRows; i++) {
@@ -354,12 +346,12 @@
       if (o.age < C.orbHomeDelay) { o.vx *= 0.92; o.vy *= 0.92; }
       else {
         var dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1;
-        if (d < (w.magnet ? C.magnetDist : C.orbCollectDist)) { B.collect(w, o.type, o.val); continue; }
+        if (d < C.orbCollectDist) { B.collect(w, o.type, o.val); continue; }
         o.vx += dx / d * C.orbAccel * dt; o.vy += dy / d * C.orbAccel * dt;
         var sp = Math.hypot(o.vx, o.vy);
         if (sp > C.orbMaxSpeed) { o.vx *= C.orbMaxSpeed / sp; o.vy *= C.orbMaxSpeed / sp; }
         // 빙빙 돌지 않게: 지나치면 바로 모음
-        if (o.age > (w.magnet ? 0.5 : 1.6)) { B.collect(w, o.type, o.val); continue; }
+        if (o.age > 1.6) { B.collect(w, o.type, o.val); continue; }
       }
       o.x += o.vx * dt; o.y += o.vy * dt;
       orbs[keep++] = o;

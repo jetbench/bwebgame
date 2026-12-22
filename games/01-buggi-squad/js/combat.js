@@ -41,7 +41,7 @@
       G.audio.hurt();
       return false;
     }
-    var dmg = amount * w.cheerDmg;
+    var dmg = amount;
     w.hp = Math.max(0, w.hp - dmg);
     w.stats.hits++;
     w.lastHitBy = src;
