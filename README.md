@@ -15,6 +15,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 |---|---|---|
 | 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.1 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.1 | `games/02-block-raid/index.html` |
+| 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.1 | `games/03-buggi-dig/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장.
@@ -23,10 +24,16 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - 설계: `docs/GDD.md` 1번 게임, 봇 결과: `docs/sky-raid-bot-report.md`, 봇: `node games/01-sky-raid/tools/bot-sim.js 1000 --curve --strongN 300`(사용법은 파일 첫 주석).
 - 예전 1번 「와르르 버기 스쿼드」는 `archive/buggi-squad/`에 보관.
 
+## 03 · 버기 땅굴 탐험대
+턴제 땅파기. 한 칸씩 파 내려가 같은 색 보석 3개로 세트 배율을 올리고, 산소가 남을 때 캠프 구멍으로 돌아와야 코인이 된다. 파낸 자리 위 바위는 1턴 전 금으로 예고하고 떨어진다. 산소통·곡괭이·헬멧 강화, 희귀 보석 도감 12칸.
+
+- **조작**: 스와이프·칸 누르기 / 방향키·WASD = 한 칸, ❚❚ 또는 P·Esc = 일시정지, M = 소리.
+- 설계: `docs/GDD.md` 3번 게임, 봇: `node games/03-buggi-dig/tools/bot-sim.js 1000 --json docs/bot/dig.json`, 결과: `docs/dig-bot-report.md`. 게임 공통 규약: `docs/CONVENTIONS.md`.
+
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).
 - **로컬 서버**(선택, 모바일 기기 테스트용): 저장소 루트에서 `python -m http.server 8000`을 실행한 뒤 `http://localhost:8000/`을 연다.
 
 ## 새 게임 추가
 1. `games/NN-이름/index.html`을 만든다(상대 경로만 쓰기, 허브로 가는 링크는 `../../index.html`).
-2. `games/list.js` 배열에 한 줄 추가(`no`, `status: 'live'`, `title`, `desc`, `tags`, `href`, `preview`). 미리보기 그림은 허브 `index.html`의 미리보기 함수에 추가한다.
+2. `games/list.js` 배열에 한 줄 추가(`no`, `status: 'live'`, `title`, `desc`, `tags`, `href`, `preview`, `thumb`). 카드 그림은 `thumb`(게임 폴더의 `assets/thumb.svg`)면 허브를 고칠 필요 없다. 자세한 규약은 `docs/CONVENTIONS.md`.
