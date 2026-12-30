@@ -58,6 +58,12 @@
     this.stats = this.newStats();
   }
   World.SUB_NAMES = SUB_NAMES;
+  /** 스테이지 N 기본 장비 (실패 보상이 아니라 스테이지 기본값): 무기 Lv = min(4, 1+floor((N-1)/3)), 하트 3, 폭탄 2.
+   *  Lv1 은 기본 총, Lv2+ 는 빨강 확산 (Lv3+ 윙맨) */
+  World.stageDefaults = function (no) {
+    var lv = Math.min(4, 1 + Math.floor((Math.max(1, no) - 1) / 3));
+    return { hearts: PC.hearts, bombs: PC.bombs, wcol: lv > 1 ? 'red' : 'base', wlv: lv, score: 0 };
+  };
 
   var Wp = World.prototype;
 
@@ -75,15 +81,18 @@
     this.diff = st.diff;
     this.pb.clear(); this.eb.clear(); this.en.clear(); this.it.clear();
     this.tele.length = 0; this.pending.length = 0; this.zaps.length = 0;
-    this.boss = null; this.salmon = null;
+    this.boss = null; this.salmon = null; this.lastBoss = null; this.heartFull = false;
     this.seg = 'w1'; this.segT = 0; this.wi = 0;
     this.time = 0; this.state = 'play'; this.stateT = 0;
     this.scroll = 0;
     this.stats = this.newStats();
+    // carry 에 하트가 없으면 (스테이지 선택·재시작) 스테이지 기본 장비. 같은 판 이어하기는 carry 그대로
+    var def = World.stageDefaults(no);
     carry = carry || {};
+    if (!carry.hearts) carry = { hearts: def.hearts, bombs: def.bombs, wcol: def.wcol, wlv: def.wlv, score: carry.score || 0 };
     this.startScore = carry.score || 0;
     var p = this.player = {
-      x: SW / 2, y: PC.startY, hearts: carry.hearts || PC.hearts, bombs: carry.bombs != null ? carry.bombs : PC.bombs,
+      x: SW / 2, y: PC.startY, hearts: carry.hearts, bombs: carry.bombs != null ? carry.bombs : PC.bombs,
       wcol: carry.wcol || 'base', wlv: carry.wlv || 1, inv: 1.0, fireT: 0, wingT: 0, subT: 0, sub: null,
       gauge: 0, hits: 0, score: carry.score || 0, bombCd: 0, sawA: 0, moving: 0, vx: 0
     };
@@ -158,7 +167,7 @@
   /* ───────── 보스 ───────── */
   Wp.spawnBoss = function (id, role) {
     var def = G.BOSSES[id];
-    var hpk = this.diff.bossHp;
+    var hpk = this.diff.bossHp * (role === 'final' && this.stage.finalHp ? this.stage.finalHp : 1);
     var b = this.boss = {
       id: id, def: def, role: role, name: def.name + (this.stage.mk || ''),
       x: SW / 2, y: -90, ty: def.y, hp: def.hp * hpk, max: def.hp * hpk,
@@ -166,6 +175,7 @@
       inv: 0, hitT: 0, leaving: false, dead: false, layerT: 0,
       parts: def.parts.map(function (q) { return { id: q.id, name: q.name, dx: q.dx, dy: q.dy, r: q.r, hp: q.hp * hpk, max: q.hp * hpk, alive: true, steal: q.steal, role: q.role, hitT: 0 }; })
     };
+    this.lastBoss = b;   // 실패 화면: 도달한 보스 남은 HP
     if (role === 'mid') { this.stats.reachMid = this.time; this.stats.midT = this.time; }
     else { this.stats.reachBoss = this.time; this.stats.bossT = this.time; }
     this.ev('bossIntro', 0, 0, b.name, role);
@@ -537,14 +547,21 @@
     // 상태 진행: 보스 격파 → 결과 3초 → 상승 → 끝
     if (this.state === 'bossdown' && this.stateT >= 2.0) {
       this.state = 'result'; this.stateT = 0;
+      this.heartFull = p.hearts >= PC.maxHearts;
       p.hearts = Math.min(PC.maxHearts, p.hearts + 1);
       p.inv = 99;
       this.ev('result');
-    } else if (this.state === 'result' && this.stateT >= 3.0) {
-      this.state = 'ascend'; this.stateT = 0; this.ev('ascend');
+    } else if (this.state === 'result' && !this.holdResult && this.stateT >= 3.0) {
+      this.continueResult();
     } else if (this.state === 'ascend' && this.stateT >= 1.4) {
       this.state = 'done'; this.ev('stageDone');
     }
+  };
+
+  /** 결과 화면 → 상승 (게임 화면에서는 holdResult 라 탭해야 넘어간다) */
+  Wp.continueResult = function () {
+    if (this.state !== 'result') return;
+    this.state = 'ascend'; this.stateT = 0; this.ev('ascend');
   };
 
   /** 다음 스테이지로 가져갈 것 */
@@ -601,7 +618,7 @@
       // 사격: 나타난 뒤 first 초 지나서, 화면 위쪽 62% 안에서, 기체와 100px 이상 떨어져 있을 때만
       var f = def.fire || (this.seg !== 'w1' ? def.fire2 : null);
       if (f && firing && this.state === 'play') {
-        e.fireT -= dt * d.fireRate * (this.seg === 'w1' ? 1 : 1.6); // 후반(중간보스 뒤)은 더 자주
+        e.fireT -= dt * d.fireRate * (this.seg === 'w1' ? 1 : f.kind === 'ring' ? 1.25 : (this.stage.w2Fire || 1.6)); // 후반(중간보스 뒤)은 더 자주 (고리탄은 덜)
         if (e.fireT <= 0) {
           e.fireT += f.every;
           var dist = Math.hypot(e.x - p.x, e.y - p.y);
@@ -612,7 +629,7 @@
               var n = f.n + (d.density >= 6 && f.n > 1 ? 2 : 0);
               for (var k = 0; k < n; k++) this.eshot(e.x, e.y + 6, am + (k - (n - 1) / 2) * f.spread * (f.n > 1 && n > f.n ? 0.75 : 1), f.speed, 0, 1, src, e.age);
             } else if (f.kind === 'ring') {
-              var rn = f.n + Math.floor((d.density - 1) / 3) * 2;
+              var rn = f.n + Math.min(1, Math.floor((d.density - 1) / 3)) * 2;   // 12 → 최대 14 (적 탄 피크 130 이하)
               for (var r = 0; r < rn; r++) this.eshot(e.x, e.y, e.age * 0.7 + r * TAU / rn, f.speed, 1, 0, src, e.age);
             }
           }

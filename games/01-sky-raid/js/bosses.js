@@ -22,7 +22,7 @@
       if (!(at(t, dt, 0.2) || at(t, dt, 0.9) || at(t, dt, 1.6))) return;
       var guns = w.partsAlive('gun');
       if (!guns.length) { var a0 = w.aim(b.x, b.y + b.hh); w.eshot(b.x, b.y + b.hh, a0, 170, 0, 1, b.id + '-aim'); return; }
-      var n = 3 + (d >= 5 || b.role === 'mid' ? 2 : 0);
+      var n = 3 + ((b.role === 'mid' && d <= 2) || d >= 7 ? 2 : 0);
       for (var g = 0; g < guns.length; g++) {
         var p = partPos(b, guns[g]), a = w.aim(p.x, p.y);
         for (var i = 0; i < n; i++) w.eshot(p.x, p.y, a + (i - (n - 1) / 2) * 0.2, 175, 0, 1, b.id + '-aim');
@@ -30,9 +30,9 @@
     } },
     /* 입에서 부채꼴 (주황 동그라미) */
     fan: { dur: 2.6, run: function (w, b, t, dt, d) {
-      var per = b.role === 'mid' ? 0.42 : d <= 2 ? 0.75 : 0.5;
+      var per = b.role === 'mid' ? (d <= 2 ? 0.42 : 0.5) : d <= 2 ? 0.75 : 0.55;
       if (!every(t, dt, per, 0.1, 2.3)) return;
-      var k = Math.round((t - 0.1) / per), n = (b.role !== 'mid' && d <= 2 ? 5 : 6) + extra(d) * 2, spread = 1.15;
+      var k = Math.round((t - 0.1) / per), n = (b.role !== 'mid' && d <= 2 ? 5 : 6) + extra(d), spread = 1.15;
       for (var i = 0; i < n; i++) {
         var a = PI / 2 + (i - (n - 1) / 2) * (spread / (n - 1)) + (k % 2 ? 0.07 : -0.07);
         w.eshot(b.x, b.y + b.hh * 0.7, a, 130, 1, 0, b.id + '-fan');

@@ -66,8 +66,8 @@
     pTitle: { x: 70, y: 368, w: 106, h: 44 },
     pHome: { x: 184, y: 368, w: 106, h: 44 },
     // 게임오버
-    oRetry: { x: 70, y: 360, w: 220, h: 60, r: 18 },
-    oTitle: { x: 70, y: 432, w: 220, h: 44 },
+    oRetry: { x: 70, y: 384, w: 220, h: 60, r: 18 },
+    oTitle: { x: 70, y: 458, w: 220, h: 44 },
     // 다음 스테이지
     nNext: { x: 70, y: 380, w: 220, h: 60, r: 18 },
     nSelect: { x: 70, y: 452, w: 220, h: 44 },
@@ -78,19 +78,20 @@
   function dexRect(i) { var col = i % 3, row = Math.floor(i / 3); return { x: 18 + col * 110, y: 96 + row * 128, w: 104, h: 120 }; }
 
   /* ───────── 표하슬핑 그림 (원본 그대로, 실루엣만 따로 만든다) ───────── */
-  var pyo = { light: [], dark: [], sil: [] };
+  var pyo = { light: [], dark: [] };
   function loadPyo() {
     C.cards.forEach(function (cd, i) {
       var a = new Image(); a.src = 'assets/pyo/light/' + cd.file + '.png'; pyo.light[i] = a;
-      a.onload = function () { // 못 얻은 칸 실루엣 (도감에서만)
-        try {
-          var cv = document.createElement('canvas'); cv.width = a.naturalWidth; cv.height = a.naturalHeight;
-          var g = cv.getContext('2d'); g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#B8B0D8'; g.fillRect(0, 0, cv.width, cv.height);
-          pyo.sil[i] = cv;
-        } catch (e) { /* file:// 에서 막히면 실루엣 대신 ? 만 */ }
-      };
       var d = new Image(); d.src = 'assets/pyo/dark/' + cd.file + '.png'; pyo.dark[i] = d;
     });
+  }
+  /* 못 얻은 카드 실루엣: 그림을 쓰지 않고 12장 공통 몸통(물고기 모양)만 그린다 → 글자·소품이 비치지 않고, file:// 에서도 같다 */
+  function silhouette(c, cx, cy, sz) {
+    var u = sz / 100;
+    c.save(); c.globalAlpha *= 0.45; c.fillStyle = '#8F86B8';
+    c.beginPath(); c.ellipse(cx + 8 * u, cy + 6 * u, 36 * u, 26 * u, 0, 0, TAU); c.fill();
+    c.beginPath(); c.moveTo(cx - 22 * u, cy + 6 * u); c.lineTo(cx - 46 * u, cy - 12 * u); c.quadraticCurveTo(cx - 38 * u, cy + 6 * u, cx - 46 * u, cy + 24 * u); c.closePath(); c.fill();
+    c.restore();
   }
   function pyoImg(i, dark) { var im = (dark ? pyo.dark : pyo.light)[i]; return im && im.complete && im.naturalWidth ? im : null; }
 
@@ -114,10 +115,10 @@
       text(c, '?', 0, 0, 36, '#fff', 4);
     } else {
       c.fillStyle = 'rgba(255,253,247,0.6)'; c.fill(); c.setLineDash([6, 5]); c.lineWidth = 2; c.strokeStyle = 'rgba(26,34,51,0.5)'; c.stroke(); c.setLineDash([]);
-      var sl = pyo.sil[i], sz2 = Math.min(r.w - 10, r.h - 30);
-      if (sl) { c.globalAlpha = 0.7; c.drawImage(sl, -sz2 / 2, -r.h / 2 + 4, sz2, sz2); c.globalAlpha = 1; }
-      text(c, '?', 0, -6, 30, '#fff', 4);
-      text(c, '스테이지 ' + (i + 1), 0, r.h / 2 - 13, 11, 'rgba(26,34,51,0.6)', 0, 'center', '800');
+      var sz2 = Math.min(r.w - 10, r.h - 30);
+      silhouette(c, 0, -r.h / 2 + 4 + sz2 / 2, sz2);
+      text(c, '?', 0, -r.h / 2 + 4 + sz2 / 2, Math.round(sz2 * 0.5), '#fff', 4);
+      if (r.h >= 70) text(c, '스테이지 ' + (i + 1), 0, r.h / 2 - 13, 11, 'rgba(26,34,51,0.6)', 0, 'center', '800');
     }
     c.restore();
   }
@@ -349,8 +350,7 @@
     text(c, got + ' / 12', SW / 2, 78, 14, got === 12 ? P.gold : '#fff', 3.5);
     button(c, UI.back, '◀ 뒤로', { size: 14 });
     for (var i = 0; i < 12; i++) {
-      var r = dexRect(i), bounce = g.completeT > 0 ? Math.max(0, Math.sin((t * 6 - i * 0.4))) * 6 : 0;
-      card(c, { x: r.x, y: r.y - bounce, w: r.w, h: r.h }, i, g.cards[i], null, t);
+      card(c, dexRect(i), i, g.cards[i], null, t);
     }
     if (got === 12) {
       c.save(); c.globalAlpha = 0.95;
@@ -372,6 +372,14 @@
     button(c, UI.pHome, '게임 모음', { size: 14 });
   }
 
+  /** 깜빡이는 "탭해서 계속" */
+  function tapHint(c, x, y, t, color) {
+    c.save(); c.globalAlpha *= 0.45 + 0.55 * Math.abs(Math.sin(t * 3));
+    text(c, '탭해서 계속', x, y, 14, color || '#fff', color ? 0 : 3.5);
+    c.restore();
+  }
+
+  /* 결과 화면: 375x667 (논리 360x640) 에서 패널 안에 다 들어가게. 결과 → 카드 뒤집기 → (탭) */
   function drawResult(c, g, t) {
     var w = g.world, r = g.result;
     if (!r) return;
@@ -379,31 +387,49 @@
     c.save(); c.globalAlpha = k;
     veil(c, 0.3);
     var hasCard = r.newCard >= 0;
-    var y0 = hasCard ? 110 : 170;
-    panel(c, 40, y0, 280, hasCard ? 400 : 240);
-    text(c, '스테이지 ' + w.no + ' 클리어!', SW / 2, y0 + 38, 24, P.magenta, 0);
-    text(c, '점수 ' + w.player.score.toLocaleString(), SW / 2, y0 + 80, 18, INK);
-    text(c, '피격 ' + r.hits + '회', SW / 2, y0 + 110, 16, INK, 0, 'center', '800');
-    if (r.hits === 0) { A.rr(c, SW / 2 - 52, y0 + 128, 104, 28, 14); c.fillStyle = P.gold; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); text(c, '노히트!', SW / 2, y0 + 142, 15, INK); }
-    text(c, '하트 +1', SW / 2, y0 + (r.hits === 0 ? 180 : 150), 14, '#E0406A', 0, 'center', '900');
+    var ph = (hasCard ? 400 : 236) + (r.hits === 0 ? 34 : 0), y0 = Math.round((SH - ph) / 2) - 10;
+    panel(c, 40, y0, 280, ph);
+    var y = y0 + 36;
+    text(c, '스테이지 ' + w.no + ' 클리어!', SW / 2, y, 24, P.magenta, 0); y += 40;
+    text(c, '점수 ' + w.player.score.toLocaleString(), SW / 2, y, 18, INK); y += 28;
+    text(c, '피격 ' + r.hits + '회', SW / 2, y, 16, INK, 0, 'center', '800'); y += 30;
+    if (r.hits === 0) { A.rr(c, SW / 2 - 52, y - 14, 104, 28, 14); c.fillStyle = P.gold; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); text(c, '노히트!', SW / 2, y, 15, INK); y += 34; }
+    text(c, r.heartFull ? '하트 가득' : '하트 +1', SW / 2, y, 14, '#E0406A', 0, 'center', '900'); y += 26;
     if (hasCard) {
       var ft = (w.stateT - 0.5) / 1.2;
-      var cr = { x: SW / 2 - 60, y: y0 + 200, w: 120, h: 140 };
+      var cr = { x: SW / 2 - 60, y: y, w: 120, h: 140 };
       card(c, cr, r.newCard, true, Math.max(0, Math.min(1, ft)), t);
-      if (ft >= 1) text(c, '도감 카드 획득! 「' + C.cards[r.newCard].name + '」', SW / 2, y0 + 372, 14, P.magenta);
+      y += 140 + 22;
+      if (ft >= 1) text(c, '도감 카드 획득! 「' + C.cards[r.newCard].name + '」', SW / 2, y, 14, P.magenta);
+      y += 22;
+    } else {
+      text(c, '도감 ✓ ' + C.cards[r.card].name, SW / 2, y, 14, '#5A6070', 0, 'center', '800'); y += 26;
     }
+    var ready = w.stateT >= (hasCard ? 1.7 : 0.8);
+    if (ready && !r.completeNow) tapHint(c, SW / 2, y0 + ph - 24, t, INK);
     c.restore();
   }
 
   function drawOver(c, g, t) {
-    var k = Math.min(1, g.overT * 3);
+    var k = Math.min(1, g.overT * 3), o = g.over, w = g.world;
     c.save(); c.globalAlpha = k;
     veil(c, 0.5);
-    panel(c, 46, 180, 268, 320);
-    text(c, '격추됐어요', SW / 2, 224, 26, INK);
-    text(c, '스테이지 ' + g.world.no + ' 처음부터, 기본 무기로', SW / 2, 262, 13.5, '#5A6070', 0, 'center', '800');
-    text(c, '점수 ' + g.world.player.score.toLocaleString(), SW / 2, 300, 17, INK);
-    if (g.best) text(c, '최고 ' + g.best.toLocaleString(), SW / 2, 326, 13, '#5A6070', 0, 'center', '800');
+    panel(c, 46, 160, 268, 364);
+    text(c, '격추됐어요', SW / 2, 200, 26, INK);
+    var d = G.World.stageDefaults(w.no);
+    text(c, '스테이지 ' + w.no + ' 처음부터 · 무기 Lv' + d.wlv + ' · 하트 ' + d.hearts, SW / 2, 236, 13, '#5A6070', 0, 'center', '800');
+    text(c, '점수 ' + w.player.score.toLocaleString(), SW / 2, 270, 17, INK);
+    if (g.best) text(c, '최고 ' + g.best.toLocaleString(), SW / 2, 294, 13, '#5A6070', 0, 'center', '800');
+    // 정보 한 줄 (보상 아님): 이 스테이지 카드 실루엣 + 도달한 보스 남은 HP
+    if (o) {
+      A.rr(c, 62, 312, 236, 54, 12); c.fillStyle = 'rgba(26,34,51,0.07)'; c.fill();
+      card(c, { x: 70, y: 316, w: 38, h: 46 }, o.card, o.got, null, t);
+      var line = o.boss ? '「' + o.boss + '」 남은 HP ' + o.hpPct + '%' : '보스까지 가 보자!';
+      var fs = 13; c.font = '900 ' + fs + 'px ' + FONT;
+      while (fs > 10 && c.measureText(line).width > 176) { fs -= 0.5; c.font = '900 ' + fs + 'px ' + FONT; }
+      text(c, line, 116, 330, fs, INK, 0, 'left');
+      text(c, o.got ? '도감 ✓ ' + C.cards[o.card].name : '이 스테이지 카드 · 아직', 116, 350, 11, '#5A6070', 0, 'left', '800');
+    }
     button(c, UI.oRetry, '다시 도전', { color: P.buggi, size: 22, textColor: '#fff', stroke: 4 });
     button(c, UI.oTitle, '타이틀', { size: 15 });
     c.restore();
@@ -425,25 +451,41 @@
     veil(c, 0.35);
     panel(c, 30, 130, 300, 410);
     text(c, '모든 스테이지 클리어!', SW / 2, 172, 22, P.magenta);
-    text(c, '다음 스테이지 준비 중', SW / 2, 206, 16, INK);
+    text(c, '12장 모두 모았어요', SW / 2, 206, 16, INK);
     text(c, '점수 ' + g.world.player.score.toLocaleString(), SW / 2, 240, 17, INK);
     A.plane(c, SW / 2, 320 + Math.sin(t * 2) * 6, t, 0, 1);
     button(c, UI.eDex, '표하슬핑 도감', { size: 16, color: '#FFE0EA' });
     button(c, UI.eTitle, '타이틀', { size: 16 });
   }
 
+  /* 12장 완성 화면: 12장이 0.15초 간격으로 튀어나오고, 축하 카드(12번째)가 가운데로 커진다. 탭해야 닫힘 */
   function drawComplete(c, g, t) {
-    if (g.completeShowT <= 0) return;
-    veil(c, 0.88);
-    var k = 4 - g.completeShowT;
-    text(c, '★ 표하슬핑 도감 완성! ★', SW / 2, 120, 22, P.gold, 5);
+    var cp = g.complete;
+    if (!cp) return;
+    var k = cp.t;
+    veil(c, Math.min(0.95, k * 3));
+    text(c, '★ 표하슬핑 도감 완성! ★', SW / 2, 96, 22, P.gold, 5);
+    var lastIn = 11 * 0.15 + 0.3;              // 마지막 카드가 다 튀어나온 시각
+    var moveK = Math.max(0, Math.min(1, (k - lastIn - 0.2) / 0.5));   // 축하 카드 가운데로
     for (var i = 0; i < 12; i++) {
-      var col = i % 4, row = Math.floor(i / 4), a = Math.min(1, Math.max(0, k * 3 - i * 0.15));
-      var r = { x: 22 + col * 80, y: 160 + row * 100 - Math.max(0, Math.sin(t * 7 - i * 0.5)) * 6, w: 74, h: 90 };
-      c.save(); c.globalAlpha = a; card(c, r, i, true, null, t); c.restore();
+      var ai = k - i * 0.15; if (ai <= 0) continue;
+      var pop = ai < 0.3 ? Math.sin(ai / 0.3 * PI / 2) * 1.15 : 1 + Math.max(0, 0.15 - (ai - 0.3)) ;
+      var col = i % 4, row = Math.floor(i / 4);
+      var bx = 22 + col * 80 + 37, by = 130 + row * 100 + 45;
+      var cw = 74, ch = 90;
+      if (i === 11 && moveK > 0) {
+        var e = moveK * moveK * (3 - 2 * moveK);
+        bx += (SW / 2 - bx) * e; by += (SH * 0.5 - by) * e; cw += (128 - cw) * e; ch += (156 - ch) * e;
+      }
+      c.save(); c.translate(bx, by); c.scale(pop, pop);
+      if (i !== 11 && moveK > 0) c.globalAlpha *= 1 - 0.35 * moveK;
+      card(c, { x: -cw / 2, y: -ch / 2, w: cw, h: ch }, i, true, null, t);
+      c.restore();
     }
-    text(c, '12장을 모두 모았어요!', SW / 2, 480, 16, '#fff', 4);
-    text(c, '탭해서 계속', SW / 2, 520, 13, '#fff', 3);
+    if (moveK >= 1) {
+      text(c, '12장 모두 모았어요!', SW / 2, SH * 0.5 + 104, 17, '#fff', 4);
+    }
+    if (k >= 12 * 0.15 + 0.9) tapHint(c, SW / 2, 600, t);
   }
 
   function frame(c, g, t) {

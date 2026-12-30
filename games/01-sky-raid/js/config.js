@@ -24,13 +24,13 @@
 
     player: {
       hitR: 3.5,           // 판정 반지름
-      grazeR: 22,          // 스치기 반경
+      grazeR: 24,          // 스치기 반경
       speed: 250,          // 키보드 이동 속도 (px/s)
       dragK: 1.0,          // 상대 드래그 배율
       invuln: 1.5,
       hearts: 3, maxHearts: 5,
       bombs: 2, maxBombs: 3,
-      gaugeMax: 40,        // 연어 게이지 (스친 탄 수)
+      gaugeMax: 25,        // 연어 게이지 (스친 탄 수). 40 → 25: 판당 1회 이상
       minY: 70, maxY: 600, // 기체가 갈 수 있는 세로 범위 (하단 15% 가까이까지)
       startY: 520,
       hitClearR: 80        // 맞으면 이 반경의 적탄은 사라짐

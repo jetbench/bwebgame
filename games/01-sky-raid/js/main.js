@@ -1,5 +1,6 @@
 /* 메인: 화면 단계, 입력, 1/60 고정 스텝 루프, 이벤트 → 소리·손맛, 저장(진행·도감·최고 점수).
- * 주소 옵션: ?stage=N (바로 시작) ?seed=N ?bot=1|2|3 (봇이 조종) ?debug=1 (치트 키: C 클리어, B 보스로, U 모두 열기) */
+ * 주소 옵션: ?stage=N (바로 시작, 깬 스테이지+1 까지만) ?seed=N
+ * 개발용 (localhost·127.0.0.1·file:// 에서만, 운영 주소에서는 무시): ?bot=1|2|3 (봇이 조종) ?debug=1 (치트 키: C 클리어, B 보스로, U 모두 열기) */
 (function () {
   'use strict';
   var G = window.G;
@@ -8,31 +9,50 @@
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+  /* 주소 쿼리: 잘못된 % 인코딩·숫자 아님이어도 멈추지 않는다 */
   var params = {};
-  location.search.replace(/[?&]([^=&]+)=([^&]*)/g, function (m, k, v) { params[k] = decodeURIComponent(v); });
+  try {
+    String(location.search || '').replace(/[?&]([^=&]+)=([^&]*)/g, function (m, k, v) {
+      var val;
+      try { val = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { val = ''; }
+      try { k = decodeURIComponent(k); } catch (e2) { /* 그대로 */ }
+      params[k] = val;
+    });
+  } catch (e) { params = {}; }
+  function intParam(v) { var n = parseInt(v, 10); return isFinite(n) ? n : null; }
+  /* 개발 주소인가 (운영 https/Pages 에서는 debug·bot 무시) */
+  var DEV = (function () {
+    try {
+      var pr = location.protocol, h = location.hostname;
+      return pr === 'file:' || h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
+    } catch (e) { return false; }
+  })();
 
   var game = {
     screen: 'title', paused: false, world: null,
     cleared: S.getCleared(), cards: S.getCards(), best: S.getBest(),
-    ribbon: null, bannerT: 0, result: null, overT: 0, nextT: 0, completeT: 0, completeShowT: 0,
-    showDot: false, bot: params.bot ? new G.Bot(+params.bot || 2, 99) : null,
-    debug: params.debug === '1', fps: 60, frames: 0, fpsT: 0, minFps: 99, lastStageStart: 0
+    ribbon: null, bannerT: 0, result: null, overT: 0, nextT: 0, complete: null, over: null,
+    showDot: false, bot: DEV && params.bot ? new G.Bot(Math.max(1, Math.min(3, intParam(params.bot) || 2)), 99) : null,
+    debug: DEV && params.debug === '1', dev: DEV, fps: 60, frames: 0, fpsT: 0, minFps: 99, lastStageStart: 0
   };
   G.game = game;
   G.fx.setShake(S.getShake());
 
-  function seed() { return params.seed ? (+params.seed >>> 0) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0); }
+  function seed() { var s = intParam(params.seed); return s != null ? (s >>> 0) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0); }
+  /** 시작할 수 있는 가장 높은 스테이지: 깬 스테이지 + 1 */
+  function maxStage() { return Math.min(C.stageCount, game.cleared + 1); }
 
   function startStage(no, carry) {
     G.fx.reset();
     game.world = new G.World(seed());
     game.world.startStage(no, carry || null);
-    game.screen = 'play'; game.paused = false; game.ribbon = null; game.bannerT = 2.4; game.result = null; game.overT = 0;
+    game.world.holdResult = true;   // 결과 화면은 탭해야 넘어간다
+    game.screen = 'play'; game.paused = false; game.ribbon = null; game.bannerT = 2.4; game.result = null; game.overT = 0; game.over = null; game.complete = null;
     game.lastStageStart = performance.now();
     G.input.releaseAll();
     if (game.bot) game.bot = new G.Bot(game.bot.tier, 99);
   }
-  /** 게임오버 → 같은 스테이지 처음부터 기본 무기 (점수는 스테이지 시작 때로) */
+  /** 게임오버 → 같은 스테이지 처음부터, 그 스테이지 기본 장비 (점수는 스테이지 시작 때로) */
   function retry() {
     var w = game.world;
     startStage(w.no, { score: w.startScore });
@@ -80,18 +100,51 @@
     }
   }
 
+  /** 실패 화면 정보 한 줄 (보상 아님): 도달한 보스 남은 HP %, 이 스테이지 카드 실루엣 */
+  function onOver(w) {
+    var lb = w.lastBoss;
+    game.over = { boss: lb ? lb.name : null, role: lb ? lb.role : null, hpPct: lb ? Math.max(1, Math.ceil(lb.hp / lb.max * 100)) : 0, card: w.no - 1, got: !!game.cards[w.no - 1] };
+  }
+  /* 도감 카드는 첫 클리어 때만. 결과 → (12장째면) 카드 뒤집기 끝 → 0.6초 → 완성 화면(탭해서 닫기) → 엔딩 */
+  var FLIP_START = 0.5, FLIP_LEN = 1.2, COMPLETE_DELAY = 0.6;
   function onResult(w) {
     G.audio.win();
+    game.cards = S.getCards();   // 다른 탭에서 바뀐 것도 반영
     var idx = w.no - 1, newCard = -1;
-    if (!game.cards[idx]) { game.cards[idx] = true; S.setCards(game.cards); newCard = idx; setTimeout(function () { G.audio.flip(); }, 400); }
+    if (!game.cards[idx]) { game.cards[idx] = true; S.setCards(game.cards); newCard = idx; setTimeout(function () { G.audio.flip(); }, FLIP_START * 1000); }
     if (w.no > game.cleared) { game.cleared = w.no; S.setCleared(w.no); }
-    game.result = { hits: w.player.hits, newCard: newCard };
+    var completeNow = newCard >= 0 && game.cards.every(Boolean) && !S.getFlag('complete');
+    game.result = { hits: w.player.hits, newCard: newCard, card: idx, heartFull: !!w.heartFull, completeNow: completeNow };
     G.fx.confetti(SW / 2, SH * 0.3, 40);
     saveBest();
   }
+  /** 결과 화면을 넘길 수 있는 시각 (카드 뒤집기가 끝난 뒤) */
+  function resultReadyT() { return game.result && game.result.newCard >= 0 ? FLIP_START + FLIP_LEN : 0.8; }
+  function updateResult(w, real) {
+    var r = game.result; if (!r || w.state !== 'result') return;
+    if (r.completeNow && !game.complete && w.stateT >= FLIP_START + FLIP_LEN + COMPLETE_DELAY) {
+      S.setFlag('complete', true);
+      game.complete = { t: 0 };
+      G.fx.confetti(SW / 2, 200, 60); G.audio.win();
+    }
+    if (game.complete) game.complete.t += real;
+    if (game.bot && !r.completeNow && w.stateT >= 3) w.continueResult();
+  }
+  /** 결과 화면 탭 */
+  function tapResult(w) {
+    var r = game.result; if (!r) return;
+    if (game.complete) {
+      if (game.complete.t < COMPLETE_MIN) return;   // 12장이 다 튀어나온 뒤에 닫힘
+      game.complete = null; r.completeNow = false;
+      w.state = 'done'; onStageDone(w);              // 완성 화면 → 바로 엔딩
+      return;
+    }
+    if (r.completeNow) return;                       // 완성 화면이 곧 뜬다
+    if (w.stateT >= resultReadyT()) w.continueResult();
+  }
+  var COMPLETE_MIN = 12 * 0.15 + 0.9;
   function onStageDone(w) {
     saveBest();
-    if (game.cards.every(Boolean) && !S.getFlag('complete')) { S.setFlag('complete', true); game.completeShowT = 4; game.completeT = 6; G.fx.confetti(SW / 2, 200, 60); G.audio.win(); }
     if (w.no >= C.stageCount) { game.screen = 'ending'; return; }
     game.screen = 'next'; game.nextT = 3;
   }
@@ -101,10 +154,9 @@
   function onDown(p, secondary) {
     G.audio.unlock();
     var fx = G.fx;
-    if (game.completeShowT > 0) { game.completeShowT = 0; return; }
     switch (game.screen) {
       case 'title':
-        if (R.inRect(p, UI.tStart)) { G.audio.click(); startStage(Math.min(C.stageCount, game.cleared + 1)); }
+        if (R.inRect(p, UI.tStart)) { G.audio.click(); startStage(maxStage()); }
         else if (R.inRect(p, UI.tSelect)) { G.audio.click(); game.screen = 'select'; }
         else if (R.inRect(p, UI.tDex)) { G.audio.click(); game.screen = 'dex'; }
         else if (R.inRect(p, UI.tSound)) { G.audio.toggleMute(); G.audio.click(); }
@@ -131,6 +183,7 @@
         else if (R.inRect(p, UI.eTitle)) toTitle();
         return;
       case 'play':
+        if (game.world && game.world.state === 'result' && !game.paused) { tapResult(game.world); return; }
         if (game.paused) {
           if (R.inRect(p, UI.pResume)) game.paused = false;
           else if (R.inRect(p, UI.pRestart)) { game.paused = false; retry(); }
@@ -174,7 +227,8 @@
         if (game.screen === 'play') game.paused = !game.paused;
         else if (game.screen === 'select' || game.screen === 'dex') game.screen = 'title';
       } else if (e.type === 'enter') {
-        if (game.screen === 'title') startStage(Math.min(C.stageCount, game.cleared + 1));
+        if (game.screen === 'title') startStage(maxStage());
+        else if (game.screen === 'play' && !game.paused && game.world && game.world.state === 'result') tapResult(game.world);
         else if (game.screen === 'over') retry();
         else if (game.screen === 'next') goNext();
         else if (game.screen === 'play' && game.paused) game.paused = false;
@@ -207,7 +261,7 @@
       for (var k = 0; k < 200; k++) G.fx.spawn('gear', 180, 300, Math.cos(k) * 100, Math.sin(k) * 100, 4, 5, '#FFD23F');
     }
   };
-  G.debug = debug;
+  if (DEV) G.debug = debug;   // 운영 주소에서는 콘솔에도 안 내놓는다
   function debugKey(k) {
     if (k === 'c' || k === 'C') debug.clearStage();
     else if (k === 'b' || k === 'B') debug.toBoss('final');
@@ -228,8 +282,6 @@
     processQueue();
     var fx = G.fx;
     fx.updateReal(real);
-    if (game.completeShowT > 0) game.completeShowT -= real;
-    if (game.completeT > 0) game.completeT -= real;
     var w = game.world;
     if (game.screen === 'play' && w && !game.paused) {
       if (game.ribbon) { game.ribbon.t += real; if (game.ribbon.t > 2.5) game.ribbon = null; }
@@ -244,11 +296,12 @@
           handleEvents(w);
           fx.update(DT);
           acc -= DT; n++;
-          if (w.state === 'over') { game.screen = 'over'; game.overT = 0; break; }
+          if (w.state === 'over') { game.screen = 'over'; game.overT = 0; onOver(w); break; }
           if (game.screen !== 'play') break;
         }
         if (n >= 5) acc = 0;
       }
+      if (game.screen === 'play') updateResult(w, real);
       // 판정 점: 드래그 중·키보드 이동 중·적탄이 60px 안
       var p = w.player, k = G.input.keys, near = false, a = w.eb.a;
       for (var i = 0; i < a.length && !near; i++) if (a[i].on && Math.abs(a[i].x - p.x) < 60 && Math.abs(a[i].y - p.y) < 60) near = true;
@@ -272,6 +325,8 @@
   R.loadPyo();
   G.input.init(canvas);
   resize();
-  if (params.stage) startStage(Math.max(1, Math.min(12, +params.stage)));
+  /* ?stage=N: 깬 스테이지+1 까지만 (넘으면 허용 최대로). 숫자가 아니면 무시 */
+  var qs = intParam(params.stage);
+  if (qs != null) startStage(Math.max(1, Math.min(maxStage(), qs)));
   requestAnimationFrame(loop);
 })();

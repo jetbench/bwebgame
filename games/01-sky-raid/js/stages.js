@@ -43,9 +43,9 @@
   /* ── 스테이지 1: 아침 구름 마을 ── 첫 적 1초, 첫 파워업(선물 풍선) 4.5초 */
   var S1_W1 = [
     { t: 0.6, e: 'beetle', x: 0.5 },
+    { t: 1.4, e: 'carrier', x: 0.5, drop: 'red' },
     { t: 1.8, e: 'beetle', x: 0.32 }, { t: 1.8, e: 'beetle', x: 0.68 },
     { t: 3.2, e: 'kite', side: 'L', y: 0.16, n: 5, gap: 0.28 },
-    { t: 3.0, e: 'carrier', x: 0.5, drop: 'red' },
     { t: 7.0, e: 'kite', side: 'R', y: 0.2, n: 5, gap: 0.28 },
     { t: 8.6, e: 'beetle', x: 0.2, n: 4, dx: 0.2, gap: 0.15 },
     { t: 11, e: 'umbrella', x: 0.3 }, { t: 11, e: 'umbrella', x: 0.7 },
@@ -172,27 +172,37 @@
   var MID = ['whale', 'kettle'], FIN = ['factory', 'lighthouse'];
   var MK = ['', '', ' 개량형', ' 개량형', ' 강철형', ' 강철형', ' 황금형', ' 황금형', ' 폭풍형', ' 폭풍형', ' 왕', ' 대왕'];
 
+  /* 난이도 곡선: 스테이지마다 k 하나 (적 체력·보스 체력·탄 속도·연사). 봇(tools/bot-sim.js --curve)으로 맞춘 값.
+   * 기본 장비(무기 Lv=min(4,1+floor((N-1)/3)))가 3스테이지마다 오르므로 k 는 그만큼 계단처럼 오른다.
+   * density(보스 패턴 강화 단계)는 스테이지 번호 그대로, 탄 수 증가는 bosses.js 에서 상한을 둔다. */
+  G.STAGE_K = [0.12, 0.22, -0.14, 0.574, -0.225, 0.274, 0.33, 0.329, 0.276, 0.65, 0.135, 0.69];
+  G.makeDiff = function (n, k) {
+    return {
+      enemyHp: 1 + 1.3 * k,
+      bossHp: 1 + 0.9 * k,
+      bulletSpeed: 1 + 0.42 * Math.max(0, k),
+      fireRate: 1.5 + 0.6 * k,
+      density: n                // 보스 패턴 강화 단계
+    };
+  };
+
   G.STAGES = [];
   for (var n = 1; n <= 12; n++) {
-    var k = (n - 1) / 11;
     var st = {
       no: n,
       theme: G.THEMES[n - 1],
       name: G.THEMES[n - 1].name,
-      w1: n === 1 ? S1_W1 : n === 2 ? S2_W1 : genWaves(n, 1, 76),
-      midAt: 80,
+      w1: n === 1 ? S1_W1 : n === 2 ? S2_W1 : genWaves(n, 1, 66),
+      midAt: n === 1 ? 80 : n === 2 ? 74 : 70,
       mid: MID[(n - 1) % 2],
-      w2: n === 1 ? S1_W2 : n === 2 ? S2_W2 : genWaves(n, 2, 52),
-      bossAt: 60,
+      w2: n === 1 ? S1_W2 : n === 2 ? S2_W2 : genWaves(n, 2, 46),
+      bossAt: n === 1 ? 60 : n === 2 ? 54 : 52,
       boss: FIN[(n - 1) % 2],
       mk: MK[n - 1],
-      diff: {
-        enemyHp: 1 + 1.3 * k + (n === 2 ? 0.08 : 0),
-        bossHp: 1 + 0.9 * k + (n === 2 ? 0.05 : 0),
-        bulletSpeed: 1 + 0.42 * k,
-        fireRate: 1.5 + 0.6 * k,
-        density: n                // 보스 패턴 강화 단계
-      }
+      // 스테이지 1: 웨이브 2 연사 ×2.2(기본 1.6), 최종보스 체력 ×0.8 → 처음 하는 봇 최종보스 도달 ~60%, 클리어 ~35%
+      w2Fire: n === 1 ? 2.2 : 1.6,
+      finalHp: n <= 2 ? 0.8 : 1,        // 스테이지 2 도 최종보스 ×0.8 (기본 총으로 회전 등대가 너무 길어서)
+      diff: G.makeDiff(n, G.STAGE_K[n - 1])
     };
     G.STAGES.push(st);
   }
