@@ -1,4 +1,5 @@
-/* localStorage 래퍼. 시크릿 모드·차단·깨진 값이어도 throw 하지 않는다. 키 접두사 buggi4_ */
+/* 출처: games/01-sky-raid/js/storage.js 복사 → 바꾼 점: 별길 항해 저장(궤도 상태·도감·동료), 흔들림 'on'/'off'(docs/CONVENTIONS.md).
+ * localStorage 래퍼. 시크릿 모드·차단·깨진 값이어도 throw 하지 않는다. 키 접두사 buggi4_ */
 (function () {
   'use strict';
   var SV = window.SV, K = SV.KEYS, memory = {};
@@ -25,11 +26,11 @@
     addCrew: function (id) { var d = getJSON(K.crew, {}); d[id] = 1; set(K.crew, JSON.stringify(d)); },
     /** 흔들림: 저장값 없으면 prefers-reduced-motion → 끔, 아니면 켬 */
     getShake: function () {
-      var v = get(K.shake); if (v === '0') return false; if (v === '1') return true;
+      var v = get(K.shake); if (v === 'off') return false; if (v === 'on') return true;
       try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* 무시 */ }
       return true;
     },
-    setShake: function (on) { set(K.shake, on ? '1' : '0'); },
+    setShake: function (on) { set(K.shake, on ? 'on' : 'off'); },
     getBest: function () { var n = parseInt(get(K.best), 10); return isFinite(n) && n >= 0 && n < SV.STOPS.length ? n : 0; },
     setBest: function (n) { if (n > this.getBest()) set(K.best, n); },
     getSeen: function () { return get(K.seen) === '1'; },

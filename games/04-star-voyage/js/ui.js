@@ -472,5 +472,8 @@
     on('#sOk', function () { if (SV.scene.kind === 'title' || !S) title(); else resume(); });
   }
 
-  SV.ui = { eventCard: function (id) { eventCard(id, false, nextAfterStep); }, title: title, exploreHud: exploreHud, exploreHudTick: exploreHudTick, toast: toast, hud: hud, orbit: orbit, resume: resume };
+  SV.ui = { title: title, exploreHud: exploreHud, exploreHudTick: exploreHudTick, toast: toast, hud: hud, orbit: orbit, resume: resume };
+  // 테스트 훅: file://·localhost·127.0.0.1 에서만 (docs/CONVENTIONS.md)
+  var h = location.hostname;
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') SV.ui.eventCard = function (id) { eventCard(id, false, nextAfterStep); };
 })();
