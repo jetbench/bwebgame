@@ -28,10 +28,15 @@ window.BUGGI_GAMES = [
   },
   {
     no: 3,
-    status: 'soon',
-    title: '곧 공개',
-    desc: '버기의 다음 놀이를 만들고 있어요.',
-    tags: [],
-    preview: 'soon'
+    status: 'live',
+    title: '버기 땅굴 탐험대',
+    titleEn: 'Buggi Dig',
+    desc: '한 칸씩 파 내려가 같은 색 보석 3개로 배율을 터뜨려라! 금 간 바위는 다음 턴에 떨어져요. 산소가 남을 때 캠프로 돌아와야 내 것.',
+    tags: ['턴제 땅파기', '보석 세트 배율', '더 갈까 돌아갈까', '한 손'],
+    version: 'v0.1',
+    playtime: '한 판 약 2~3분',
+    href: 'games/03-buggi-dig/index.html',
+    preview: 'buggi-dig',
+    thumb: 'games/03-buggi-dig/assets/thumb.svg'
   }
 ];
