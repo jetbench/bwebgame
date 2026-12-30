@@ -1,0 +1,38 @@
+/* localStorage 래퍼. 시크릿 모드·차단·깨진 값이어도 throw 하지 않는다. 키 접두사 buggi4_ */
+(function () {
+  'use strict';
+  var SV = window.SV, K = SV.KEYS, memory = {};
+  function get(key) {
+    try { var v = window.localStorage.getItem(key); if (v !== null) return v; } catch (e) { /* 접근 불가 */ }
+    return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
+  }
+  function set(key, value) {
+    memory[key] = String(value);
+    try { window.localStorage.setItem(key, String(value)); return true; } catch (e) { return false; }
+  }
+  function del(key) { delete memory[key]; try { window.localStorage.removeItem(key); } catch (e) { /* 무시 */ } }
+  function getJSON(key, def) { try { var v = JSON.parse(get(key) || 'null'); return v && typeof v === 'object' ? v : def; } catch (e) { return def; } }
+
+  SV.store = {
+    /** 이어하기: 마지막 행성 궤도 도착 상태 */
+    getSave: function () { var s = getJSON(K.save, null); return s && s.v === 1 && s.res && s.phase === 'orbit' && s.stop >= 0 && s.stop < SV.STOPS.length ? s : null; },
+    setSave: function (s) { try { return set(K.save, JSON.stringify(s)); } catch (e) { return false; } },
+    clearSave: function () { del(K.save); },
+    /** 도감: 판이 끝나도 남는다 {id: 1(스캔)|2(퀴즈까지)} */
+    getDex: function () { return getJSON(K.dex, {}); },
+    addDex: function (id, lv) { var d = getJSON(K.dex, {}); d[id] = Math.max(d[id] || 0, lv || 1); set(K.dex, JSON.stringify(d)); return d; },
+    getCrew: function () { return getJSON(K.crew, {}); },
+    addCrew: function (id) { var d = getJSON(K.crew, {}); d[id] = 1; set(K.crew, JSON.stringify(d)); },
+    /** 흔들림: 저장값 없으면 prefers-reduced-motion → 끔, 아니면 켬 */
+    getShake: function () {
+      var v = get(K.shake); if (v === '0') return false; if (v === '1') return true;
+      try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) { /* 무시 */ }
+      return true;
+    },
+    setShake: function (on) { set(K.shake, on ? '1' : '0'); },
+    getBest: function () { var n = parseInt(get(K.best), 10); return isFinite(n) && n >= 0 && n < SV.STOPS.length ? n : 0; },
+    setBest: function (n) { if (n > this.getBest()) set(K.best, n); },
+    getSeen: function () { return get(K.seen) === '1'; },
+    setSeen: function () { set(K.seen, '1'); }
+  };
+})();

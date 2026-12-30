@@ -1,0 +1,476 @@
+/* 화면 흐름 (DOM 유리 패널). 규칙은 모두 SV.Sim, 그림은 main.js 가 SV.scene 을 보고 그린다. */
+(function () {
+  'use strict';
+  var SV = window.SV, Sim = SV.Sim, ST = SV.store;
+  var $ui = document.getElementById('ui'), $hud = document.getElementById('hud'), $toast = document.getElementById('toast');
+  var S = null;            // 현재 판 상태
+  var lastRes = null;      // HUD 깜빡임용
+  var busy = false;        // 사건·동면·스캔 중에는 도감/설정을 열지 않음 (사건 건너뛰기 방지)
+  SV.scene = { kind: 'title', t0: 0 };
+  SV.liveCanvases = [];    // DOM 속 작은 캔버스 (main 이 매 프레임 그림)
+
+  function el(html) { $ui.innerHTML = html; SV.liveCanvases = []; bindKeys(); return $ui; }
+  function q(sel) { return $ui.querySelector(sel); }
+  function on(sel, fn) { var n = q(sel); if (n) n.addEventListener('click', fn); return n; }
+  function fmt(n) { return (n > 0 ? '+' : '') + Math.round(n); }
+  function auStr(au) { return au < 0.01 ? (au * 149.6e6 / 10000).toFixed(0) + '만 km' : au.toFixed(2) + ' AU'; }
+
+  /** 효과 칩 HTML. d = {o2:-5,...} */
+  function chips(d, prefix) {
+    var out = [];
+    for (var k in d) {
+      var v = d[k]; if (!v) continue;
+      var name = SV.RES_NAME[k] || k;
+      if (k === 'days') { out.push('<span class="chip warn">⏳ 항해 +' + Math.round(v) + '일</span>'); continue; }
+      var good = v > 0;
+      out.push('<span class="chip ' + (good ? 'pos' : 'neg') + '">' + (prefix || '') + name + ' ' + fmt(v) + '</span>');
+    }
+    return out.length ? '<div class="chips">' + out.join('') + '</div>' : '';
+  }
+  function toast(html, ms) {
+    var d = document.createElement('div'); d.innerHTML = html; $toast.appendChild(d);
+    setTimeout(function () { d.style.transition = 'opacity .3s'; d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 320); }, ms || 2200);
+    while ($toast.children.length > 3) $toast.firstChild.remove();
+  }
+
+  /* ───────── HUD ───────── */
+  function hud(show) {
+    if (!show || !S) { $hud.className = ''; return; }
+    $hud.className = 'on';
+    var st = SV.STOPS[S.stop], where, sub;
+    if (S.travel) { where = st.name + ' → ' + SV.STOPS[S.travel.to].name; sub = '항해 ' + S.day + '일째 · 태양에서 ' + Sim.curAU(S).toFixed(2) + ' AU'; }
+    else { where = st.name + (S.phase === 'end' ? '' : ' 궤도'); sub = S.day + '일째 · 태양에서 ' + st.au.toFixed(2) + ' AU'; }
+    var h = '<div class="hrow"><button class="ibtn" id="hHome" aria-label="게임랜드로">⌂</button><div class="where">' + where + '<small>' + sub + '</small></div>' +
+      '<button class="ibtn" id="hDex" aria-label="도감">📖</button><button class="ibtn" id="hSet" aria-label="설정">⚙</button></div><div class="res">';
+    SV.RES.forEach(function (r) {
+      var v = S.res[r.k], low = v < 20, bump = lastRes && Math.round(lastRes[r.k]) !== Math.round(v);
+      h += '<div class="rc' + (low ? ' low' : '') + (bump ? ' bump' : '') + '" title="' + r.name + '"><i style="width:' + v + '%;background:' + r.col + '"></i><span>' + r.icon + ' ' + r.name + '</span><b>' + Math.round(v) + '</b></div>';
+    });
+    h += '<div class="rc" title="동면 캡슐 정비도"><i style="width:' + S.capsule + '%;background:#9b8cff"></i><span>🛏️ 캡슐</span><b>' + Math.round(S.capsule) + '</b></div></div>';
+    $hud.innerHTML = h;
+    lastRes = JSON.parse(JSON.stringify(S.res));
+    document.getElementById('hHome').onclick = goHub;
+    document.getElementById('hDex').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); dex(true); };
+    document.getElementById('hSet').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); settings(); };
+  }
+  function goHub() { location.href = '../../index.html'; }
+
+  /* 키보드: 숫자 = 그 번호 버튼, Enter = 주 버튼 */
+  function bindKeys() { /* 버튼마다 data-k 를 붙여 두면 main.js 가 처리 */ }
+  SV.uiKey = function (key) {
+    if (SV.scene.kind === 'mini' || SV.scene.kind === 'explore') return false;
+    var btn = null;
+    if (key === 'Enter') btn = $ui.querySelector('[data-primary]:not(:disabled)');
+    else if (/^[1-9]$/.test(key)) btn = $ui.querySelector('[data-k="' + key + '"]:not(:disabled)');
+    else if (key === 'Escape') btn = $ui.querySelector('[data-esc]');
+    if (btn) { btn.click(); return true; }
+    return false;
+  };
+
+  /* ───────── 타이틀 ───────── */
+  function title() {
+    busy = false;
+    SV.scene = { kind: 'title', t0: now() };
+    hud(false);
+    var save = ST.getSave(), best = ST.getBest(), dexN = Object.keys(ST.getDex()).length;
+    el('<div class="title"><div class="logo">버기 별길 항해<small>BUGGI STAR VOYAGE</small></div></div>' +
+      '<div class="menu">' +
+      (save ? '<button class="btn pri" id="bCont" data-primary data-k="1"><span class="ic">▶</span><span class="bd">이어하기<small>' + SV.STOPS[save.stop].name + ' 궤도 · ' + save.day + '일째</small></span></button>' : '') +
+      '<button class="btn ' + (save ? '' : 'pri') + '" id="bNew" ' + (save ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
+      '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
+      '<button class="btn" id="bHub" data-esc style="justify-content:center;font-size:13px;background:transparent;border-color:transparent">⌂ 버기 게임랜드로</button></div>');
+    on('#bCont', function () { S = save; SV.S = S; lastRes = null; orbit(); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
+    on('#bNew', function () { if (save && !confirm('저장된 항해가 지워져요. 새로 시작할까요?')) return; newGame(); });
+    on('#bDex', function () { dex(false); });
+    on('#bSet', settings);
+    on('#bHub', goHub);
+  }
+  function now() { return performance.now() / 1000; }
+
+  function newGame() {
+    S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null;
+    ST.clearSave();
+    ST.addDex('earth', 1);
+    intro();
+  }
+  function intro() {
+    SV.scene = { kind: 'orbit', t0: now() };
+    hud(true);
+    modal('<h2>🚀 혼자 떠나는 별길 항해</h2>' +
+      '<p>버기는 작은 우주선을 타고 태양계 끝, <b>태양권 끝(헬리오포즈)</b>까지 날아가요.</p>' +
+      '<p class="sub">· 산소·물·식량·전력·선체·체력·마음 중 하나라도 0이 되면 항해가 끝나요.<br>· 태양에서 멀어질수록 태양전지가 약해져요(거리²에 반비례).<br>· 먼 길은 <b>동면 캡슐</b>로 건너뛰어요. 조건: 전력 ' + SV.SLEEP.power + '↑, 식량 ' + SV.SLEEP.food + '↑, 캡슐 정비도 ' + SV.SLEEP.capsule + '↑<br>· 행성을 스캔해 도감을 모으고, 내려가 탐험해 봐요.</p>' +
+      '<button class="btn pri" data-primary data-k="1" id="mOk"><span class="ic">🌍</span><span class="bd">지구 궤도에서 출발 준비</span></button>');
+    on('#mOk', orbit);
+  }
+
+  function modal(inner, cls) {
+    el('<div class="modalwrap"><div class="modal glass ' + (cls || '') + '">' + inner + '</div></div>');
+    return q('.modal');
+  }
+
+  /* ───────── 궤도 ───────── */
+  function orbit() {
+    if (S.phase === 'end') return ending();
+    if (S.phase === 'over') return over();
+    busy = false;
+    SV.scene = { kind: 'orbit', t0: now(), bodies: SV.STOPS[S.stop].bodies };
+    hud(true);
+    var st = SV.STOPS[S.stop], acts = Sim.orbitActions(S), h = '';
+    var route = '<div class="route">' + SV.STOPS.map(function (x, i) { return '<span class="' + (i < S.stop ? 'done' : i === S.stop ? 'now' : '') + '">' + x.name.replace('태양권 끝', '끝') + '</span>'; }).join('') + '</div>';
+    h += route;
+    if (S.stop > 0) h += '<div class="row"><b style="font-size:13px">작업 시간</b><span class="dots">' + dots(S.work, SV.WORK_PER_ORBIT) + '</span><span class="sp"></span><span class="sub">작업마다 1 · 궤도마다 ' + SV.WORK_PER_ORBIT + '</span></div>';
+    var k = 1, top = [], work = [];
+    acts.forEach(function (a) {
+      if (a.kind === 'scan') top.push('<button class="btn" data-a="' + a.id + '" data-k="' + (k++) + '"><span class="ic">🔭</span><span class="bd">' + SV.BODIES[a.body].name + ' 스캔<small>도감 카드 + 퀴즈 (작업 시간 안 씀)</small></span></button>');
+      else if (a.kind === 'explore') {
+        var B = SV.BODIES[a.body], cost = Sim.landCost(a.body);
+        top.push('<button class="btn" data-a="' + a.id + '" data-k="' + (k++) + '"' + (a.ok ? '' : ' disabled') + '><span class="ic">' + (B.gas ? '🛸' : '🧑‍🚀') + '</span><span class="bd">' + B.name + (B.gas ? ' 대기 비행 관찰' : ' 착륙 탐험') + '<small>' + modeName(B) + ' · 중력 ' + B.g + 'g</small>' + chips(cost) + '</span></button>');
+      } else if (a.kind === 'rescue') top.push('<button class="btn" data-a="rescue" data-k="' + (k++) + '"' + (a.ok ? '' : ' disabled') + '><span class="ic">🆘</span><span class="bd">화성 기지 구조 신호 <span class="tag imag">상상</span><small>' + (a.ok ? '구급 상자 1개로 도와줄 수 있어요' : a.why) + '</small></span></button>');
+      else if (a.kind === 'medkit') top.push('<button class="btn" data-a="medkit"><span class="ic">🩹</span><span class="bd">구급 상자 쓰기 (' + S.medkit + '개)<small>체력 +25 · 작업 시간 안 씀</small></span></button>');
+      else if (a.kind === 'work') {
+        var A = SV.ACTIONS[a.id];
+        work.push('<button class="btn" data-a="' + a.id + '"' + (a.ok ? '' : ' disabled') + '><span class="ic">' + A.icon + '</span><span class="bd">' + A.name + (a.used ? ' ✓' : '') + chips(a.fx) + '</span></button>');
+      }
+    });
+    h += top.join('');
+    if (work.length) h += '<h3>정비 작업</h3><div class="grid2">' + work.join('') + '</div>';
+    // 출발
+    var next = SV.STOPS[S.stop + 1];
+    h += '<h3>다음 목적지</h3><button class="btn pri" id="bGo" data-primary data-k="' + (k++) + '"><span class="ic">🧭</span><span class="bd">' + next.name + '(으)로 출발<small>' + (next.km || auStr(next.legAU)) + ' · 약 ' + next.legDays + '일 · 태양에서 ' + next.au + ' AU</small></span></button>';
+    var sheet = el('<div class="sheet glass">' + h + '</div>');
+    sheet.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { orbitAction(b.getAttribute('data-a')); }); });
+    on('#bGo', departMenu);
+  }
+  function dots(n, m) { var s = ''; for (var i = 0; i < m; i++) s += '<i class="' + (i < n ? '' : 'off') + '"></i>'; return s; }
+  function modeName(B) { return { walk: '걸어서', rover: '로버 타고', jetpack: '제트팩', glide: '날개 달고 비행', fly: '셔틀로 구름 위 비행' }[B.mode] || ''; }
+
+  function orbitAction(id) {
+    if (id.indexOf('scan:') === 0) return scan(id.slice(5));
+    if (id.indexOf('explore:') === 0) return exploreConfirm(id.slice(8));
+    if (id === 'medkit') { var dm = Sim.useMedkit(S); toast('🩹 구급 상자 ' + chips(dm)); return orbit(); }
+    if (id === 'rescue') return rescue();
+    var A = SV.ACTIONS[id], d = Sim.doWork(S, id);
+    if (!d) return;
+    var extra = '';
+    if (id === 'msg') { var lm = Sim.lightMin(SV.STOPS[S.stop].au); extra = '<p class="sub">지구까지 전파가 가는 데 약 ' + (lm < 1 ? Math.round(lm * 60) + '초' : lm < 90 ? Math.round(lm) + '분' : (lm / 60).toFixed(1) + '시간') + ', 답장까지 그 2배 걸려요.</p>'; }
+    if (id === 'solar') { var au = SV.STOPS[S.stop].au; extra = '<p class="sub">여기 햇빛 세기는 지구의 약 ' + (100 / (au * au)).toFixed(au > 3 ? 1 : 0) + '%예요 (1 ÷ ' + au.toFixed(2) + '²).</p>'; }
+    modal('<h2>' + A.icon + ' ' + A.name + '</h2>' + chips(d) + extra + '<div class="why">' + A.why + '</div><button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">좋아요</span></button>');
+    hud(true);
+    on('#mOk', orbit);
+  }
+
+  function rescue() {
+    modal('<h2>🆘 화성 기지 구조 신호 <span class="tag imag">상상</span></h2>' +
+      '<p>오래전 비워진 화성 연구 기지(게임 속 상상)에서 삐- 삐- 신호가 와요. 가 보니 배터리가 다 된 정비 로봇이 쓰러져 있어요!</p>' +
+      '<p class="sub">구급 상자 속 부품과 배터리를 쓰면 고칠 수 있어요. (구급 상자 −1, 작업 시간 −1)</p>' +
+      '<button class="btn pri" data-primary data-k="1" id="mYes"><span class="ic">🔧</span><span class="bd">고쳐 주기</span></button>' +
+      '<button class="btn" data-k="2" data-esc id="mNo"><span class="bd">지금은 그냥 두기</span></button>');
+    on('#mYes', function () { Sim.rescue(S); ST.addCrew('nutri'); hud(true); crewJoin('nutri', orbit); });
+    on('#mNo', orbit);
+  }
+  function crewJoin(id, next) {
+    var C = SV.CREW[id];
+    modal('<h2>🎉 동료가 생겼어요!</h2><canvas class="scene" id="cj" width="400" height="160"></canvas>' +
+      '<p><b>' + C.name + '</b> · ' + C.role + ' <span class="tag imag">상상 캐릭터</span></p><p>“' + C.hello + '”</p>' +
+      '<div class="why" style="background:rgba(109,255,176,0.12);border-color:rgba(109,255,176,0.3)">' + '함께하면: ' + C.passive + '</div>' +
+      '<button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">같이 가자!</span></button>');
+    liveCanvas('#cj', function (c, w, h, t) { SV.art.space(c, w, h, t, t * 10, 0.2); (id === 'nutri' ? SV.art.nutri : SV.art.muri)(c, w * 0.62, h * 0.5, 1.8, t); SV.buggi.draw(c, w * 0.36, h * 0.82, 70, { helmet: true }); });
+    on('#mOk', next);
+  }
+  function liveCanvas(sel, fn) {
+    var c = q(sel); if (!c) return;
+    SV.liveCanvases.push({ c: c, fn: fn });
+  }
+
+  /* ───────── 스캔 → 도감 카드 + 퀴즈 ───────── */
+  function scan(body) {
+    busy = true;
+    var B = SV.BODIES[body];
+    modal('<h2>🔭 ' + B.name + ' 스캔 중…</h2><div class="prog"><i id="sp" style="width:0%"></i></div><p class="sub">빛의 색(스펙트럼)을 나눠 보면 공기에 어떤 기체가 있는지 알 수 있어요.</p>');
+    var p = 0, bar = q('#sp');
+    var iv = setInterval(function () { p += 8; if (bar) bar.style.width = Math.min(100, p) + '%'; if (p >= 100) { clearInterval(iv); Sim.scan(S, body); ST.addDex(body, 1); card(body, true); } }, 60);
+  }
+  function dataTable(B) {
+    var rows = [['종류', B.type], ['지름', B.dia], ['중력', B.g === null ? '-' : B.g + ' g (지구 = 1)'], ['평균 온도', B.temp === null ? '-' : B.temp + ' °C'], ['대기', B.atm], ['하루', B.day], ['1년(공전)', B.year], ['위성', B.moons], ['태양까지', B.au + ' AU']];
+    return '<table class="data">' + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>';
+  }
+  /** 도감 카드. withQuiz = 이번 판에서 처음 스캔 → 퀴즈 */
+  function card(body, withQuiz, back) {
+    var B = SV.BODIES[body];
+    var h = '<h2>' + B.name + ' <span class="sub" style="font-size:12px">' + B.en + '</span></h2><canvas class="scene" id="ls" width="440" height="150"></canvas>' + dataTable(B) +
+      '<div class="why" style="margin-top:8px">' + B.fact + '</div>';
+    if (B.mode && B.g) h += '<p class="sub">탐험 물리: 점프 높이 지구의 ' + (B.gas ? '-' : (1 / B.g).toFixed(1) + '배') + ' · 슈트 히터 ' + (B.temp < -150 ? '많이' : B.temp < -80 ? '조금 더' : '보통') + ' 씀</p>';
+    if (withQuiz && S && S.quiz[body] === undefined) {
+      var opts = B.quiz.a.map(function (a, i) { return { a: a, ok: i === 0 }; });
+      for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp; }
+      h += '<h3>퀴즈 — ' + B.quiz.q + '</h3>' + opts.map(function (o, i) { return '<button class="btn" data-q="' + (o.ok ? 1 : 0) + '" data-k="' + (i + 1) + '"><span class="kk">' + (i + 1) + '</span><span class="bd">' + o.a + '</span></button>'; }).join('');
+      h += '<div id="qr"></div>';
+    } else h += '<button class="btn pri" data-primary data-esc data-k="1" id="mOk" style="margin-top:10px"><span class="bd">닫기</span></button>';
+    modal(h);
+    liveCanvas('#ls', function (c, w, hh, t) { SV.art.landscape(c, body, w, hh, t); });
+    on('#mOk', back || orbit);
+    $ui.querySelectorAll('[data-q]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var ok = b.getAttribute('data-q') === '1', d = Sim.answerQuiz(S, body, ok);
+        if (ok) ST.addDex(body, 2);
+        $ui.querySelectorAll('[data-q]').forEach(function (x) { x.disabled = true; x.removeAttribute('data-k'); if (x.getAttribute('data-q') === '1') x.style.borderColor = '#6dffb0'; });
+        q('#qr').innerHTML = '<div style="margin-top:8px;overflow:hidden"><img class="pyo" src="assets/pyo/' + (ok ? '04-good' : '11-studying') + '.png" alt="">' +
+          '<p><b>' + (ok ? '정답이에요!' : '아쉬워요! 정답은 「' + B.quiz.a[0] + '」') + '</b></p>' + (ok ? '<p class="sub">보너스 자원</p>' + chips(d || {}) : '<p class="sub">도감에서 언제든 다시 볼 수 있어요.</p>') + '</div>' +
+          '<button class="btn pri" data-primary data-k="1" id="mOk2" style="margin-top:8px"><span class="bd">계속</span></button>';
+        hud(true);
+        on('#mOk2', back || orbit);
+      });
+    });
+  }
+
+  /* ───────── 탐험 ───────── */
+  function exploreConfirm(body) {
+    var B = SV.BODIES[body], cost = Sim.landCost(body);
+    var jh = B.gas ? null : (1 / B.g);
+    modal('<h2>' + (B.gas ? '🛸 ' + B.name + ' 대기 비행' : '🧑‍🚀 ' + B.name + ' 착륙 탐험') + '</h2>' +
+      '<p>' + (B.gas ? '가스 행성은 딛고 설 땅이 없어요. 작은 셔틀로 구름 위를 날며 관찰 지점 4곳을 찍고 돌아와요.' : modeName(B) + ' 표본 4개를 모아 착륙선으로 돌아와요.') + '</p>' +
+      '<table class="data"><tr><td>중력</td><td>' + B.g + ' g → ' + (B.gas ? (B.g > 1.5 ? '무거워서 위로 오르기 힘들어요' : '지구와 비슷해요') : '점프 높이 약 ' + jh.toFixed(1) + '배') + '</td></tr><tr><td>온도</td><td>' + B.temp + ' °C → 슈트 히터 전력 ' + (B.temp < -150 ? '많이' : B.temp < -80 ? '조금 더' : '보통') + '</td></tr><tr><td>표본</td><td>' + B.samples.icon + ' ' + B.samples.name + ' → ' + chips(B.samples.fx).replace(/<\/?div[^>]*>/g, '') + ' (개당)</td></tr></table>' +
+      (body === 'europa' ? (S.scanned.europa ? '<p class="sub">📶 스캔에서 얼음 밑 신호가 잡혔어요! 오른쪽 끝을 살펴봐요. <span class="tag imag">상상</span></p>' : '<p class="sub">먼저 스캔하면 무언가 알게 될지도…</p>') : '') +
+      '<p class="sub">착륙 준비(슈트 채우기)</p>' + chips(cost) +
+      '<button class="btn pri" data-primary data-k="1" id="mGo" style="margin-top:10px"><span class="ic">🚀</span><span class="bd">출발! (작업 시간 −1)</span></button><button class="btn" data-k="2" data-esc id="mNo"><span class="bd">취소</span></button>');
+    on('#mNo', orbit);
+    on('#mGo', function () {
+      Sim.startExplore(S, body); hud(false);
+      el(''); SV.scene = { kind: 'explore', body: body };
+      SV.ui.exploreHud(true);
+      SV.explore.start(body, !!S.scanned.europa, function (n, met, why) {
+        SV.ui.exploreHud(false);
+        var r = Sim.finishExplore(S, body, n, met);
+        if (r.joined) ST.addCrew(r.joined);
+        hud(true);
+        SV.scene = { kind: 'orbit', t0: now(), bodies: SV.STOPS[S.stop].bodies };
+        var B2 = SV.BODIES[body];
+        modal('<h2>' + (n >= 4 ? '🎉 ' : '') + why + '</h2><p>' + B2.samples.icon + ' ' + B2.samples.name + ' ' + n + '/4개</p>' + chips(r.delta) + '<div class="why">' + B2.why + '</div><button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">우주선으로</span></button>');
+        on('#mOk', function () { if (r.joined) crewJoin(r.joined, orbit); else orbit(); });
+      });
+    });
+  }
+  var $eh = document.getElementById('ehud'), $em = document.getElementById('emsg'), $ctl = document.getElementById('ctl');
+  function exploreHud(onOff) {
+    $eh.className = 'ehud glass' + (onOff ? ' on' : ''); $ctl.className = onOff ? 'on' : ''; $em.style.display = 'none';
+    var E = SV.explore.cur();
+    if (onOff && E) { var up = $ctl.querySelector('.u'); up.textContent = E.mode === 'walk' || E.mode === 'rover' ? '⤒' : '🔥'; }
+  }
+  function exploreHudTick() {
+    var E = SV.explore.cur(); if (!E || !$eh.classList.contains('on')) return;
+    var B = E.B;
+    $eh.innerHTML = '<div class="row"><b>' + B.name + '</b><span class="sub">중력 ' + B.g + 'g · ' + B.temp + '°C</span><span class="sp"></span><b>' + B.samples.icon + ' ' + E.got + '/' + E.samples.length + '</b></div>' +
+      '<div class="bars"><div>🫧 슈트 산소<div class="mini"><i style="width:' + E.o2 + '%;background:#7fd6ff"></i></div></div><div>🔋 슈트 전력<div class="mini"><i style="width:' + E.pw + '%;background:#ffe14d"></i></div></div><span></span></div>';
+    if (E.msgT > 0) { $em.style.display = 'block'; $em.textContent = E.msg; } else $em.style.display = 'none';
+  }
+
+  /* ───────── 출발: 깨어서 / 동면 ───────── */
+  function departMenu() {
+    var next = SV.STOPS[S.stop + 1];
+    if (S.stop === 0) { Sim.depart(S); toast('🚀 출발! 달까지 약 3일'); return travel(); }
+    var fa = Sim.forecast(S, false), fs = Sim.forecast(S, true), chk = Sim.sleepCheck(S), can = Sim.canSleep(S);
+    modal('<h2>🧭 ' + next.name + '까지 약 ' + next.legDays + '일</h2><p class="sub">' + (next.km || auStr(next.legAU)) + ' · 사건을 뺀 예상 소모량이에요.</p>' +
+      '<button class="btn" id="mAwake" data-k="1"><span class="ic">☕</span><span class="bd">깨어서 항해<small>항로를 고르며 가요. 사건이 자주 와요.</small>' + chips(fa.d) + (fa.short.length ? '<div class="chips"><span class="chip neg">⚠ 모자람: ' + fa.short.map(function (k) { return SV.RES_NAME[k]; }).join(', ') + '</span></div>' : '') + '</span></button>' +
+      '<button class="btn sleep" id="mSleep" data-k="2"' + (can ? '' : ' disabled') + '><span class="ic">🛏️</span><span class="bd">동면 점프<small>캡슐에서 자며 한 번에 건너가요. 깨면 생긴 일 1~2개.</small>' + chips(fs.d) +
+      '<div class="chips">' + chk.map(function (c) { return '<span class="chip ' + (c.ok ? 'pos' : 'neg') + '">' + (c.ok ? '✓ ' : '✗ ') + c.name + ' ' + c.have + '/' + c.need + '</span>'; }).join('') + '</div></span></button>' +
+      '<div class="why">동면하면 몸이 에너지를 아주 조금만 써서 산소·물·식량이 거의 줄지 않아요. 대신 캡슐이 닳고, 깨어 있지 않으니 수경재배를 돌볼 수 없어요.</div>' +
+      '<button class="btn" data-esc data-k="3" id="mNo" style="margin-top:8px"><span class="bd">← 궤도로</span></button>');
+    on('#mNo', orbit);
+    on('#mAwake', function () { Sim.depart(S); travel(); });
+    on('#mSleep', function () { doSleep(); });
+  }
+
+  /* ───────── 항해 ───────── */
+  function travel() {
+    if (S.phase !== 'travel') return orbit();
+    busy = false;
+    SV.scene = { kind: 'travel', t0: now() };
+    hud(true);
+    var t = S.travel, st = SV.STOPS[t.to], left = Math.round(st.legDays * (1 - t.prog));
+    var h = '<div class="row"><b>' + SV.STOPS[t.to - 1].name + ' → ' + st.name + '</b><span class="sp"></span><span class="sub">구간 ' + (t.step + 1) + '/' + t.steps + ' · 남은 약 ' + left + '일</span></div><div class="prog"><i style="width:' + (t.prog * 100) + '%"></i></div><h3>어느 항로로 갈까요?</h3>';
+    t.nodes.forEach(function (n, i) {
+      var N = SV.NODES[n];
+      h += '<button class="btn" data-n="' + i + '" data-k="' + (i + 1) + '"><span class="ic">' + N.icon + '</span><span class="bd">' + N.name + ' · ' + Sim.stepDays(S, n) + '일<small>' + N.desc + ' · 사건 ' + Math.round(N.ev * 100) + '%</small></span></button>';
+    });
+    if (t.to > 1) {
+      var can = Sim.canSleep(S);
+      h += '<button class="btn sleep" id="bSleep" data-k="3"' + (can ? '' : ' disabled') + '><span class="ic">🛏️</span><span class="bd">남은 길 동면하기<small>' + (can ? '조건 충족 ✓' : Sim.sleepCheck(S).filter(function (c) { return !c.ok; }).map(function (c) { return c.name + ' ' + c.have + '/' + c.need; }).join(' · ') + ' 필요') + '</small></span></button>';
+    }
+    var sh = el('<div class="sheet glass">' + h + '</div>');
+    sh.querySelectorAll('[data-n]').forEach(function (b) { b.addEventListener('click', function () { step(+b.getAttribute('data-n')); }); });
+    on('#bSleep', doSleep);
+  }
+  function step(i) {
+    busy = true;
+    var r = Sim.chooseNode(S, i);
+    SV.scene = { kind: 'travel', t0: now(), boost: now() };
+    el('<div class="sheet glass" style="text-align:center"><p><b>' + SV.NODES[r.node].icon + ' ' + SV.NODES[r.node].name + '</b> · ' + r.days + '일 항해 중…</p>' + chips(r.delta) + '</div>');
+    hud(true);
+    setTimeout(function () {
+      if (S.phase === 'over') return over();
+      if (r.gain && Object.keys(r.gain).length) toast((r.node === 'salvage' ? '📦 보급 상자! ' : '✨ 쉬었어요 ') + chips(r.gain), 2600);
+      hud(true);
+      if (r.card) eventCard(r.card, false, nextAfterStep);
+      else nextAfterStep();
+    }, 900);
+  }
+  function nextAfterStep() {
+    if (S.phase === 'over') return over();
+    var before = S.stop;
+    Sim.afterStep(S);
+    if (S.phase === 'end') return ending();
+    if (S.phase === 'orbit' && S.stop !== before) return arrived();
+    travel();
+  }
+  function arrived() {
+    ST.setSave(S); ST.setBest(S.stop);
+    var st = SV.STOPS[S.stop];
+    toast('🪐 ' + st.name + ' 도착! (' + S.day + '일째) · 저장했어요', 2600);
+    orbit();
+  }
+
+  /* ───────── 위기 카드 ───────── */
+  function eventCard(id, sleepWake, next) {
+    busy = true;
+    var c = Sim.findCard(id);
+    var h = '<img class="pyo" style="width:64px;height:64px" src="assets/pyo/01-surprised.png" alt="">' + (sleepWake ? '<span class="tag">💤 자는 동안 생긴 일</span>' : '<span class="tag" style="background:rgba(255,122,138,0.22);color:#ffc2cb">⚠ 위기</span>') +
+      '<h2 style="margin-top:6px">' + c.icon + ' ' + c.title + '</h2><p>' + c.text + '</p>';
+    c.opts.forEach(function (o, i) {
+      var en = Sim.optEnabled(S, o), worst = o.fail ? Sim.worstFx(o) : null;
+      h += '<button class="btn" data-o="' + i + '" data-k="' + (i + 1) + '"' + (en ? '' : ' disabled') + '><span class="kk">' + (i + 1) + '</span><span class="bd">' + o.t + (o.game ? ' <span class="tag">🎮 ' + gameName(o.game) + '</span>' : '') +
+        chips(o.fx) + (o.fail ? '<small>잘 못하면 최대: ' + chips(o.fail).replace(/<\/?div[^>]*>/g, '') + '</small>' : '') + (en ? '' : '<small>필요: ' + needStr(o.need) + '</small>') + '</span></button>';
+    });
+    modal(h);
+    $ui.querySelectorAll('[data-o]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-o'), o = c.opts[i];
+        if (o.game) playMini(o.game, function (score) { result(c, i, score, next); });
+        else result(c, i, 1, next);
+      });
+    });
+  }
+  function gameName(g) { return { meteor: '방어막', fire: '불 끄기', fix: '타이밍 수리' }[g]; }
+  function needStr(n) { var s = []; for (var k in n) s.push(SV.RES_NAME[k] + ' ' + n[k]); return s.join(', '); }
+  function result(c, i, score, next) {
+    var o = c.opts[i], d = Sim.resolve(S, c.id, i, score);
+    hud(true);
+    SV.scene.kind = SV.scene.kind === 'mini' ? 'travel' : SV.scene.kind;
+    if (SV.scene.kind === 'travel' || SV.scene.kind === 'sleep') { /* 그대로 */ } else SV.scene = { kind: 'travel', t0: now() };
+    var bad = Object.keys(d).some(function (k) { return d[k] < -10; });
+    if (bad && SV.fx) SV.fx.shake(2);
+    modal('<h2>' + c.icon + ' ' + o.t + '</h2>' + (o.game ? '<p class="sub">' + gameName(o.game) + ' 성공률 ' + Math.round(score * 100) + '%</p>' : '') +
+      (Object.keys(d).length ? chips(d) : '<p class="sub">아무 일도 없었어요.</p>') + '<div class="why">' + o.why + '</div>' +
+      '<button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">계속</span></button>');
+    on('#mOk', function () { if (S.phase === 'over') over(); else next(); });
+  }
+  function playMini(kind, done) {
+    el('');
+    SV.scene = { kind: 'mini' };
+    var $m = document.getElementById('mhud');
+    SV.mini.start(kind, function (score) { $m.className = 'mhud glass'; SV.mini.stop(); SV.scene = { kind: 'travel', t0: now() }; done(score); });
+    $m.className = 'mhud glass on'; $m.textContent = SV.mini.cur().info;
+  }
+
+  /* ───────── 동면 ───────── */
+  function doSleep() {
+    var from = S.travel ? S.travel.to - 1 : S.stop, before = JSON.parse(JSON.stringify(S.res));
+    var r = Sim.sleep(S); if (!r) return;
+    busy = true;
+    SV.scene = { kind: 'sleep', t0: now(), days: r.days, day0: S.day - r.days };
+    hud(true);
+    var to = SV.STOPS[S.travel ? S.travel.to : S.stop];
+    el('<div class="sheet glass" style="text-align:center"><h2>💤 동면 중…</h2><p><b id="zd">0</b>일 지남 / ' + r.days + '일</p><p class="sub">' + SV.STOPS[from].name + ' → ' + to.name + ' · 몸이 아주 천천히 에너지를 써요</p>' + chips(r.delta) + '</div>');
+    var t0 = now(), iv = setInterval(function () {
+      var k = Math.min(1, (now() - t0) / 2.4), n = document.getElementById('zd'); if (n) n.textContent = Math.round(r.days * k);
+      if (k >= 1) {
+        clearInterval(iv);
+        if (S.phase === 'over') return over();
+        toast('⏰ 깨어났어요! ' + r.days + '일이 지났어요' + (Sim.has(S, 'muri') ? ' · 뮤리가 반겨 줘요 💗' : ''), 2600);
+        var queue = r.wake.slice();
+        var nextWake = function () {
+          if (S.phase === 'over') return over();
+          if (queue.length) return eventCard(queue.shift(), true, nextWake);
+          nextAfterStep();
+        };
+        nextWake();
+      }
+    }, 50);
+  }
+
+  /* ───────── 끝 ───────── */
+  function over() {
+    busy = false;
+    SV.scene = { kind: 'over', t0: now() };
+    hud(true);
+    var E = SV.ENDINGS[S.cause] || SV.ENDINGS.hp, save = ST.getSave();
+    var reached = S.stop, st = SV.STOPS[reached], au = Sim.curAU(S);
+    ST.setBest(reached);
+    modal('<h2>' + E.title + '</h2><p>' + E.text + '</p><div class="why">' + E.why + '</div>' +
+      '<table class="data"><tr><td>도착한 곳</td><td>' + st.name + (S.travel ? ' 다음 길 (태양에서 ' + au.toFixed(2) + ' AU)' : '') + '</td></tr><tr><td>항해 일수</td><td>' + S.day + '일</td></tr><tr><td>도감</td><td>' + Object.keys(ST.getDex()).length + '/12</td></tr><tr><td>동료</td><td>' + (S.crew.length ? S.crew.map(function (c) { return SV.CREW[c].name; }).join(', ') : '없음') + '</td></tr></table>' +
+      (save ? '<button class="btn pri" data-primary data-k="1" id="bLoad" style="margin-top:12px"><span class="ic">🛰️</span><span class="bd">마지막 궤도(' + SV.STOPS[save.stop].name + ')에서 다시<small>저장된 그때 상태 그대로</small></span></button>' : '') +
+      '<button class="btn' + (save ? '' : ' pri') + '" data-k="2"' + (save ? '' : ' data-primary') + ' id="bNew"><span class="ic">🚀</span><span class="bd">지구에서 새 항해</span></button>' +
+      '<button class="btn" data-k="3" data-esc id="bT"><span class="bd">처음 화면</span></button>');
+    on('#bLoad', function () { S = ST.getSave(); SV.S = S; lastRes = null; orbit(); });
+    on('#bNew', newGame);
+    on('#bT', title);
+  }
+  function ending() {
+    busy = false;
+    SV.scene = { kind: 'end', t0: now() };
+    ST.addDex('helio', 1); ST.setBest(SV.STOPS.length - 1); ST.clearSave();
+    hud(true);
+    modal('<img class="pyo" src="assets/pyo/05-congrats.png" alt=""><h2>🌌 태양권 끝 도착!</h2><p>버기는 ' + S.day + '일(약 ' + (S.day / 365).toFixed(1) + '년) 동안 약 120 AU를 날아, 태양의 바람이 끝나는 곳에 닿았어요.</p>' +
+      '<div class="why">' + SV.BODIES.helio.fact + '</div>' +
+      '<table class="data"><tr><td>동면 횟수</td><td>' + S.stats.sleeps + '번</td></tr><tr><td>모은 표본</td><td>' + S.stats.samples + '개</td></tr><tr><td>도감</td><td>' + Object.keys(ST.getDex()).length + '/12</td></tr><tr><td>동료</td><td>' + (S.crew.length ? S.crew.map(function (c) { return SV.CREW[c].name; }).join(', ') : '혼자서!') + '</td></tr></table>' +
+      '<button class="btn pri" data-primary data-k="1" id="bDex" style="margin-top:12px"><span class="ic">📖</span><span class="bd">도감 보기</span></button><button class="btn" data-k="2" id="bNew"><span class="ic">🚀</span><span class="bd">새 항해</span></button>');
+    on('#bDex', function () { dex(false, ending); });
+    on('#bNew', newGame);
+  }
+
+  /* ───────── 도감 ───────── */
+  function dex(inGame, back) {
+    var d = ST.getDex(), crew = ST.getCrew();
+    back = back || (inGame ? resume : title);
+    var h = '<div class="row"><h2>📖 행성 도감 ' + Object.keys(d).length + '/12</h2><span class="sp"></span><button class="ibtn" data-esc id="dx">✕</button></div><p class="sub">궤도에서 스캔하면 열려요. ★ = 퀴즈 정답</p><div class="dex">';
+    SV.DEX_ORDER.forEach(function (id) {
+      var B = SV.BODIES[id], got = !!d[id];
+      h += '<button data-id="' + id + '" class="' + (got ? '' : 'lock') + '"' + (got ? '' : ' disabled') + '><canvas width="90" height="90"></canvas>' + (got ? B.name + (d[id] >= 2 ? ' ★' : '') : '???') + '</button>';
+    });
+    h += '</div><h3>동료 <span class="tag imag">상상 캐릭터</span></h3><div class="crewrow">';
+    ['nutri', 'muri'].forEach(function (id) {
+      var C = SV.CREW[id], got = !!crew[id];
+      h += '<div><canvas width="128" height="128" data-crew="' + id + '"></canvas><b>' + (got ? C.name : '???') + '</b> · ' + C.role + '<br><span class="sub">' + (got ? C.passive : '조건: ' + C.how) + '</span></div>';
+    });
+    h += '</div><h3>승무원</h3><div class="row" style="gap:10px"><img src="../../assets/buggi-original-2023-06-24.png" alt="버기 원본 그림" style="width:84px;height:84px;border-radius:12px;object-fit:cover"><p class="sub" style="margin:0">초록 버기 — 더듬이 2개, 노란 스카프. 친구 버카·노란 버기와 함께 그려진 원본 그림(2023.6.24).</p></div>';
+    modal(h);
+    $ui.querySelectorAll('.dex button').forEach(function (b) {
+      var id = b.getAttribute('data-id'), c = b.querySelector('canvas'), g = c.getContext('2d');
+      g.fillStyle = '#080c22'; g.fillRect(0, 0, 90, 90);
+      if (d[id]) SV.art.body(g, id, 45, 45, id === 'saturn' ? 22 : 30, 0);
+      else { g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.arc(45, 45, 28, 0, Math.PI * 2); g.fill(); g.fillStyle = '#a9b6d8'; g.font = '900 28px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 45, 47); }
+      b.addEventListener('click', function () { card(id, false, function () { dex(inGame, back); }); });
+    });
+    $ui.querySelectorAll('[data-crew]').forEach(function (c) {
+      var id = c.getAttribute('data-crew');
+      SV.liveCanvases.push({ c: c, fn: function (g, w, hh, t) { g.clearRect(0, 0, w, hh); g.fillStyle = '#080c22'; g.fillRect(0, 0, w, hh); if (crew[id]) (id === 'nutri' ? SV.art.nutri : SV.art.muri)(g, w / 2, hh / 2, 1.6, t); else { g.fillStyle = '#a9b6d8'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', w / 2, hh / 2); } } });
+    });
+    on('#dx', back);
+  }
+  function resume() {
+    if (!S) return title();
+    if (S.phase === 'travel') return travel();
+    if (S.phase === 'over') return over();
+    if (S.phase === 'end') return ending();
+    orbit();
+  }
+  function settings() {
+    var sh = ST.getShake();
+    modal('<h2>⚙ 설정</h2><button class="btn" id="sShake" data-k="1"><span class="ic">📳</span><span class="bd">화면 흔들림: <b>' + (sh ? '켬 (약하게, 2px 이하)' : '끔') + '</b></span></button>' +
+      '<p class="sub">게임 속 날짜·거리는 버기 우주선(상상 속 빠른 엔진) 기준이에요. 행성 자료는 NASA 행성 자료표에서 가져왔어요.</p>' +
+      '<button class="btn pri" data-primary data-esc data-k="2" id="sOk"><span class="bd">닫기</span></button>');
+    on('#sShake', function () { ST.setShake(!sh); SV.fx.on = !sh; if (!sh) SV.fx.shake(2); settings(); });
+    on('#sOk', function () { if (SV.scene.kind === 'title' || !S) title(); else resume(); });
+  }
+
+  SV.ui = { eventCard: function (id) { eventCard(id, false, nextAfterStep); }, title: title, exploreHud: exploreHud, exploreHudTick: exploreHudTick, toast: toast, hud: hud, orbit: orbit, resume: resume };
+})();
