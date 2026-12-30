@@ -22,9 +22,26 @@
   function pyo(kind, dur) { S.pyo = { kind: kind, t: dur || 1.8, max: dur || 1.8 }; }
   function previewRun() { S.run = K.newRun(newSeed(), S.upg); S.need = 0; }
   function resetAnim() { S.anim = { mv: null, fall: null, swing: 0, swingDir: 'down', hurt: 0, setPop: null, multPop: 0 }; G.fx.clear(); S.queue = null; }
-  function saveRun() { if (S.run && S.run.phase === 'dig' && S.screen === 'dive') store.setRun(S.run); }
+  function saveRun() { if (S.run && !S.run.daily && S.run.phase === 'dig' && S.screen === 'dive') store.setRun(S.run); }   // 오늘의 지층은 이어하기 없음
 
-  function toCamp() { resetAnim(); S.screen = 'camp'; S.paused = false; S.saved = store.getRun(); previewRun(); pyo('good', 0.01); }
+  // ───── 오늘의 지층 (v0.2) ─────
+  var LV0 = { o2: 0, pick: 0, helm: 0 };
+  function dailyInfo() { var d = G.daily.today(); if (!S.dailyRec || S.dailyRec.date !== d) S.dailyRec = store.getDaily(d); return S.dailyRec; }
+  function startDaily() {
+    var date = G.daily.today(), run = K.newRun(G.daily.seedFor(date), LV0);
+    run.daily = date;
+    var rec = dailyInfo(); rec.plays++; store.setDaily(rec);
+    beginDive(run, true);
+  }
+  function doShare() {
+    if (!S.run || !S.run.daily) return;
+    G.share.send(G.share.text(S.run, S.run.daily), function (how) {
+      S.shareMsg = { t: 1.6, s: how === 'copied' ? '복사됨! 카톡에 붙여 넣어요' : how === 'shared' ? '공유했어요!' : how === 'cancel' ? '' : '복사가 막혔어요' };
+      if (G.debug) G.debug.lastShare = how;
+    });
+  }
+
+  function toCamp() { resetAnim(); S.screen = 'camp'; S.paused = false; S.saved = store.getRun(); previewRun(); dailyInfo(); pyo('good', 0.01); }
   function beginDive(run, fresh) {
     resetAnim();
     S.run = run; S.screen = 'dive'; S.paused = false; S.diveT = fresh ? 0 : 1; S.saved = null;
@@ -114,6 +131,7 @@
   function onSettle() {
     var run = S.run, R0 = run.result;
     S.result = R0; S.settleT = 0;
+    if (run.daily) return onDailySettle(run, R0);
     S.coins += R0.coins; store.setCoins(S.coins);
     var notes = [], names = [];
     R0.rares.forEach(function (k) { if (!S.dex[k]) { S.dex[k] = true; names.push(C.rares[k].name); } });
@@ -126,6 +144,21 @@
     S.settleMultAt = 0.3 + Math.min(run.bag.length, 40) * 0.09 + 0.3;
     S.settleTicks = 0; S.settleStage = 0; S.settleBig = bigPay;
     pyo(bigPay ? 'congrats' : 'good', 99);
+    S.screen = 'settle'; S.cam = -250;
+  }
+  /** 오늘의 지층 귀환: 코인·최고 깊이 기록은 건드리지 않고 오늘 기록만 (도감은 등록) */
+  function onDailySettle(run, R0) {
+    var notes = [], names = [];
+    R0.rares.forEach(function (k) { if (!S.dex[k]) { S.dex[k] = true; names.push(C.rares[k].name); } });
+    if (names.length) { store.setDex(S.dex); notes.push('도감 등록! ' + names.join(', ')); }
+    var rec = dailyInfo(), score = R0.coins, best = rec.best;
+    if (!best || score > best.score) { rec.best = { score: score, depth: R0.depth, sets: R0.sets, gems: R0.gems }; store.setDaily(rec); notes.push(best ? '오늘 새 기록! (전 ' + best.score + '점)' : '오늘 첫 기록!'); }
+    else notes.push('오늘 최고 ' + best.score + '점');
+    notes.push('가장 깊은 곳 ' + R0.depth + 'm · ' + R0.turns + '턴');
+    S.settleNotes = notes.slice(0, 3); S.newDexNames = names;
+    S.settleMultAt = 0.3 + Math.min(run.bag.length, 40) * 0.09 + 0.3;
+    S.settleTicks = 0; S.settleStage = 0; S.settleBig = !best || score > best.score;
+    pyo(S.settleBig ? 'congrats' : 'good', 99);
     S.screen = 'settle'; S.cam = -250;
   }
   function onFail() {
@@ -146,6 +179,8 @@
     if (id === 'hub') { saveRun(); window.location.href = C.hubUrl; return; }
     G.audio.click();
     if (id === 'start') { beginDive(S.run, true); return; }
+    if (id === 'daily') { startDaily(); return; }
+    if (id === 'share') { doShare(); return; }
     if (id === 'continue') { if (S.saved) beginDive(S.saved, false); return; }
     if (id === 'abandon') { store.clearRun(); S.saved = null; previewRun(); beginDive(S.run, true); return; }
     if (id === 'shop' || id === 'dex') { S.screen = id; return; }
@@ -157,7 +192,7 @@
       S.giveArm = 0; S.paused = false; store.clearRun();
       K.giveUp(S.run); onFail(); return;
     }
-    if (id === 'again') { previewRun(); beginDive(S.run, true); return; }
+    if (id === 'again') { if (S.run && S.run.daily) { startDaily(); return; } previewRun(); beginDive(S.run, true); return; }
     if (id === 'toCamp') { toCamp(); return; }
     if (id.indexOf('buy:') === 0) {
       var k = id.slice(4), u = C.upgrades[k], lv = S.upg[k];
@@ -243,6 +278,7 @@
     if (A.setPop) { A.setPop.t -= dt; if (A.setPop.t <= 0) A.setPop = null; }
     if (S.giveArm > 0) S.giveArm -= dt;
     if (S.pyo && S.pyo.t > 0) S.pyo.t -= dt;
+    if (S.shareMsg && S.shareMsg.t > 0) S.shareMsg.t -= dt;
     for (var i = waits.length - 1; i >= 0; i--) { waits[i].t -= dt; if (waits[i].t <= 0) { var fn = waits[i].fn; waits.splice(i, 1); fn(); } }
     if (S.queue && !A.mv) { var q = S.queue; S.queue = null; act(q); }
     if (S.screen === 'dive' && S.run && !S.paused) {
@@ -277,7 +313,7 @@
     var cv = document.getElementById('game');
     G.sprites.init();
     R = G.render; R.init(cv);
-    previewRun();
+    previewRun(); dailyInfo();
     window.addEventListener('resize', R.resize);
     cv.addEventListener('pointerdown', function (e) { e.preventDefault(); onDown(e); });
     cv.addEventListener('pointermove', function (e) { e.preventDefault(); onMove(e); });
@@ -295,7 +331,7 @@
   var host = (window.location && window.location.hostname) || '';
   if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
     G.debug = {
-      frames: 0, S: S, act: act, press: onButton,
+      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo,
       dirs: DIRV
     };
   }

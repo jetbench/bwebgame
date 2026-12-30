@@ -70,6 +70,15 @@
     },
     setRun: function (run) { try { return rawSet(K.run, JSON.stringify(run)); } catch (e) { return false; } },
     clearRun: function () { rawDel(K.run); },
+    /** 오늘의 지층 기록 (그날 것만 돌려줌, 날이 바뀌면 빈 기록) */
+    getDaily: function (date) {
+      try {
+        var o = JSON.parse(rawGet(K.daily) || 'null');
+        if (o && o.date === date) return { date: date, plays: o.plays | 0, best: o.best && o.best.score >= 0 ? o.best : null };
+      } catch (e) { /* 빈 기록 */ }
+      return { date: date, plays: 0, best: null };
+    },
+    setDaily: function (d) { try { return rawSet(K.daily, JSON.stringify(d)); } catch (e) { return false; } },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
     setOnboarded: function () { return rawSet(K.onboard, '1'); }
   };

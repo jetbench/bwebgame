@@ -22,7 +22,8 @@ games/NN-이름/
 |---|---|---|
 | 01 버기 스카이 레이드 | `buggisky_` (+ v0.2 새 키 `buggi1_`) | best, mute, shake, cleared, cards, onboard, complete, milestone · `buggi1_daily` |
 | 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard |
-| 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run |
+| 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) |
+| 04 버기 별길 항해 | `buggi4_` (`SV.KEYS`) | save, prev(v0.2), dex, crew, shake, mute(v0.2, '1' = 끔), best, seen |
 | (보관) 와르르 버기 스쿼드 | `buggicrash_` | best_score, coins, mute, onboard, runs, shake, stage, stage_sel, upgrades |
 - 새 게임은 `buggiN_`(N = 번호). 다른 게임 키는 읽지도 쓰지도 않는다.
 - 1번은 v0.1 키(`buggisky_`)를 그대로 두고(옛 저장 호환), v0.2 에 새로 생긴 오늘의 비행 키만 `buggi1_daily`.
@@ -49,5 +50,5 @@ games/NN-이름/
 
 ## 6. 허브 등록
 1. `games/list.js` 의 `window.BUGGI_GAMES` 에서 그 번호 칸을 `status: 'live'` 로 바꾸고 `title`, `titleEn`, `desc`(한 줄 소개), `tags`, `version`, `playtime`, `href`, `preview`, `thumb` 를 채운다.
-2. 카드 그림은 `thumb: 'games/NN-이름/assets/thumb.svg'`(320×200, 16:10) — 허브가 알아서 꽉 차게 그린다. 허브 `index.html` 은 고치지 않아도 된다(1번처럼 전용 캔버스 미리보기를 원할 때만).
+2. 카드 그림은 `thumb: 'games/NN-이름/assets/thumb.svg'`(320×200, 16:10, 주요 모양 외곽선 `#10151C` 2px) — 허브가 알아서 꽉 차게 그린다. 2026-12-31(회의 #10)부터 1~4번 모두 thumb.svg(1번 캔버스 미리보기는 그림을 못 읽을 때만). 데일리 모드가 있으면 `daily: '오늘의 ○○'` → 카드 그림 왼쪽 아래 노란 뱃지.
 3. README 게임 표에 한 줄, `docs/GDD.md` 에 섹션, `docs/CHANGELOG.md` 에 항목.

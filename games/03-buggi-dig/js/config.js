@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.1',
+    version: 'v0.2',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표, 세로 360×640)
@@ -61,7 +61,15 @@
       mute: 'buggi3_mute',
       shake: 'buggi3_shake',        // 'on' | 'off' (없으면 prefers-reduced-motion 따름)
       onboard: 'buggi3_onboard',
-      run: 'buggi3_run'             // 진행 중인 판 (이어하기)
+      run: 'buggi3_run',            // 진행 중인 판 (이어하기)
+      daily: 'buggi3_daily'         // 오늘의 지층: { date, plays, best: {score, depth, sets, gems} } (v0.2)
+    },
+
+    // 오늘의 지층 (v0.2): KST 날짜 → 시드, 하루 한 지층. 강화 없이(Lv0) 모두 같은 조건, 이어하기 없음, 코인 없음(기록만)
+    daily: {
+      salt: 'buggi-dig-daily:', kstOffsetMin: 540,
+      url: 'https://jetbench.github.io/bwebgame/games/03-buggi-dig/',
+      band: 15                      // 처음 하는 봇 귀환율이 일반 모드 ±15%p 밖이면 다른 후보 시드 (tools/bot-sim.js --daily)
     },
 
     // 보석 5색 (모양도 달라서 색을 못 봐도 구분)

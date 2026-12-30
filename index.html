@@ -68,6 +68,8 @@
     font-weight: 900; font-size: 15px; letter-spacing: .04em;
     background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 11px;
   }
+  /* 오늘의 ○○ 뱃지 (데일리가 있는 게임): 그림 왼쪽 아래, 같은 자리 */
+  .daily { position: absolute; left: 12px; bottom: 10px; z-index: 2; font-weight: 900; font-size: 12px; background: var(--coin); border: 2px solid var(--ink); border-radius: 999px; padding: 3px 9px; box-shadow: 0 2px 0 var(--ink); }
   .ver { position: absolute; right: 14px; top: 12px; z-index: 2; font-weight: 800; font-size: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 9px; }
   .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
   .title { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: -0.01em; }
@@ -145,7 +147,7 @@
     if (g.status === 'live') { el.href = g.href; el.setAttribute('aria-label', g.no + '번 게임 ' + g.title + ' 플레이'); live++; }
     var tags = (g.tags || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
     el.innerHTML =
-      '<div class="preview"><span class="no">' + pad(g.no) + '</span>' + (g.version ? '<span class="ver">' + esc(g.version) + '</span>' : '') + '<canvas></canvas></div>' +
+      '<div class="preview"><span class="no">' + pad(g.no) + '</span>' + (g.version ? '<span class="ver">' + esc(g.version) + '</span>' : '') + (g.daily ? '<span class="daily">☀ ' + esc(g.daily) + '</span>' : '') + '<canvas></canvas></div>' +
       '<div class="body">' +
         '<h3 class="title">' + esc(g.title) + (g.titleEn ? '<small>' + esc(g.titleEn) + '</small>' : '') + '</h3>' +
         '<p class="desc">' + esc(g.desc) + '</p>' +
@@ -266,7 +268,9 @@
       if (!w || !h) continue;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (p.kind === 'sky-raid') drawSky(c, w, h, t);
+      // 4 카드 모두 같은 규격의 thumb.svg (320×200) 를 같은 방식으로 그림. 그림을 못 읽으면 1번만 예전 캔버스 미리보기
+      if (p.thumb && p.thumb.complete && p.thumb.naturalWidth) drawThumb(c, w, h, t, p.thumb);
+      else if (p.kind === 'sky-raid') drawSky(c, w, h, t);
       else if (p.kind === 'buggi-squad') drawSquad(c, w, h, t, p);
       else if (p.thumb) drawThumb(c, w, h, t, p.thumb);
       else drawSoon(c, w, h, t);

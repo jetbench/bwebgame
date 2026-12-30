@@ -133,7 +133,7 @@
     if (!g) return;
     run.gem[i] = 0;
     var y = (i / COLS) | 0, c = gemColor(g), v = gemValue(g, y);
-    run.bag.push({ g: g, c: c, v: v });
+    run.bag.push({ g: g, c: c, v: v, z: Math.max(0, zoneOf(y)) });   // z = 구간 (공유 격자용, 칸 위치는 남기지 않음)
     run.cnt[c]++;
     ev.gem = { g: g, c: c, v: v, i: i };
     if (run.cnt[c] % 3 === 0) { run.sets++; ev.set = { c: c, sets: run.sets, mult: mult(run) }; }

@@ -35,6 +35,7 @@
     held = {}; sync(); inp.pointer = false;
     if (SV.paused || !SV.scene || SV.scene.kind === 'title') return;
     SV.paused = true;
+    if (SV.audio) SV.audio.suspend();
     $pause = document.createElement('div');
     $pause.className = 'pausewrap';
     $pause.setAttribute('role', 'dialog'); $pause.setAttribute('aria-label', '일시정지');
@@ -48,6 +49,7 @@
   SV.resumeGame = function () {
     if (!SV.paused) return;
     SV.paused = false; if ($pause) { $pause.remove(); $pause = null; }
+    if (SV.audio && !document.hidden) SV.audio.resume();
     last = performance.now();
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) SV.pause(); });
@@ -71,6 +73,7 @@
   window.addEventListener('keydown', function (e) {
     var k = e.code;
     if (SV.paused) { if (!e.repeat && (k === 'Enter' || k === 'Space' || k === 'Escape')) SV.resumeGame(); e.preventDefault(); return; }
+    if (k === 'KeyM' && !e.repeat && SV.scene.kind !== 'explore' && SV.scene.kind !== 'mini') { if (SV.audio) { SV.audio.toggleMute(); SV.ui.toast(SV.audio.isMuted() ? '🔇 소리 끔' : '🔊 소리 켬', 1200); } e.preventDefault(); return; }
     if (SV.uiKey && !e.repeat && SV.uiKey(e.key)) { e.preventDefault(); return; }
     held[k] = true; sync();
     if (k === 'Space' && !e.repeat) inp.action = true;
@@ -150,6 +153,7 @@
     var dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
     var t = nowMs / 1000;
     var sc = SV.scene;
+    if (SV.audio) SV.audio.mood(sc.kind === 'sleep' ? 'sleep' : 'normal');
     if (!SV.paused) {
       SV.clock += dt;
       runTimers();
@@ -176,6 +180,8 @@
     requestAnimationFrame(frame);
   }
 
+  // 흔들림 끔 = 경고 테두리도 움직이지 않음 (색만)
+  if (!SV.fx.on) document.body.classList.add('calm');
   SV.buggi.init();
   SV.ui.title();
   requestAnimationFrame(frame);

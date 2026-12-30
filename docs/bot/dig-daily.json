@@ -1,0 +1,341 @@
+{
+  "game": "buggi-dig",
+  "mode": "daily",
+  "from": "2026-12-31",
+  "days": 30,
+  "triesPerDay": 200,
+  "band": 15,
+  "baseFirstTimeNormalPct": 55.7,
+  "noviceNormalPct": 52,
+  "replaced": 25,
+  "allInBand": true,
+  "rows": [
+    {
+      "date": "2026-12-31",
+      "cand0": 21,
+      "used": 6,
+      "ret": 68.5,
+      "depth": 12.9,
+      "sets": 1.24,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-01",
+      "cand0": 33,
+      "used": 1,
+      "ret": 68.5,
+      "depth": 11.3,
+      "sets": 1.09,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-02",
+      "cand0": 15,
+      "used": 1,
+      "ret": 41.5,
+      "depth": 13.9,
+      "sets": 1.98,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-03",
+      "cand0": 4.5,
+      "used": 1,
+      "ret": 61.5,
+      "depth": 13.5,
+      "sets": 1.9,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-04",
+      "cand0": 11.5,
+      "used": 3,
+      "ret": 42,
+      "depth": 12.8,
+      "sets": 2,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-05",
+      "cand0": 63,
+      "used": 0,
+      "ret": 63,
+      "depth": 12.1,
+      "sets": 1.97,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-06",
+      "cand0": 72.5,
+      "used": 1,
+      "ret": 57,
+      "depth": 11.9,
+      "sets": 1,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-07",
+      "cand0": 65.5,
+      "used": 0,
+      "ret": 65.5,
+      "depth": 12.5,
+      "sets": 1.38,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-08",
+      "cand0": 13.5,
+      "used": 4,
+      "ret": 48.5,
+      "depth": 12.7,
+      "sets": 1.95,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-09",
+      "cand0": 90.5,
+      "used": 1,
+      "ret": 58.5,
+      "depth": 10.3,
+      "sets": 1.15,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-10",
+      "cand0": 60,
+      "used": 0,
+      "ret": 60,
+      "depth": 11.3,
+      "sets": 1.4,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-11",
+      "cand0": 93.5,
+      "used": 2,
+      "ret": 46,
+      "depth": 15,
+      "sets": 2.33,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-12",
+      "cand0": 14,
+      "used": 1,
+      "ret": 55,
+      "depth": 12.3,
+      "sets": 2.29,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-13",
+      "cand0": 22,
+      "used": 3,
+      "ret": 48.5,
+      "depth": 13.4,
+      "sets": 2.62,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-14",
+      "cand0": 17,
+      "used": 4,
+      "ret": 66,
+      "depth": 12.2,
+      "sets": 2.23,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-15",
+      "cand0": 20.5,
+      "used": 1,
+      "ret": 70.5,
+      "depth": 12.5,
+      "sets": 2,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-16",
+      "cand0": 68.5,
+      "used": 0,
+      "ret": 68.5,
+      "depth": 11.9,
+      "sets": 1.89,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-17",
+      "cand0": 2.5,
+      "used": 2,
+      "ret": 58,
+      "depth": 12.4,
+      "sets": 1,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-18",
+      "cand0": 84.5,
+      "used": 1,
+      "ret": 64,
+      "depth": 11.7,
+      "sets": 2.13,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-19",
+      "cand0": 33,
+      "used": 2,
+      "ret": 42,
+      "depth": 13.9,
+      "sets": 1,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-20",
+      "cand0": 92.5,
+      "used": 3,
+      "ret": 49.5,
+      "depth": 12.9,
+      "sets": 2.35,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-21",
+      "cand0": 90.5,
+      "used": 1,
+      "ret": 60.5,
+      "depth": 12.1,
+      "sets": 1.84,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-22",
+      "cand0": 33.5,
+      "used": 1,
+      "ret": 45,
+      "depth": 12.9,
+      "sets": 3.01,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-23",
+      "cand0": 96.5,
+      "used": 1,
+      "ret": 50.5,
+      "depth": 13,
+      "sets": 1.98,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-24",
+      "cand0": 96,
+      "used": 5,
+      "ret": 48,
+      "depth": 13.8,
+      "sets": 1.98,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-25",
+      "cand0": 8.5,
+      "used": 6,
+      "ret": 53.5,
+      "depth": 13.1,
+      "sets": 1.21,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-26",
+      "cand0": 11,
+      "used": 3,
+      "ret": 43.5,
+      "depth": 13,
+      "sets": 1.97,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-27",
+      "cand0": 80,
+      "used": 1,
+      "ret": 44.5,
+      "depth": 14.4,
+      "sets": 2,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-28",
+      "cand0": 68,
+      "used": 0,
+      "ret": 68,
+      "depth": 12.2,
+      "sets": 2.68,
+      "heartFail": 0,
+      "ok": true
+    },
+    {
+      "date": "2027-01-29",
+      "cand0": 11.5,
+      "used": 1,
+      "ret": 66.5,
+      "depth": 12.3,
+      "sets": 1.05,
+      "heartFail": 0,
+      "ok": true
+    }
+  ],
+  "fix": {
+    "2026-12-31": 6,
+    "2027-01-01": 1,
+    "2027-01-02": 1,
+    "2027-01-03": 1,
+    "2027-01-04": 3,
+    "2027-01-06": 1,
+    "2027-01-08": 4,
+    "2027-01-09": 1,
+    "2027-01-11": 2,
+    "2027-01-12": 1,
+    "2027-01-13": 3,
+    "2027-01-14": 4,
+    "2027-01-15": 1,
+    "2027-01-17": 2,
+    "2027-01-18": 1,
+    "2027-01-19": 2,
+    "2027-01-20": 3,
+    "2027-01-21": 1,
+    "2027-01-22": 1,
+    "2027-01-23": 1,
+    "2027-01-24": 5,
+    "2027-01-25": 6,
+    "2027-01-26": 3,
+    "2027-01-27": 1,
+    "2027-01-29": 1
+  }
+}

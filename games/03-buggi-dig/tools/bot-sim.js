@@ -5,14 +5,18 @@
  *   novice  — 처음 하는 사람: 빨간 예고 칸은 피하고, 가까운 보석을 파고, 산소가 절반 남으면 집으로 (가장 싼 길)
  *   diver   — 깊이 도전 (곧장 아래, 귀환 필요+3 에서 돌아옴): 수정층에 닿는지
  *   expert  — 잘하는 사람: 「귀환 필요 N」 + 여유를 보고 돌아감, 바위 바로 밑은 되도록 안 팜, 세트가 되는 보석 먼저
- *  확인: 예고 없이 맞은 횟수(unwarned)는 0 이어야 한다. */
+ *  확인: 예고 없이 맞은 횟수(unwarned)는 0 이어야 한다.
+ * 오늘의 지층 검증 (v0.2): node games/03-buggi-dig/tools/bot-sim.js --daily [일수=30] [--from YYYY-MM-DD] [--write]
+ *   기준 = 처음 하는 봇(novice, Lv0, 실수 조금)의 일반 모드 귀환율(무작위 지층 N판).
+ *   날마다 그날 지층 하나를 봇 200번(봇 난수만 다름)으로 돌려 귀환율을 재고, 기준 ±band(15%p) 밖이면 후보 #1, #2 … 로 바꿔 본다.
+ *   --write 면 js/daily.js 의 FIX 표와 docs/dig-daily-table.md · docs/bot/dig-daily.json 을 고쳐 쓴다. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var ROOT = path.join(__dirname, '..', 'js');
 var ctx = { Math: Math, console: console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-['config.js', 'core.js'].forEach(function (f) {
+['config.js', 'core.js', 'daily.js'].forEach(function (f) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 });
 var G = ctx.G, K = G.core, C = G.CONFIG;
@@ -93,6 +97,11 @@ function escape(run, home) {
   return best;
 }
 
+function firstTimeMistake(run, rnd, dir) {
+  if (run.phase !== 'dig' || rnd() >= 0.08) return dir;
+  var pi = run.py * COLS + run.px, o = DIRS.filter(function (d) { var j = nb(run, pi, d); return j >= COLS && run.t[j] !== 3 && !K.danger(run, j); });
+  return o.length ? o[Math.floor(rnd() * o.length)] : dir;
+}
 var bots = {
   random: function (run, rnd) { return DIRS[Math.floor(rnd() * 4)]; },
   novice: function (run, rnd, mem) {
@@ -127,6 +136,7 @@ var bots = {
     if (down >= 0 && run.t[down] === 3) return run.px < 3 ? 'right' : 'left';
     return 'down';
   },
+  firstTime: function (run, rnd, mem) { return bots.novice(run, rnd, mem); },
   expert: function (run, rnd, mem) {
     if (run.phase === 'camp') return 'down';
     var pi = run.py * COLS + run.px;
@@ -151,11 +161,13 @@ var bots = {
   }
 };
 
-function play(kind, seed, upg) {
-  var run = K.newRun(seed, upg), rnd = K.mulberry(seed * 31 + 7), mem = { reachMax: NOVICE_REACH };
+function play(kind, seed, upg, botSeed) {
+  var run = K.newRun(seed, upg), rnd = K.mulberry(botSeed === undefined ? seed * 31 + 7 : botSeed), mem = { reachMax: NOVICE_REACH };
   var steps = 0;
   while ((run.phase === 'camp' || run.phase === 'dig') && steps < 600) {
     var dir = bots[kind](run, rnd, mem) || DIRS[Math.floor(rnd() * 4)];
+    // 처음 하는 사람 (오늘의 지층 검증): 가끔(8%) 다른 방향을 누름. 단 빨간 예고 칸·바위로는 안 감
+    if (kind === 'firstTime') dir = firstTimeMistake(run, rnd, dir);
     var ev = K.act(run, dir);
     if (!ev) { var tries = 0; while (!ev && tries++ < 8) ev = K.act(run, DIRS[Math.floor(rnd() * 4)]); }
     steps++;
@@ -202,6 +214,7 @@ function firstSetCheck() {
 }
 
 var L0 = { o2: 0, pick: 0, helm: 0 }, L3 = { o2: 3, pick: 3, helm: 3 };
+if (args.indexOf('--daily') >= 0) { dailyCheck(); process.exit(0); }
 var t0 = Date.now();
 var out = {
   game: 'buggi-dig', version: C.version, runsPerBot: N, climbCost: C.climbCost, o2Base: C.o2Base,
@@ -220,3 +233,47 @@ out.results.forEach(function (r) {
     'coins', r.avgCoinsAll, 'turns', r.avgTurns, '(max ' + r.maxTurns + ')', 'depth', r.avgDepth, 'crystal', r.reachCrystalPct + '%', 'sets', r.avgSets, 'hits', r.avgHits, 'warns', r.avgWarns, 'unwarned', r.unwarnedHits);
 });
 if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2)); console.log('wrote', JSON_OUT); }
+
+/* ───────── 오늘의 지층 30일 검증 ───────── */
+function dailyCheck() {
+  var di = args.indexOf('--daily'), days = parseInt(args[di + 1], 10) || 30;
+  var fi = args.indexOf('--from'), from = fi >= 0 ? args[fi + 1] : G.daily.today();
+  var WRITE = args.indexOf('--write') >= 0, BAND = C.daily.band, TRIES = 200, MAXCAND = 12;
+  // 기준: 일반 모드 (무작위 지층) 에서 처음 하는 봇
+  var base = 0, NB = 2000;
+  for (var s = 1; s <= NB; s++) if (play('firstTime', s * 2654435761 >>> 0, L0).ok) base++;
+  base = base / NB * 100;
+  var noviceNormal = summarize('novice', 'Lv0', L0).returnPct;
+  function rateOf(seed) {
+    var ok = 0, depth = 0, sets = 0, heart = 0;
+    for (var b = 0; b < TRIES; b++) { var r = play('firstTime', seed, L0, (b + 1) * 2246822519 >>> 0); if (r.ok) ok++; depth += r.depth; sets += r.sets; if (r.fail === 'heart') heart++; }
+    return { ret: ok / TRIES * 100, depth: depth / TRIES, sets: sets / TRIES, heart: heart / TRIES * 100 };
+  }
+  var rows = [], fix = {}, d0 = Date.parse(from + 'T00:00:00Z');
+  for (var d = 0; d < days; d++) {
+    var date = new Date(d0 + d * 86400000).toISOString().slice(0, 10), cand = 0, first = rateOf(G.daily.candidate(date, 0)), cur = first;
+    while (Math.abs(cur.ret - base) > BAND && cand < MAXCAND) { cand++; cur = rateOf(G.daily.candidate(date, cand)); }
+    if (cand > 0) fix[date] = cand;
+    rows.push({ date: date, cand0: +first.ret.toFixed(1), used: cand, ret: +cur.ret.toFixed(1), depth: +cur.depth.toFixed(1), sets: +cur.sets.toFixed(2), heartFail: +cur.heart.toFixed(1), ok: Math.abs(cur.ret - base) <= BAND });
+  }
+  var out = { game: 'buggi-dig', mode: 'daily', from: from, days: days, triesPerDay: TRIES, band: BAND, baseFirstTimeNormalPct: +base.toFixed(1), noviceNormalPct: noviceNormal, replaced: Object.keys(fix).length, allInBand: rows.every(function (r) { return r.ok; }), rows: rows, fix: fix };
+  console.log('기준(일반 모드, 처음 하는 봇) 귀환 ' + out.baseFirstTimeNormalPct + '% · 허용 ±' + BAND + '%p · 교체 ' + out.replaced + '일 · 모두 범위 안: ' + out.allInBand);
+  rows.forEach(function (r) { console.log(r.date, '후보0', r.cand0 + '%', r.used ? '→ #' + r.used + ' ' + r.ret + '%' : '', r.ok ? '' : '(범위 밖)'); });
+  if (!WRITE) return;
+  var root = path.join(__dirname, '..'), dj = path.join(root, 'js', 'daily.js');
+  var src = fs.readFileSync(dj, 'utf8').replace(/(\/\* @@DAILY_FIX@@[^\n]*\n)[\s\S]*?(\s*\/\* @@END@@ \*\/)/, '$1  var FIX = ' + JSON.stringify(fix).replace(/,/g, ', ') + ';$2');
+  fs.writeFileSync(dj, src);
+  var docs = path.join(root, '..', '..', 'docs');
+  fs.writeFileSync(path.join(docs, 'bot', 'dig-daily.json'), JSON.stringify(out, null, 2));
+  var md = '# 버기 땅굴 탐험대 · 오늘의 지층 30일 시드 검증\n\n' +
+    '`node games/03-buggi-dig/tools/bot-sim.js --daily ' + days + ' --from ' + from + ' --write` 로 만든 표 (' + G.daily.today() + ' KST).\n\n' +
+    '- 봇: 처음 하는 사람(novice: 빨간 예고 칸 피함, 5걸음 안 보석, 산소 절반에 귀환) + 8% 실수, 강화 Lv0 (오늘의 지층 조건과 같음)\n' +
+    '- 기준 = 일반 모드(무작위 지층 ' + NB + '판) 귀환율 **' + out.baseFirstTimeNormalPct + '%** (실수 없는 novice Lv0 는 ' + noviceNormal + '%)\n' +
+    '- 그날 지층 하나를 봇 난수만 바꿔 ' + TRIES + '번 돌린 귀환율이 기준 ±' + BAND + '%p 밖이면 후보 시드 #1, #2 … 로 교체 → `js/daily.js` FIX 표\n' +
+    '- 귀환 = 보석 3개 이상 들고 캠프로 (봇 보고서의 returnPct 와 같은 뜻)\n\n' +
+    '| 날짜(KST) | 후보 0 귀환율 | 쓴 후보 | 쓴 지층 귀환율 | 평균 깊이 | 평균 세트 | 낙석 실패 | 범위 |\n|---|---|---|---|---|---|---|---|\n' +
+    rows.map(function (r) { return '| ' + r.date + ' | ' + r.cand0 + '% | ' + (r.used ? '#' + r.used : '0') + ' | ' + r.ret + '% | ' + r.depth + ' | ' + r.sets + ' | ' + r.heartFail + '% | ' + (r.ok ? '✅' : '❌') + ' |'; }).join('\n') +
+    '\n\n교체 ' + out.replaced + '일 / ' + days + '일. 표에 없는 날(30일 뒤)은 후보 0 — 다음 운영 회의 때 다시 돌려 FIX 표를 늘린다.\n';
+  fs.writeFileSync(path.join(docs, 'dig-daily-table.md'), md);
+  console.log('wrote js/daily.js FIX, docs/dig-daily-table.md, docs/bot/dig-daily.json');
+}

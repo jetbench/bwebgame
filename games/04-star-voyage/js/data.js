@@ -5,8 +5,8 @@
   'use strict';
   var SV = window.SV = window.SV || {};
 
-  SV.VERSION = 'v0.1';
-  SV.KEYS = { save: 'buggi4_save', dex: 'buggi4_dex', crew: 'buggi4_crew', shake: 'buggi4_shake', best: 'buggi4_best', seen: 'buggi4_seen' };
+  SV.VERSION = 'v0.2';
+  SV.KEYS = { save: 'buggi4_save', prev: 'buggi4_prev', dex: 'buggi4_dex', crew: 'buggi4_crew', shake: 'buggi4_shake', mute: 'buggi4_mute', best: 'buggi4_best', seen: 'buggi4_seen' };
 
   /* 하루 자원 변화 (0~100 눈금). 봇으로 맞춘 값 — docs/star-voyage-bot-report.md */
   SV.RATES = {
@@ -20,6 +20,8 @@
   };
   SV.SLEEP = { power: 40, food: 30, capsule: 50, wear: 22, wearRobot: 11 };
   SV.WORK_PER_ORBIT = 3;
+  /* 자원 경고 2단계 (v0.2): 30 이하 주의(노랑 #FFCF4D, 2초 호흡) · 15 이하 위험(빨강 #FF5A6E 2px, 살짝 맥동 + 「!」 + 경고음 1번) */
+  SV.WARN = { caution: 30, danger: 15 };
 
   /* 도감 12칸. g = 지구 중력 배수, temp = 평균 온도(°C). mode = 탐험 방식 */
   SV.BODIES = {
