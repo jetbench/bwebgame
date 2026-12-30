@@ -284,7 +284,7 @@
     // 깊이
     var z = K.zoneOf(run.py);
     text(run.py + 'm', 262, 20, 16, P.hl, 'center', 900, 3);
-    text(z < 0 ? '지상' : C.zones[z].name, 262, 36, 10, P.sand, 'center', 800);
+    text((run.daily ? '☀ ' : '') + (z < 0 ? '지상' : C.zones[z].name), 262, 36, 10, run.daily ? P.gold : P.sand, 'center', 800);   // ☀ = 오늘의 지층
     // 일시정지
     button(S, 'pause', 308, 4, 48, 44, '', { fill: P.sand, r: 10, icon: function (x, y) { c.fillStyle = P.ink; c.fillRect(x - 7, y - 9, 5, 18); c.fillRect(x + 2, y - 9, 5, 18); } });
     // 하트·헬멧 막기
@@ -383,6 +383,9 @@
     // 표하슬핑 소품 카드 (캠프)
     var pk = S.pyo && S.pyo.t > 0 ? S.pyo.kind : 'good';
     drawPyoCard(S, 262, 178, 84, pk);
+    // 오늘의 지층 (v0.2): 하루 한 지층, 모두 같은 조건(강화 없음)
+    var dr = S.dailyRec, best = dr && dr.best;
+    button(S, 'daily', 30, 334, 300, 58, '☀ 오늘의 지층', { fill: P.gold, size: 20, sub: best ? '오늘 최고 ' + best.score + '점 · ' + best.depth + 'm · 세트 ' + best.sets : (dr && dr.plays ? '오늘 ' + dr.plays + '번 도전 · 아직 귀환 기록 없음' : '매일 같은 지층 · 강화 없이 모두 같은 조건'), subColor: P.deep });
     // 아래 판
     panel(14, 402, 332, 228, 18, 'rgba(90,58,41,.94)');
     var sv = !!S.saved, yy = sv ? 526 : 492, yb = sv ? 578 : 568;
@@ -468,16 +471,16 @@
       c.restore();
       if (R.sets) text('세트 ' + R.sets + '개', 180, y0 + 90, 12, P.terra, 'center', 800);
     }
+    var daily = !!S.run.daily;
     if (t > tm + 0.6) {
       var u2 = Math.min(1, (t - tm - 0.6) / 0.6), shownCoins = Math.round(R.coins * u2 * (2 - u2));
       panel(60, y0 + 104, 240, 58, 14, '#7a3b1f');
-      text('+' + shownCoins + ' 코인', 180, y0 + 134, 30, P.gold, 'center', 900, 4);
+      text(daily ? '오늘 ' + shownCoins + '점' : '+' + shownCoins + ' 코인', 180, y0 + 134, 30, P.gold, 'center', 900, 4);
     }
     if (t > tm + 1.3) {
       var ly = y0 + 180;
       (S.settleNotes || []).forEach(function (n, j) { text(n, 180, ly + j * 22, 14, j === 0 && S.newDexNames.length ? P.gold : P.sand, 'center', 900, 3); });
-      button(S, 'again', 30, 548, 146, 56, '다시 출발', { fill: P.teal, size: 19 });
-      button(S, 'toCamp', 184, 548, 146, 56, '캠프로', { fill: P.sand, size: 19 });
+      resultButtons(S, daily);
     } else text('화면을 누르면 건너뛰기', 180, 590, 12, 'rgba(242,214,162,.6)', 'center', 800);
     drawPyoCard(S, 262, 18, 84, S.pyo ? S.pyo.kind : 'good');
   }
@@ -504,10 +507,23 @@
     text('닿은 깊이 ' + R.depth + 'm (기록은 귀환해야 남아요)', 180, y0 + 64, 12, P.sand, 'center', 800);
     text('다음엔: 위쪽 「귀환 필요」 숫자보다 산소가 많을 때 돌아가요', 180, y0 + 92, 11, P.teal, 'center', 800);
     drawPyoCard(S, 262, 22, 84, 'sorry');
-    if (t > 0.6) {
-      button(S, 'again', 30, 548, 146, 56, '다시 출발', { fill: P.teal, size: 19 });
-      button(S, 'toCamp', 184, 548, 146, 56, '캠프로', { fill: P.sand, size: 19 });
+    if (t > 0.6) resultButtons(S, !!S.run.daily);
+  }
+  /** 결과 버튼: 일반 = 다시 출발·캠프로, 오늘의 지층 = 다시 도전·공유·캠프로 */
+  function resultButtons(S, daily) {
+    if (daily) {
+      text('☀ 오늘의 지층 ' + S.run.daily.slice(5).replace('-', '/') + ' · 코인 없이 기록만', 180, 532, 12, P.gold, 'center', 900, 3);
+      button(S, 'again', 26, 548, 98, 56, '다시 도전', { fill: P.teal, size: 16 });
+      button(S, 'share', 131, 548, 98, 56, '공유', { fill: P.gold, size: 19 });
+      button(S, 'toCamp', 236, 548, 98, 56, '캠프로', { fill: P.sand, size: 16 });
+      if (S.shareMsg && S.shareMsg.t > 0 && S.shareMsg.s) {
+        var a = Math.min(1, S.shareMsg.t * 3);
+        c.globalAlpha = a; panel(70, 486, 220, 36, 12, P.teal); text(S.shareMsg.s, 180, 504, 14, P.ink, 'center', 900); c.globalAlpha = 1;
+      }
+      return;
     }
+    button(S, 'again', 30, 548, 146, 56, '다시 출발', { fill: P.teal, size: 19 });
+    button(S, 'toCamp', 184, 548, 146, 56, '캠프로', { fill: P.sand, size: 19 });
   }
 
   function drawPause(S) {
@@ -518,8 +534,9 @@
     button(S, 'shake', 64, 266, 112, 48, '흔들림 ' + (G.settings.shake === 'on' ? '켬' : '끔'), { size: 15 });
     button(S, 'mute', 184, 266, 112, 48, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 15 });
     button(S, 'giveup', 64, 326, 232, 52, S.giveArm > 0 ? '한 번 더 누르면 포기' : '포기하고 캠프로', { fill: S.giveArm > 0 ? P.danger : P.sand, size: 16, sub: '가방 보석은 잃어요', subColor: P.ink });
-    button(S, 'hub', 64, 390, 232, 48, '허브로 (판은 저장돼요)', { fill: P.hl, size: 15 });
-    text('다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
+    var dly = S.run && S.run.daily;
+    button(S, 'hub', 64, 390, 232, 48, dly ? '허브로 (오늘의 지층은 저장 안 돼요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: dly ? 13 : 15 });
+    text(dly ? '오늘의 지층은 이어하기가 없어요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
     text('조작: 스와이프·칸 누르기 / 방향키·WASD', 180, 494, 11, 'rgba(242,214,162,.7)', 'center', 800);
   }
 

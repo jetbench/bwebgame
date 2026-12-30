@@ -11,7 +11,9 @@ window.BUGGI_GAMES = [
     version: 'v0.2',
     playtime: '스테이지당 약 3분',
     href: 'games/01-sky-raid/index.html',
-    preview: 'sky-raid'
+    preview: 'sky-raid',
+    thumb: 'games/01-sky-raid/assets/thumb.svg',
+    daily: '오늘의 비행'
   },
   {
     no: 2,
@@ -31,22 +33,23 @@ window.BUGGI_GAMES = [
     status: 'live',
     title: '버기 땅굴 탐험대',
     titleEn: 'Buggi Dig',
-    desc: '한 칸씩 파 내려가 같은 색 보석 3개로 배율을 터뜨려라! 금 간 바위는 다음 턴에 떨어져요. 산소가 남을 때 캠프로 돌아와야 내 것.',
-    tags: ['턴제 땅파기', '보석 세트 배율', '더 갈까 돌아갈까', '한 손'],
-    version: 'v0.1',
+    desc: '한 칸씩 파 내려가 같은 색 보석 3개로 배율을 터뜨려라! 금 간 바위는 다음 턴에 떨어져요. 산소가 남을 때 캠프로 돌아와야 내 것. 매일 바뀌는 「오늘의 지층」.',
+    tags: ['턴제 땅파기', '보석 세트 배율', '더 갈까 돌아갈까', '오늘의 지층'],
+    version: 'v0.2',
     playtime: '한 판 약 2~3분',
     href: 'games/03-buggi-dig/index.html',
     preview: 'buggi-dig',
-    thumb: 'games/03-buggi-dig/assets/thumb.svg'
+    thumb: 'games/03-buggi-dig/assets/thumb.svg',
+    daily: '오늘의 지층'
   },
   {
     no: 4,
     status: 'live',
     title: '버기 별길 항해',
     titleEn: 'Buggi Star Voyage',
-    desc: '버기 혼자 우주선을 타고 태양계 끝까지! 산소·물·식량·전력을 지키고, 동면 캡슐로 먼 길을 건너고, 진짜 행성 자료로 그려진 행성에 내려가 탐험해요.',
+    desc: '버기 혼자 우주선을 타고 태양계 끝까지! 산소·물·식량·전력을 지키고, 동면 캡슐로 먼 길을 건너고, 진짜 행성 자료로 그려진 행성에 내려가 탐험해요. 우주 소리와 자원 경고(v0.2).',
     tags: ['교육', '우주 생존', '행성 도감', '탐험'],
-    version: 'v0.1',
+    version: 'v0.2',
     playtime: '한 판 약 20~30분 (궤도마다 저장)',
     href: 'games/04-star-voyage/index.html',
     preview: 'star-voyage',

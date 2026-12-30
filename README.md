@@ -15,8 +15,8 @@ Original browser game collection built by the BWebGame team (planner, developer,
 |---|---|---|
 | 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.2 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.1 | `games/02-block-raid/index.html` |
-| 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.1 | `games/03-buggi-dig/index.html` |
-| 04 | 버기 별길 항해 (Buggi Star Voyage) v0.1 | `games/04-star-voyage/index.html` |
+| 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.2 | `games/03-buggi-dig/index.html` |
+| 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -26,16 +26,16 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - 예전 1번 「와르르 버기 스쿼드」는 `archive/buggi-squad/`에 보관.
 
 ## 03 · 버기 땅굴 탐험대
-턴제 땅파기. 한 칸씩 파 내려가 같은 색 보석 3개로 세트 배율을 올리고, 산소가 남을 때 캠프 구멍으로 돌아와야 코인이 된다. 파낸 자리 위 바위는 1턴 전 금으로 예고하고 떨어진다. 산소통·곡괭이·헬멧 강화, 희귀 보석 도감 12칸.
+턴제 땅파기. 한 칸씩 파 내려가 같은 색 보석 3개로 세트 배율을 올리고, 산소가 남을 때 캠프 구멍으로 돌아와야 코인이 된다. 파낸 자리 위 바위는 1턴 전 금으로 예고하고 떨어진다. 산소통·곡괭이·헬멧 강화, 희귀 보석 도감 12칸. v0.2: 매일 바뀌는 「오늘의 지층」(하루 한 지층, 강화 없이 모두 같은 조건, 오늘 최고 기록, 이모지 격자 텍스트 공유).
 
 - **조작**: 스와이프·칸 누르기 / 방향키·WASD = 한 칸, ❚❚ 또는 P·Esc = 일시정지, M = 소리.
-- 설계: `docs/GDD.md` 3번 게임, 봇: `node games/03-buggi-dig/tools/bot-sim.js 1000 --json docs/bot/dig.json`, 결과: `docs/dig-bot-report.md`. 게임 공통 규약: `docs/CONVENTIONS.md`.
+- 설계: `docs/GDD.md` 3번 게임, 봇: `node games/03-buggi-dig/tools/bot-sim.js 1000 --json docs/bot/dig.json`, 결과: `docs/dig-bot-report.md`. 오늘의 지층 시드 검증: `node games/03-buggi-dig/tools/bot-sim.js --daily 30 --write` → `docs/dig-daily-table.md`, 시드 단위 테스트 `node games/03-buggi-dig/tools/daily-test.js`. 게임 공통 규약: `docs/CONVENTIONS.md`.
 
 ## 04 · 버기 별길 항해
-교육 우주 생존 항해. 버기 혼자 우주선을 타고 지구에서 태양권 끝(약 120 AU)까지. 산소·물·식량·전력·선체·체력·마음을 지키고, 위기 카드(선택지마다 과학 한 줄)를 넘기고, 먼 길은 동면 캡슐로 건넌다. 궤도에서 행성을 스캔하면 실제 자료(NASA 행성 자료표) 도감 카드 + 퀴즈, 내려가면 그 행성 중력·대기·온도로 바뀌는 2D 탐험.
+교육 우주 생존 항해. 버기 혼자 우주선을 타고 지구에서 태양권 끝(약 120 AU)까지. 산소·물·식량·전력·선체·체력·마음을 지키고, 위기 카드(선택지마다 과학 한 줄)를 넘기고, 먼 길은 동면 캡슐로 건넌다. 궤도에서 행성을 스캔하면 실제 자료(NASA 행성 자료표) 도감 카드 + 퀴즈, 내려가면 그 행성 중력·대기·온도로 바뀌는 2D 탐험. v0.2: 우주 소리(작게·끄기), 자원 경고 2단계(30 주의·15 위험), 자원 SVG 아이콘, 저장 안전장치(다시하기 3번·사건 다시 섞기·막다른 도착 경고와 이전 궤도 저장).
 
-- **조작**: 탭·클릭, 숫자 키 = 선택지, Enter = 주 버튼, Esc = 닫기. 탐험 ←→/A D, ↑/W/Space 점프·추진, Esc/R 귀환.
-- 설계: `docs/GDD.md` 4번 게임, 과학 자료: `docs/star-voyage-facts.md`, 봇: `node games/04-star-voyage/tools/bot-sim.js 1000 --json docs/bot/star-voyage.json`, 결과: `docs/star-voyage-bot-report.md`.
+- **조작**: 탭·클릭, 숫자 키 = 선택지, Enter = 주 버튼, Esc = 닫기, M = 소리. 탐험 ←→/A D, ↑/W/Space 점프·추진, Esc/R 귀환.
+- 설계: `docs/GDD.md` 4번 게임, 과학 자료: `docs/star-voyage-facts.md`, 봇: `node games/04-star-voyage/tools/bot-sim.js 1000 --json docs/bot/star-voyage.json`, 결과: `docs/star-voyage-bot-report.md`. 저장 안전장치 재현 테스트: `node games/04-star-voyage/tools/bot-sim.js --save-test`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

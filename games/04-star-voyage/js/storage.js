@@ -18,10 +18,21 @@
     /** 이어하기: 마지막 행성 궤도 도착 상태 */
     getSave: function () { var s = getJSON(K.save, null); return s && s.v === 1 && s.res && s.phase === 'orbit' && s.stop >= 0 && s.stop < SV.STOPS.length ? s : null; },
     setSave: function (s) { try { return set(K.save, JSON.stringify(s)); } catch (e) { return false; } },
-    clearSave: function () { del(K.save); },
+    clearSave: function () { del(K.save); del(K.prev); },
+    /** 이전 궤도 저장 (막다른 도착 때만 남음, js/saveslot.js) */
+    getPrev: function () { var s = getJSON(K.prev, null); return s && s.v === 1 && s.res && s.phase === 'orbit' ? s : null; },
+    /** 저장 안전장치(SV.Save)가 쓰는 칸 인터페이스 */
+    raw: { get: function (k) { return getJSON(k, null); }, set: function (k, o) { try { set(k, JSON.stringify(o)); } catch (e) { /* 무시 */ } }, del: function (k) { del(k); } },
+    /** 소리: 저장값 '1' = 끔 (없으면 켬, 작게) */
+    getMute: function () { return get(K.mute) === '1'; },
+    setMute: function (m) { set(K.mute, m ? '1' : '0'); },
     /** 도감: 판이 끝나도 남는다 {id: 1(스캔)|2(퀴즈까지)} */
     getDex: function () { return getJSON(K.dex, {}); },
-    addDex: function (id, lv) { var d = getJSON(K.dex, {}); d[id] = Math.max(d[id] || 0, lv || 1); set(K.dex, JSON.stringify(d)); return d; },
+    addDex: function (id, lv) {
+      var d = getJSON(K.dex, {}), was = d[id] || 0; d[id] = Math.max(was, lv || 1); set(K.dex, JSON.stringify(d));
+      if (d[id] > was && SV.audio) SV.audio.dex();   // 도감 획득 소리
+      return d;
+    },
     getCrew: function () { return getJSON(K.crew, {}); },
     addCrew: function (id) { var d = getJSON(K.crew, {}); d[id] = 1; set(K.crew, JSON.stringify(d)); },
     /** 흔들림: 저장값 없으면 prefers-reduced-motion → 끔, 아니면 켬 */

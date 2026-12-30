@@ -5,14 +5,17 @@
  *   smart  — 동면을 잘 씀. 목표: 끝까지 감
  *   avg    — 평균적인 사람: 예상 소모 표시를 보고 판단하지만 가끔 실수, 미니게임 점수 0.3~0.9
  *   kid    — 초등학생: 아무 선택이나 자주 고름, 동면은 50% 확률로만 씀, 미니게임 0.2~0.8
- * 고정 시드 → 같은 명령은 같은 결과. */
+ * 고정 시드 → 같은 명령은 같은 결과.
+ * 저장 안전장치 재현 테스트: node games/04-star-voyage/tools/bot-sim.js --save-test  (실패하면 종료 코드 1)
+ *   1) 옛 방식(저장 그대로 다시 불러오기)은 같은 사건 흐름이 되풀이되고 다시하기가 끝없음 → 재현
+ *   2) SV.Save: 불러올 때 rng 재섞기 → 다른 사건 흐름, 같은 저장 다시하기 3번 뒤 삭제, 막다른 도착이면 이전 궤도 저장 보존 */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var root = path.join(__dirname, '..');
 var ctx = { window: {}, Math: Math, JSON: JSON, console: console };
 ctx.window = ctx;
 vm.createContext(ctx);
-['js/data.js', 'js/sim.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }); });
+['js/data.js', 'js/sim.js', 'js/saveslot.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f }); });
 var SV = ctx.SV, Sim = SV.Sim;
 
 var N = parseInt(process.argv[2], 10) || 1000;
@@ -160,6 +163,7 @@ function handleWake(s, r, p, R) {
   });
 }
 
+if (process.argv.indexOf('--save-test') > 0) process.exit(saveTest() ? 0 : 1);
 var out = {};
 Object.keys(POL).forEach(function (pol) {
   var reach = new Array(SV.STOPS.length).fill(0), causes = {}, days = 0, ends = 0, crewN = { nutri: 0, muri: 0 }, sleeps = 0, events = 0, diedAt = {};
@@ -188,3 +192,85 @@ out.survival = {
 };
 console.log(JSON.stringify(out, null, 1));
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(out, null, 1));
+
+/* ───────── 저장 안전장치 재현 테스트 ───────── */
+function saveTest() {
+  var K = SV.KEYS, ok = true;
+  function memStore() { var m = {}; return { m: m, get: function (k) { return m[k] ? JSON.parse(m[k]) : null; }, set: function (k, o) { m[k] = JSON.stringify(o); }, del: function (k) { delete m[k]; } }; }
+  function check(name, cond, extra) { console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); if (!cond) ok = false; }
+  // 화성 궤도까지 smart 봇으로 간 상태 하나
+  function toStop(seed, stop) {
+    var p = POL.smart, R = mkRand(seed * 7919 + 13), s = Sim.newGame(seed), g = 0;
+    while (g++ < 300) {
+      if (s.phase === 'orbit' && s.stop === stop) return s;
+      if (s.phase === 'over' || s.phase === 'end') return null;
+      if (s.phase === 'orbit') { Sim.depart(s); continue; }
+      var res = Sim.chooseNode(s, 0);
+      if (s.phase === 'over') return null;
+      if (res.card) { var oi = pickOption(s, res.card, p, R); Sim.resolve(s, res.card, oi, 1); }
+      if (s.phase === 'over') return null;
+      Sim.afterStep(s);
+    }
+    return null;
+  }
+  // 다음 구간을 깨어서 가며 만난 사건 id 순서 (같은 고르기)
+  function flow(s0) {
+    var s = JSON.parse(JSON.stringify(s0)), ids = [];
+    Sim.depart(s);
+    while (s.phase === 'travel') {
+      var r = Sim.chooseNode(s, 0); ids.push(r.node + (r.card ? ':' + r.card : ''));
+      if (s.phase !== 'travel') break;
+      if (r.card) Sim.resolve(s, r.card, 0, 1);
+      if (s.phase !== 'travel') break;
+      Sim.afterStep(s);
+    }
+    return ids.join(',');
+  }
+  var base = null, seed = 1;
+  while (!base && seed < 200) base = toStop(seed++, 2);
+  check('준비: 화성 궤도 상태 만들기', !!base, 'seed ' + (seed - 1));
+  if (!base) return false;
+
+  // 1) 재현 — 옛 방식: 저장 JSON 을 그대로 다시 불러옴 (ui.js v0.1 arrived()/over() 의 getSave)
+  var legacy = JSON.stringify(base), a = flow(JSON.parse(legacy)), b = flow(JSON.parse(legacy));
+  check('재현(옛 방식): 다시 불러오면 사건 흐름이 똑같이 되풀이됨', a === b, a);
+  var legacyRetries = 0; for (var i = 0; i < 50; i++) { if (JSON.parse(legacy)) legacyRetries++; }
+  check('재현(옛 방식): 다시하기 횟수 제한 없음 (50번 모두 가능)', legacyRetries === 50);
+
+  // 2-a) 불러올 때 rng 재섞기 → 다른 흐름
+  var st = memStore(); SV.Save.onArrive(st, base);
+  var flows = {};
+  for (var k = 0; k < 6; k++) { var L = SV.Save.load(st, 'save', (k + 1) * 0x9E3779B1); flows[flow(L)] = 1; }
+  check('수정: 같은 저장을 6번 불러오면 사건 흐름이 서로 다름', Object.keys(flows).length >= 4, Object.keys(flows).length + '/6 가지');
+  check('수정: 불러온 상태의 자원·일수는 그대로', JSON.stringify(SV.Save.load(st, 'save', 7).res) === JSON.stringify(base.res));
+
+  // 2-b) 죽음 → 다시하기 최대 3번 → 그 뒤 삭제
+  st = memStore(); SV.Save.onArrive(st, base);
+  var retries = 0, guard = 0;
+  while (guard++ < 20) {
+    var d = SV.Save.onDeath(st);            // 죽음
+    if (!d.save) break;
+    SV.Save.load(st, 'save', guard);         // 다시하기
+    retries++;
+  }
+  check('수정: 같은 저장 다시하기는 3번까지, 4번째 죽음에서 저장 삭제', retries === SV.Save.MAX_RETRY && !st.get(K.save), '다시하기 ' + retries + '번, 저장 ' + (st.get(K.save) ? '남음' : '지움'));
+  // 다시하기 없이 이어하기만(죽지 않음)은 세지 않음
+  st = memStore(); SV.Save.onArrive(st, base);
+  for (var j = 0; j < 5; j++) SV.Save.load(st, 'save', j);
+  check('수정: 죽지 않고 이어하기만 하면 횟수를 쓰지 않음', SV.Save.info(st).save.left === SV.Save.MAX_RETRY);
+
+  // 2-c) 막다른 도착: 다음 구간을 못 버티는 궤도 → 경고 + 이전 궤도 저장 보존
+  st = memStore(); SV.Save.onArrive(st, base);
+  var doomed = toStop(seed - 1, 3) || JSON.parse(JSON.stringify(base));
+  doomed = JSON.parse(JSON.stringify(doomed));
+  doomed.stop = Math.max(3, base.stop + 1); doomed.res.food = 3; doomed.res.water = 4; doomed.capsule = 0; doomed.res.power = 20; doomed.work = 3; doomed.done = {};
+  var r1 = SV.Save.onArrive(st, doomed);
+  check('수정: 막다른 도착이면 경고(ok=false)', r1.ok === false, '모자람 ' + r1.short.join(','));
+  check('수정: 이전 궤도 저장 1개 보존', !!r1.prev && r1.prev.stop === base.stop);
+  var back = SV.Save.load(st, 'prev', 99);
+  check('수정: 이전 궤도로 돌아가기', back && back.stop === base.stop && !st.get(K.prev));
+  var r2 = SV.Save.onArrive(st, base);
+  check('수정: 버틸 수 있는 도착이면 경고 없음·이전 저장 지움', r2.ok && !st.get(K.prev));
+  console.log(ok ? 'ALL PASS' : 'SOME FAILED');
+  return ok;
+}

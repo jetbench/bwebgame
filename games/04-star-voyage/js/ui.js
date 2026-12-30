@@ -7,6 +7,8 @@
   var lastRes = null;      // HUD 깜빡임용
   var busy = false;        // 사건·동면·스캔 중에는 도감/설정을 열지 않음 (사건 건너뛰기 방지)
   SV.scene = { kind: 'title', t0: 0 };
+  // 선택 소리: 패널·HUD 의 버튼을 누를 때 (사용 가능한 버튼만)
+  [$ui, $hud].forEach(function (root) { root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (b && !b.disabled && SV.audio) SV.audio.select(); }); });
   SV.liveCanvases = [];    // DOM 속 작은 캔버스 (main 이 매 프레임 그림)
 
   function el(html) { $ui.innerHTML = html; SV.liveCanvases = []; bindKeys(); return $ui; }
@@ -15,17 +17,22 @@
   function fmt(n) { return (n > 0 ? '+' : '') + Math.round(n); }
   function auStr(au) { return au < 0.01 ? (au * 149.6e6 / 10000).toFixed(0) + '만 km' : au.toFixed(2) + ' AU'; }
 
-  /** 효과 칩 HTML. d = {o2:-5,...} */
-  function chips(d, prefix) {
+  /** 효과 칩 HTML. d = {o2:-5,...}. mark = 지금 위험(15 이하)한 자원을 깎는 칩에 빨강 테두리 */
+  function chips(d, prefix, mark) {
     var out = [];
     for (var k in d) {
       var v = d[k]; if (!v) continue;
       var name = SV.RES_NAME[k] || k;
-      if (k === 'days') { out.push('<span class="chip warn">⏳ 항해 +' + Math.round(v) + '일</span>'); continue; }
-      var good = v > 0;
-      out.push('<span class="chip ' + (good ? 'pos' : 'neg') + '">' + (prefix || '') + name + ' ' + fmt(v) + '</span>');
+      if (k === 'days') { out.push('<span class="chip warn' + (mark && S && v > 0 && daysHurt(v) ? ' dz' : '') + '">⏳ 항해 +' + Math.round(v) + '일</span>'); continue; }
+      var good = v > 0, dz = mark && !good && S && S.res[k] !== undefined && S.res[k] <= SV.WARN.danger;
+      out.push('<span class="chip ' + (good ? 'pos' : 'neg') + (dz ? ' dz' : '') + '">' + (prefix || '') + SV.icon(k, 13) + name + ' ' + fmt(v) + (dz ? ' !' : '') + '</span>');
     }
     return out.length ? '<div class="chips">' + out.join('') + '</div>' : '';
+  }
+  /** 항해 일수가 늘면 깎이는 위험 자원이 있나 */
+  function daysHurt(days) {
+    var dr = Sim.dailyRates(S, false, Sim.curAU(S));
+    return Sim.KEYS.some(function (k) { return S.res[k] <= SV.WARN.danger && dr[k] < 0; });
   }
   function toast(html, ms) {
     var d = document.createElement('div'); d.innerHTML = html; $toast.appendChild(d);
@@ -42,18 +49,27 @@
     else { where = st.name + (S.phase === 'end' ? '' : ' 궤도'); sub = S.day + '일째 · 태양에서 ' + st.au.toFixed(2) + ' AU'; }
     var h = '<div class="hrow"><button class="ibtn" id="hHome" aria-label="게임랜드로">⌂</button><div class="where">' + where + '<small>' + sub + '</small></div>' +
       '<button class="ibtn" id="hDex" aria-label="도감">📖</button><button class="ibtn" id="hSet" aria-label="설정">⚙</button></div><div class="res">';
+    var up = 0, down = 0;
     SV.RES.forEach(function (r) {
-      var v = S.res[r.k], low = v < 20, bump = lastRes && Math.round(lastRes[r.k]) !== Math.round(v);
-      h += '<div class="rc' + (low ? ' low' : '') + (bump ? ' bump' : '') + '" title="' + r.name + '"><i style="width:' + v + '%;background:' + r.col + '"></i><span>' + r.icon + ' ' + r.name + '</span><b>' + Math.round(v) + '</b></div>';
+      var v = S.res[r.k], lv = warnLevel(v), bump = lastRes && Math.round(lastRes[r.k]) !== Math.round(v);
+      if (lastRes) { var dv = Math.round(v) - Math.round(lastRes[r.k]); if (dv > 0) up += dv; else down -= dv; }
+      // 위험 경고음: 같은 자원은 15 이하로 처음 내려갈 때 한 번 (16 이상으로 올라가면 다시 준비)
+      if (lv === 2 && !warned[r.k]) { warned[r.k] = true; if (lastRes && SV.audio) SV.audio.warn(); }
+      else if (lv < 2) warned[r.k] = false;
+      h += '<div class="rc' + (lv === 2 ? ' danger' : lv === 1 ? ' caution' : '') + (bump ? ' bump' : '') + '" title="' + r.name + (lv === 2 ? ' 위험' : lv === 1 ? ' 주의' : '') + '"><i style="width:' + v + '%;background:' + r.col + '"></i><span>' + SV.icon(r.k, 14) + ' ' + r.name + '</span><b>' + Math.round(v) + (lv === 2 ? '<em class="ex">!</em>' : '') + '</b></div>';
     });
-    h += '<div class="rc" title="동면 캡슐 정비도"><i style="width:' + S.capsule + '%;background:#9b8cff"></i><span>🛏️ 캡슐</span><b>' + Math.round(S.capsule) + '</b></div></div>';
+    h += '<div class="rc" title="동면 캡슐 정비도"><i style="width:' + S.capsule + '%;background:#9b8cff"></i><span>' + SV.icon('capsule', 14) + ' 캡슐</span><b>' + Math.round(S.capsule) + '</b></div></div>';
     $hud.innerHTML = h;
+    if (SV.audio && lastRes) { if (up > down && up >= 1) SV.audio.gain(); else if (down > up && down >= 1) SV.audio.loss(); }
     lastRes = JSON.parse(JSON.stringify(S.res));
     document.getElementById('hHome').onclick = goHub;
     document.getElementById('hDex').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); dex(true); };
     document.getElementById('hSet').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); settings(); };
   }
   function goHub() { location.href = '../../index.html'; }
+  /** 자원 경고 단계: 0 보통 · 1 주의(30 이하) · 2 위험(15 이하) */
+  function warnLevel(v) { return v <= SV.WARN.danger ? 2 : v <= SV.WARN.caution ? 1 : 0; }
+  var warned = {};
 
   /* 키보드: 숫자 = 그 번호 버튼, Enter = 주 버튼 */
   function bindKeys() { /* 버튼마다 data-k 를 붙여 두면 main.js 가 처리 */ }
@@ -79,7 +95,7 @@
       '<button class="btn ' + (save ? '' : 'pri') + '" id="bNew" ' + (save ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
       '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
       '<button class="btn" id="bHub" data-esc style="justify-content:center;font-size:13px;background:transparent;border-color:transparent">⌂ 버기 게임랜드로</button></div>');
-    on('#bCont', function () { S = save; SV.S = S; lastRes = null; orbit(); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
+    on('#bCont', function () { loadSlot('save'); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
     on('#bNew', function () { if (!save) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
     on('#bDex', function () { dex(false); });
     on('#bSet', settings);
@@ -102,9 +118,16 @@
     setTimeout(function () { var b = w.querySelector('#cNo'); if (b) b.focus(); }, 0);
   }
 
+  /** 저장 칸 불러오기 (rng 다시 섞기·다시하기 횟수는 SV.Save 가 처리) */
+  function loadSlot(slot) {
+    var s = SV.Save.load(ST.raw, slot, (Math.random() * 4294967295) >>> 0);
+    if (!s) return title();
+    S = s; SV.S = S; lastRes = null; warned = {};
+    orbit();
+  }
   function newGame() {
-    S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null;
-    ST.clearSave();
+    S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null; warned = {};
+    SV.Save.clear(ST.raw);
     ST.addDex('earth', 1);
     intro();
   }
@@ -152,7 +175,10 @@
     // 출발
     var next = SV.STOPS[S.stop + 1];
     h += '<h3>다음 목적지</h3><button class="btn pri" id="bGo" data-primary data-k="' + (k++) + '"><span class="ic">🧭</span><span class="bd">' + next.name + '(으)로 출발<small>' + (next.km || auStr(next.legAU)) + ' · 약 ' + next.legDays + '일 · 태양에서 ' + next.au + ' AU</small></span></button>';
+    var pv = SV.Save.info(ST.raw).prev;
+    if (pv) h += '<button class="btn" id="bPrev" style="margin-top:6px"><span class="ic">↩</span><span class="bd">이전 궤도(' + SV.STOPS[pv.stop].name + ', ' + pv.day + '일째)로 돌아가기<small>여기 자원으로는 다음 길이 힘들 때</small></span></button>';
     var sheet = el('<div class="sheet glass">' + h + '</div>');
+    on('#bPrev', function () { askBox(SV.STOPS[pv.stop].name + ' 궤도 저장으로 돌아갈까요?<br><span class="sub">지금 궤도의 진행은 사라져요.</span>', '돌아가기', '그만두기', function () { loadSlot('prev'); toast('↩ ' + SV.STOPS[pv.stop].name + ' 궤도로 돌아왔어요'); }); });
     sheet.querySelectorAll('[data-a]').forEach(function (b) { b.addEventListener('click', function () { orbitAction(b.getAttribute('data-a')); }); });
     on('#bGo', departMenu);
   }
@@ -338,22 +364,34 @@
     travel();
   }
   function arrived() {
-    ST.setSave(S); ST.setBest(S.stop);
-    var st = SV.STOPS[S.stop];
+    var r = SV.Save.onArrive(ST.raw, S); ST.setBest(S.stop);
+    var st = SV.STOPS[S.stop], next = SV.STOPS[S.stop + 1];
     toast('🪐 ' + st.name + ' 도착! (' + S.day + '일째) · 저장했어요', 2600);
-    orbit();
+    if (r.ok || !next) return orbit();
+    // 막다른 저장 경고: 이번 궤도 작업을 다 해도 다음 길 예상 소모를 못 버팀
+    busy = false;
+    SV.scene = { kind: 'orbit', t0: now(), bodies: st.bodies };
+    if (SV.audio) SV.audio.crisis();
+    modal('<img class="pyo" style="width:64px;height:64px" src="assets/pyo/02-huh.png" alt=""><h2>⚠ 다음 길이 힘들어요</h2>' +
+      '<p>' + next.name + '까지 가는 동안 <b>' + r.short.map(function (k) { return SV.icon(k, 15) + ' ' + SV.RES_NAME[k]; }).join(', ') + '</b>이(가) 모자랄 것 같아요. 궤도 작업을 다 해도, 동면해도 부족해요 (사건 빼고 계산).</p>' +
+      (r.prev ? '<p class="sub">' + SV.STOPS[r.prev.stop].name + ' 궤도 저장을 남겨 두었어요. 거기서 다시 준비할 수 있어요.</p>' : '<p class="sub">보급 상자 항로·사건으로 채울 수도 있어요.</p>') +
+      '<button class="btn pri" data-primary data-k="1" id="mHere"><span class="ic">🛰️</span><span class="bd">여기서 해 볼게요</span></button>' +
+      (r.prev ? '<button class="btn" data-k="2" id="mPrev"><span class="ic">↩</span><span class="bd">이전 궤도(' + SV.STOPS[r.prev.stop].name + ')로 돌아가기<small>' + r.prev.day + '일째 상태 그대로 (사건은 새로 섞여요)</small></span></button>' : ''));
+    on('#mHere', orbit);
+    on('#mPrev', function () { loadSlot('prev'); toast('↩ ' + SV.STOPS[S.stop].name + ' 궤도로 돌아왔어요'); });
   }
 
   /* ───────── 위기 카드 ───────── */
   function eventCard(id, sleepWake, next) {
     busy = true;
     var c = Sim.findCard(id);
+    if (SV.audio) SV.audio.crisis();
     var h = '<img class="pyo" style="width:64px;height:64px" src="assets/pyo/01-surprised.png" alt="">' + (sleepWake ? '<span class="tag">💤 자는 동안 생긴 일</span>' : '<span class="tag" style="background:rgba(255,122,138,0.22);color:#ffc2cb">⚠ 위기</span>') +
       '<h2 style="margin-top:6px">' + c.icon + ' ' + c.title + '</h2><p>' + c.text + '</p>';
     c.opts.forEach(function (o, i) {
       var en = Sim.optEnabled(S, o), worst = o.fail ? Sim.worstFx(o) : null;
       h += '<button class="btn" data-o="' + i + '" data-k="' + (i + 1) + '"' + (en ? '' : ' disabled') + '><span class="kk">' + (i + 1) + '</span><span class="bd">' + o.t + (o.game ? ' <span class="tag">🎮 ' + gameName(o.game) + '</span>' : '') +
-        chips(o.fx) + (o.fail ? '<small>잘 못하면 최대: ' + chips(o.fail).replace(/<\/?div[^>]*>/g, '') + '</small>' : '') + (en ? '' : '<small>필요: ' + needStr(o.need) + '</small>') + '</span></button>';
+        chips(o.fx, '', true) + (o.fail ? '<small>잘 못하면 최대: ' + chips(o.fail, '', true).replace(/<\/?div[^>]*>/g, '') + '</small>' : '') + (en ? '' : '<small>필요: ' + needStr(o.need) + '</small>') + '</span></button>';
     });
     modal(h);
     $ui.querySelectorAll('[data-o]').forEach(function (b) {
@@ -391,6 +429,7 @@
     var from = S.travel ? S.travel.to - 1 : S.stop, before = JSON.parse(JSON.stringify(S.res));
     var r = Sim.sleep(S); if (!r) return;
     busy = true;
+    if (SV.audio) SV.audio.sleep();
     SV.scene = { kind: 'sleep', t0: now(), days: r.days, day0: S.day - r.days };
     hud(true);
     var to = SV.STOPS[S.travel ? S.travel.to : S.stop];
@@ -418,22 +457,31 @@
     busy = false;
     SV.scene = { kind: 'over', t0: now() };
     hud(true);
-    var E = SV.ENDINGS[S.cause] || SV.ENDINGS.hp, save = ST.getSave();
+    var E = SV.ENDINGS[S.cause] || SV.ENDINGS.hp;
     var reached = S.stop, st = SV.STOPS[reached], au = Sim.curAU(S);
     ST.setBest(reached);
+    // 죽음은 판마다 한 번만 센다 (도감·설정에서 돌아와 over() 가 다시 불려도)
+    if (!S.deathCounted) { S.deathCounted = true; lastDeath = SV.Save.onDeath(ST.raw); }
+    var dz = lastDeath || SV.Save.info(ST.raw), save = dz.save, prev = dz.prev, gone = dz.removed && dz.removed.length;
+    function retryBtn(slot, m, k, pri) {
+      return '<button class="btn' + (pri ? ' pri' : '') + '" data-k="' + k + '"' + (pri ? ' data-primary' : '') + ' id="bLoad' + slot + '" style="margin-top:8px"><span class="ic">' + (slot === 'save' ? '🛰️' : '↩') + '</span><span class="bd">' + (slot === 'save' ? '마지막' : '이전') + ' 궤도(' + SV.STOPS[m.stop].name + ')에서 다시<small>' + m.day + '일째 상태 · 사건은 새로 섞여요 · 다시하기 ' + m.left + '번 남음</small></span></button>';
+    }
     modal('<h2>' + E.title + '</h2><p>' + E.text + '</p><div class="why">' + E.why + '</div>' +
       '<table class="data"><tr><td>도착한 곳</td><td>' + st.name + (S.travel ? ' 다음 길 (태양에서 ' + au.toFixed(2) + ' AU)' : '') + '</td></tr><tr><td>항해 일수</td><td>' + S.day + '일</td></tr><tr><td>도감</td><td>' + Object.keys(ST.getDex()).length + '/12</td></tr><tr><td>동료</td><td>' + (S.crew.length ? S.crew.map(function (c) { return SV.CREW[c].name; }).join(', ') : '없음') + '</td></tr></table>' +
-      (save ? '<button class="btn pri" data-primary data-k="1" id="bLoad" style="margin-top:12px"><span class="ic">🛰️</span><span class="bd">마지막 궤도(' + SV.STOPS[save.stop].name + ')에서 다시<small>저장된 그때 상태 그대로</small></span></button>' : '') +
-      '<button class="btn' + (save ? '' : ' pri') + '" data-k="2"' + (save ? '' : ' data-primary') + ' id="bNew"><span class="ic">🚀</span><span class="bd">지구에서 새 항해</span></button>' +
+      (gone && !save && !prev ? '<div class="why" style="margin-top:10px">같은 저장으로 ' + SV.Save.MAX_RETRY + '번 다시 했어요. 저장을 지웠어요 — 지구에서 새 항해로 다시 준비해요! (도감·동료는 그대로 남아요)</div>' : '') +
+      (save ? retryBtn('save', save, 1, true) : '') + (prev ? retryBtn('prev', prev, save ? 4 : 1, !save) : '') +
+      '<button class="btn' + (save || prev ? '' : ' pri') + '" data-k="2"' + (save || prev ? '' : ' data-primary') + ' id="bNew" style="margin-top:8px"><span class="ic">🚀</span><span class="bd">지구에서 새 항해</span></button>' +
       '<button class="btn" data-k="3" data-esc id="bT"><span class="bd">처음 화면</span></button>');
-    on('#bLoad', function () { S = ST.getSave(); SV.S = S; lastRes = null; orbit(); });
+    on('#bLoadsave', function () { loadSlot('save'); });
+    on('#bLoadprev', function () { loadSlot('prev'); });
     on('#bNew', newGame);
     on('#bT', title);
   }
+  var lastDeath = null;
   function ending() {
     busy = false;
     SV.scene = { kind: 'end', t0: now() };
-    ST.addDex('helio', 1); ST.setBest(SV.STOPS.length - 1); ST.clearSave();
+    ST.addDex('helio', 1); ST.setBest(SV.STOPS.length - 1); SV.Save.clear(ST.raw);
     hud(true);
     modal('<img class="pyo" src="assets/pyo/05-congrats.png" alt=""><h2>🌌 태양권 끝 도착!</h2><p>버기는 ' + S.day + '일(약 ' + (S.day / 365).toFixed(1) + '년) 동안 약 120 AU를 날아, 태양의 바람이 끝나는 곳에 닿았어요.</p>' +
       '<div class="why">' + SV.BODIES.helio.fact + '</div>' +
@@ -481,10 +529,13 @@
   }
   function settings() {
     var sh = ST.getShake();
-    modal('<h2>⚙ 설정</h2><button class="btn" id="sShake" data-k="1"><span class="ic">📳</span><span class="bd">화면 흔들림: <b>' + (sh ? '켬 (약하게, 2px 이하)' : '끔') + '</b></span></button>' +
+    var mu = SV.audio ? SV.audio.isMuted() : true;
+    modal('<h2>⚙ 설정</h2><button class="btn" id="sShake" data-k="1"><span class="ic">📳</span><span class="bd">화면 흔들림: <b>' + (sh ? '켬 (약하게, 2px 이하)' : '끔') + '</b><small>끄면 경고 테두리도 움직이지 않고 색만 바뀌어요</small></span></button>' +
+      '<button class="btn" id="sSnd" data-k="3"><span class="ic">' + (mu ? '🔇' : '🔊') + '</span><span class="bd">소리: <b>' + (mu ? '끔' : '켬 (작게)') + '</b><small>M 키로도 켜고 꺼요</small></span></button>' +
       '<p class="sub">게임 속 날짜·거리는 버기 우주선(상상 속 빠른 엔진) 기준이에요. 행성 자료는 NASA 행성 자료표에서 가져왔어요.</p>' +
       '<button class="btn pri" data-primary data-esc data-k="2" id="sOk"><span class="bd">닫기</span></button>');
-    on('#sShake', function () { ST.setShake(!sh); SV.fx.on = !sh; if (!sh) SV.fx.shake(2); settings(); });
+    on('#sShake', function () { ST.setShake(!sh); SV.fx.on = !sh; document.body.classList.toggle('calm', sh); if (!sh) SV.fx.shake(2); settings(); });
+    on('#sSnd', function () { if (SV.audio) SV.audio.toggleMute(); settings(); });
     on('#sOk', function () { if (SV.scene.kind === 'title' || !S) title(); else resume(); });
   }
 
