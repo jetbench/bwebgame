@@ -6,9 +6,9 @@ window.BUGGI_GAMES = [
     status: 'live',
     title: '버기 스카이 레이드',
     titleEn: 'Buggi Sky Raid',
-    desc: '버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘아라! 보스 부위를 부숴 무기를 빼앗고, 탄을 스쳐 연어 폭탄을. 12스테이지와 표하슬핑 도감.',
-    tags: ['종스크롤 슈팅', '보스전', '12스테이지', '한 손 드래그'],
-    version: 'v0.1',
+    desc: '버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘아라! 보스 부위를 부숴 무기를 빼앗고, 탄을 스쳐 연어 폭탄을. 12스테이지와 표하슬핑 도감, 매일 바뀌는 「오늘의 비행」.',
+    tags: ['종스크롤 슈팅', '보스전', '12스테이지', '오늘의 비행'],
+    version: 'v0.2',
     playtime: '스테이지당 약 3분',
     href: 'games/01-sky-raid/index.html',
     preview: 'sky-raid'

@@ -46,6 +46,8 @@
   .modalwrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 70px 10px 10px; background: rgba(3,6,20,0.45); }
   .modal { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; padding: 16px; animation: pop .25s cubic-bezier(.2,1.4,.4,1); }
   @keyframes pop { from { transform: scale(.92); opacity: 0; } }
+  /* 자동 일시정지 덮개 (탭 숨김·창 blur): 모든 입력을 막는다 */
+  .pausewrap { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(3,6,20,0.72); }
   h2 { margin: 0 0 6px; font-size: 19px; font-weight: 900; letter-spacing: -0.01em; }
   h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 900; color: var(--sub); letter-spacing: .02em; }
   p { margin: 6px 0; font-size: 14px; line-height: 1.5; font-weight: 600; }

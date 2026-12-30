@@ -47,7 +47,7 @@
     this.pb = new Pool(C.pool.pbul, function () { return { x: 0, y: 0, vx: 0, vy: 0, dmg: 1, kind: 0, w: 2, h: 12, pierce: false, hits: [], tgt: null, tgtT: 0, sp: 0, col: 0, splash: 0 }; });
     this.eb = new Pool(C.pool.ebul, function () { return { x: 0, y: 0, vx: 0, vy: 0, r: 5, col: 0, shape: 0, age: 0, grazed: false, acc: 0, max: 0, home: 0, turn: 0, src: '', srcAge: 9 }; });
     this.en = new Pool(C.pool.enemy, function () { return { id: 0, type: '', x: 0, y: 0, x0: 0, y0: 0, vx: 0, vy: 0, hp: 1, max: 1, r: 10, age: 0, mode: 0, mt: 0, stopY: 0, dir: 1, fireT: 0, drop: null, hitT: 0, score: 0 }; });
-    this.it = new Pool(C.pool.item, function () { return { x: 0, y: 0, vy: 0, kind: '', sub: '', age: 0, x0: 0 }; });
+    this.it = new Pool(C.pool.item, function () { return { x: 0, y: 0, vy: 0, kind: '', sub: '', age: 0, x0: 0, sp: 0 }; });
     this.events = [];
     this.tele = [];
     this.pending = [];
@@ -69,15 +69,17 @@
 
   Wp.newStats = function () {
     return { hits: {}, hitCount: 0, newSpawnHits: 0, youngBulletHits: 0, ebulPeak: 0, ebulDrop: 0, spawnViolations: 0,
-      grazes: 0, bombs: 0, salmon: 0, reachMid: -1, reachBoss: -1, clearT: -1, firstKill: -1, firstPower: -1, kills: 0, midT: -1, bossT: -1 };
+      grazes: 0, bombs: 0, salmon: 0, steals: 0, firstSteal: -1, firstBreak: -1, reachMid: -1, reachBoss: -1, clearT: -1, firstKill: -1, firstPower: -1, kills: 0, midT: -1, bossT: -1 };
   };
 
   Wp.ev = function (type, x, y, a, b) { if (this.events.length < 200) this.events.push({ type: type, x: x || 0, y: y || 0, a: a, b: b }); };
 
-  /** 스테이지 시작. carry: 이어 가는 상태 (하트·폭탄·무기·점수) — 없으면 새 판 기본값 */
-  Wp.startStage = function (no, carry) {
-    var st = G.STAGES[no - 1];
-    this.stage = st; this.no = no;
+  /** 스테이지 시작. carry: 이어 가는 상태 (하트·폭탄·무기·점수·강탈 수) — 없으면 새 판 기본값.
+   *  stageObj: 정해 둔 스테이지 대신 쓸 것 (오늘의 비행). no 는 그 스테이지의 (가상) 번호 */
+  Wp.startStage = function (no, carry, stageObj) {
+    var st = stageObj || G.STAGES[no - 1];
+    no = st.no;
+    this.stage = st; this.no = no; this.daily = !!st.daily;
     this.diff = st.diff;
     this.pb.clear(); this.eb.clear(); this.en.clear(); this.it.clear();
     this.tele.length = 0; this.pending.length = 0; this.zaps.length = 0;
@@ -89,16 +91,19 @@
     // carry 에 하트가 없으면 (스테이지 선택·재시작) 스테이지 기본 장비. 같은 판 이어하기는 carry 그대로
     var def = World.stageDefaults(no);
     carry = carry || {};
-    if (!carry.hearts) carry = { hearts: def.hearts, bombs: def.bombs, wcol: def.wcol, wlv: def.wlv, score: carry.score || 0 };
+    if (!carry.hearts) carry = { hearts: def.hearts, bombs: def.bombs, wcol: def.wcol, wlv: def.wlv, score: carry.score || 0, steals: carry.steals || 0 };
     this.startScore = carry.score || 0;
+    this.startSteals = carry.steals || 0;
     var p = this.player = {
       x: SW / 2, y: PC.startY, hearts: carry.hearts, bombs: carry.bombs != null ? carry.bombs : PC.bombs,
       wcol: carry.wcol || 'base', wlv: carry.wlv || 1, inv: 1.0, fireT: 0, wingT: 0, subT: 0, sub: null,
-      gauge: 0, hits: 0, score: carry.score || 0, bombCd: 0, sawA: 0, moving: 0, vx: 0
+      gauge: 0, hits: 0, score: carry.score || 0, steals: carry.steals || 0, bombCd: 0, sawA: 0, moving: 0, vx: 0
     };
     this.wings = [{ x: p.x - 34, y: p.y + 14 }, { x: p.x + 34, y: p.y + 14 }];
     this.ev('stageStart', 0, 0, no);
   };
+  /** 오늘의 비행: 이 세계의 시드로 스테이지 하나를 엮어 시작 (같은 시드 = 같은 맵) */
+  Wp.startDaily = function (carry) { this.startStage(0, carry || null, G.makeDailyStage(this.seed)); };
 
   /* ───────── 적 탄 ───────── */
   Wp.eshot = function (x, y, ang, sp, col, shape, src, srcAge) {
@@ -266,6 +271,7 @@
       q.alive = false;
       var x = b.x + q.dx, y = b.y + q.dy;
       this.player.score += 3000;
+      if (this.stats.firstBreak < 0) this.stats.firstBreak = this.time;
       this.spawnItem('part', x, y, q.steal);
       this.ev('partBreak', x, y, q.name, q.steal);
       // 부위 파괴는 몸통에도 조금
@@ -293,14 +299,16 @@
   Wp.spawnItem = function (kind, x, y, sub) {
     var it = this.it.get();
     if (!it) return;
-    it.kind = kind; it.sub = kind === 'part' ? sub : kind; it.x = it.x0 = clamp(x, 20, SW - 20); it.y = y; it.vy = -30; it.age = 0;
+    it.kind = kind; it.sub = kind === 'part' ? sub : kind; it.x = it.x0 = clamp(x, 20, SW - 20); it.y = y; it.vy = -30; it.age = 0; it.sp = 0;
   };
 
   Wp.pickItem = function (it) {
     var p = this.player;
     if (it.kind === 'part') {
       p.sub = it.sub; p.subT = 0;
-      this.ev('pickSub', it.x, it.y, it.sub);
+      p.steals++; this.stats.steals++;
+      if (this.stats.firstSteal < 0) this.stats.firstSteal = this.time;
+      this.ev('pickSub', p.x, p.y, it.sub);
     } else {
       if (this.stats.firstPower < 0) this.stats.firstPower = this.time;
       if (p.wcol === it.kind) {
@@ -567,7 +575,7 @@
   /** 다음 스테이지로 가져갈 것 */
   Wp.carry = function () {
     var p = this.player;
-    return { hearts: p.hearts, bombs: p.bombs, wcol: p.wcol, wlv: p.wlv, score: p.score };
+    return { hearts: p.hearts, bombs: p.bombs, wcol: p.wcol, wlv: p.wlv, score: p.score, steals: p.steals };
   };
 
   Wp.updSaw = function (dt) {
@@ -748,6 +756,16 @@
       var it = a[i];
       if (!it.on) continue;
       it.age += dt;
+      // 강탈 부품: 잠깐 떠올랐다가 버기에게 날아와 붙는다 (줍지 않아도 됨)
+      if (it.kind === 'part') {
+        var SC = C.steal;
+        if (it.age < SC.hover) { it.y -= 40 * dt; continue; }
+        it.sp = Math.min(SC.flyMax, it.sp + SC.flyAcc * dt);
+        var fx = p.x - it.x, fy = p.y - it.y, fd = Math.hypot(fx, fy) || 1, mv = it.sp * dt;
+        if (fd <= mv + 10 || this.state === 'over') { if (this.state !== 'over') this.pickItem(it); this.it.free(it); continue; }
+        it.x += fx / fd * mv; it.y += fy / fd * mv;
+        continue;
+      }
       // 무기 아이템은 1.6초마다 색이 바뀐다 (빨강→파랑→초록): 원하는 색일 때 먹기
       if (it.kind !== 'part') { var ci = (COLS.indexOf(it.sub) + Math.floor(it.age / 1.6)) % 3; it.kind = COLS[ci]; }
       it.vy = Math.min(125, it.vy + 170 * dt);

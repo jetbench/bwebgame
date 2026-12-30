@@ -20,15 +20,18 @@
     setBest: function (n) { n = Math.floor(Number(n)); return isFinite(n) && n >= 0 ? rawSet(K.best, n) : false; },
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
-    /** 흔들림 0 끔 / 1 켬. 저장값이 없으면 prefers-reduced-motion → 끔, 아니면 켬 */
+    /** 흔들림 0 끔 / 1 켬. 저장값은 규약대로 'on'/'off' (v0.1 의 '1'/'0' 은 읽을 때 옮겨 적는다).
+     *  저장값이 없으면 prefers-reduced-motion → 끔, 아니면 켬 */
     getShake: function () {
       var v = rawGet(K.shake);
-      if (v === '0') return 0;
-      if (v === '1') return 1;
+      if (v === '1') { rawSet(K.shake, 'on'); v = 'on'; }
+      else if (v === '0') { rawSet(K.shake, 'off'); v = 'off'; }
+      if (v === 'off') return 0;
+      if (v === 'on') return 1;
       try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; } catch (e) { /* 무시 */ }
       return 1;
     },
-    setShake: function (m) { return rawSet(K.shake, m ? '1' : '0'); },
+    setShake: function (m) { return rawSet(K.shake, m ? 'on' : 'off'); },
     /** 깬 가장 높은 스테이지 번호 (0 = 아직 없음) */
     getCleared: function () { return Math.min(G.CONFIG.stageCount, getInt(K.cleared, 100)); },
     setCleared: function (n) { return rawSet(K.cleared, Math.max(0, Math.min(G.CONFIG.stageCount, n | 0))); },
@@ -43,6 +46,17 @@
       return out;
     },
     setCards: function (a) { try { return rawSet(K.cards, JSON.stringify(a.map(function (v) { return v ? 1 : 0; }))); } catch (e) { return false; } },
+    getMilestone: function () { var n = getInt(K.milestone, 13); return n; },
+    setMilestone: function (n) { return rawSet(K.milestone, n | 0); },
+    /** 오늘의 비행 기록: 날짜가 다르면 새 날 (best 0, tries 0) */
+    getDaily: function (date) {
+      try {
+        var o = JSON.parse(rawGet(K.daily) || 'null');
+        if (o && o.date === date) return { date: date, best: Math.max(0, Math.floor(Number(o.best)) || 0), tries: Math.max(0, Math.floor(Number(o.tries)) || 0) };
+      } catch (e) { /* 깨진 값 → 새 날 */ }
+      return { date: date, best: 0, tries: 0 };
+    },
+    setDaily: function (o) { try { return rawSet(K.daily, JSON.stringify({ date: o.date, best: o.best | 0, tries: o.tries | 0 })); } catch (e) { return false; } },
     getFlag: function (k) { return rawGet(K[k]) === '1'; },
     setFlag: function (k, v) { return rawSet(K[k], v ? '1' : '0'); }
   };

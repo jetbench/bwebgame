@@ -11,6 +11,47 @@
     shake: function (a) { if (!this.on) return; this.amp = Math.min(2, Math.max(this.amp, a || 1.5)); }
   };
 
+  /* 게임 시계: 일시정지 동안 멈춘다. 사건·동면·스캔·탐험·미니게임 타이머는 setTimeout 대신 이것을 쓴다 */
+  SV.paused = false; SV.clock = 0;
+  var timers = [];
+  /** sec 초(게임 시계) 뒤 fn 한 번. 돌려받은 함수를 부르면 취소 */
+  SV.after = function (sec, fn) { var tm = { at: SV.clock + sec, fn: fn, every: 0 }; timers.push(tm); return function () { tm.dead = true; }; };
+  /** sec 초마다 fn (fn 이 true 를 돌려주거나 취소하면 멈춤) */
+  SV.every = function (sec, fn) { var tm = { at: SV.clock + sec, fn: fn, every: sec }; timers.push(tm); return function () { tm.dead = true; }; };
+  function runTimers() {
+    for (var i = 0; i < timers.length; i++) {
+      var tm = timers[i];
+      if (tm.dead || SV.clock < tm.at) continue;
+      var stop = false;
+      try { stop = tm.fn() === true; } catch (e) { if (window.console) console.error(e); stop = true; }
+      if (tm.every && !stop && !tm.dead) tm.at += tm.every; else tm.dead = true;
+    }
+    timers = timers.filter(function (x) { return !x.dead; });
+  }
+
+  /* 자동 일시정지 (탭 숨김·창 blur): 입력·게임 시계를 멈추고 덮개를 띄운다. 첫 화면(타이틀)은 멈출 것이 없어 그대로 */
+  var $pause = null;
+  SV.pause = function () {
+    held = {}; sync(); inp.pointer = false;
+    if (SV.paused || !SV.scene || SV.scene.kind === 'title') return;
+    SV.paused = true;
+    $pause = document.createElement('div');
+    $pause.className = 'pausewrap';
+    $pause.setAttribute('role', 'dialog'); $pause.setAttribute('aria-label', '일시정지');
+    $pause.innerHTML = '<div class="modal glass" style="max-width:320px;text-align:center"><h2>⏸ 일시정지</h2><p class="sub">다른 창을 보는 동안 항해·사건·탐험 시간이 멈춰 있었어요.</p>' +
+      '<button class="btn pri" id="pzGo" style="justify-content:center"><span class="bd" style="flex:none">계속하기</span></button>' +
+      '<button class="btn" id="pzHub" style="justify-content:center"><span class="bd" style="flex:none">⌂ 버기 게임랜드로</span></button></div>';
+    document.body.appendChild($pause);
+    $pause.querySelector('#pzGo').addEventListener('click', SV.resumeGame);
+    $pause.querySelector('#pzHub').addEventListener('click', function () { location.href = '../../index.html'; });
+  };
+  SV.resumeGame = function () {
+    if (!SV.paused) return;
+    SV.paused = false; if ($pause) { $pause.remove(); $pause = null; }
+    last = performance.now();
+  };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) SV.pause(); });
+
   function resize() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
     W = window.innerWidth; H = window.innerHeight;
@@ -29,6 +70,7 @@
   }
   window.addEventListener('keydown', function (e) {
     var k = e.code;
+    if (SV.paused) { if (!e.repeat && (k === 'Enter' || k === 'Space' || k === 'Escape')) SV.resumeGame(); e.preventDefault(); return; }
     if (SV.uiKey && !e.repeat && SV.uiKey(e.key)) { e.preventDefault(); return; }
     held[k] = true; sync();
     if (k === 'Space' && !e.repeat) inp.action = true;
@@ -37,7 +79,7 @@
     if (k === 'Space' || k.indexOf('Arrow') === 0) e.preventDefault();
   });
   window.addEventListener('keyup', function (e) { held[e.code] = false; sync(); });
-  window.addEventListener('blur', function () { held = {}; sync(); });
+  window.addEventListener('blur', function () { held = {}; sync(); SV.pause(); });
   cv.addEventListener('pointerdown', function (e) { inp.tap = true; inp.pointer = true; inp.px = e.clientX; inp.py = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ } });
   cv.addEventListener('pointermove', function (e) { if (inp.pointer) { inp.px = e.clientX; inp.py = e.clientY; } });
   cv.addEventListener('pointerup', function () { inp.pointer = false; });
@@ -108,8 +150,13 @@
     var dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
     var t = nowMs / 1000;
     var sc = SV.scene;
-    if (sc.kind === 'explore') SV.explore.update(dt, inp);
-    if (sc.kind === 'mini') SV.mini.update(dt, inp, W, H);
+    if (!SV.paused) {
+      SV.clock += dt;
+      runTimers();
+      sc = SV.scene;
+      if (sc.kind === 'explore') SV.explore.update(dt, inp);
+      if (sc.kind === 'mini') SV.mini.update(dt, inp, W, H);
+    }
     inp.tap = false; inp.action = false; inp.back = false; inp.key = 0;
 
     var fx = SV.fx; fx.ph += dt * 9 * Math.PI * 2; fx.amp *= Math.exp(-dt / 0.12); if (fx.amp < 0.05) fx.amp = 0;

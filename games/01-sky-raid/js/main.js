@@ -1,5 +1,6 @@
-/* 메인: 화면 단계, 입력, 1/60 고정 스텝 루프, 이벤트 → 소리·손맛, 저장(진행·도감·최고 점수).
+/* 메인: 화면 단계, 입력, 1/60 고정 스텝 루프, 이벤트 → 소리·손맛, 저장(진행·도감·최고 점수·오늘의 비행).
  * 주소 옵션: ?stage=N (바로 시작, 깬 스테이지+1 까지만) ?seed=N
+ *   개발 주소만: ?daily=YYYY-MM-DD (그 날짜의 오늘의 비행) ?share=dl (공유: 다운로드·길게 눌러 저장 길로 강제)
  * 개발용 (localhost·127.0.0.1·file:// 에서만, 운영 주소에서는 무시): ?bot=1|2|3 (봇이 조종) ?debug=1 (치트 키: C 클리어, B 보스로, U 모두 열기) */
 (function () {
   'use strict';
@@ -33,21 +34,38 @@
     cleared: S.getCleared(), cards: S.getCards(), best: S.getBest(),
     ribbon: null, bannerT: 0, result: null, overT: 0, nextT: 0, complete: null, over: null,
     showDot: false, bot: DEV && params.bot ? new G.Bot(Math.max(1, Math.min(3, intParam(params.bot) || 2)), 99) : null,
-    debug: DEV && params.debug === '1', dev: DEV, fps: 60, frames: 0, fpsT: 0, minFps: 99, lastStageStart: 0
+    debug: DEV && params.debug === '1', dev: DEV, fps: 60, frames: 0, fpsT: 0, minFps: 99, lastStageStart: 0,
+    mode: 'normal', daily: null, milestone: null
   };
   G.game = game;
+  game.dailyInfo = function () { return dailyInfo(); };
   G.fx.setShake(S.getShake());
 
   function seed() { var s = intParam(params.seed); return s != null ? (s >>> 0) : ((Date.now() ^ (Math.random() * 1e9)) >>> 0); }
   /** 시작할 수 있는 가장 높은 스테이지: 깬 스테이지 + 1 */
   function maxStage() { return Math.min(C.stageCount, game.cleared + 1); }
 
-  function startStage(no, carry) {
+  /** 오늘 날짜 (KST). 개발 주소에서는 ?daily=YYYY-MM-DD 로 바꿔 볼 수 있다 */
+  function dailyDate() { var q = DEV && params.daily; return q && /^\d{4}-\d\d-\d\d$/.test(q) ? q : G.daily.today(); }
+  /** 타이틀에 보일 오늘 기록 (날짜가 바뀌면 새 기록) */
+  function dailyInfo() { var d = dailyDate(); if (!game.daily || game.daily.date !== d) game.daily = S.getDaily(d); return game.daily; }
+
+  function startStage(no, carry, daily) {
     G.fx.reset();
-    game.world = new G.World(seed());
-    game.world.startStage(no, carry || null);
+    if (daily) {
+      var rec = S.getDaily(dailyDate());           // 다른 탭에서 바뀐 것도 반영
+      rec.tries++; S.setDaily(rec); game.daily = rec;
+      game.world = new G.World(G.daily.seedFor(rec.date));
+      game.world.startDaily(null);
+      game.mode = 'daily';
+    } else {
+      game.world = new G.World(seed());
+      game.world.startStage(no, carry || null);
+      game.mode = 'normal';
+    }
     game.world.holdResult = true;   // 결과 화면은 탭해야 넘어간다
-    game.screen = 'play'; game.paused = false; game.ribbon = null; game.bannerT = 2.4; game.result = null; game.overT = 0; game.over = null; game.complete = null;
+    game.screen = 'play'; game.paused = false; game.ribbon = null; game.bannerT = 2.4; game.result = null; game.overT = 0; game.over = null; game.complete = null; game.milestone = null;
+    G.share.reset();
     game.lastStageStart = performance.now();
     G.input.releaseAll();
     if (game.bot) game.bot = new G.Bot(game.bot.tier, 99);
@@ -55,11 +73,22 @@
   /** 게임오버 → 같은 스테이지 처음부터, 그 스테이지 기본 장비 (점수는 스테이지 시작 때로) */
   function retry() {
     var w = game.world;
-    startStage(w.no, { score: w.startScore });
+    if (w.daily) { startStage(0, null, true); return; }   // 오늘의 비행은 같은 맵 처음부터 (시도 +1)
+    startStage(w.no, { score: w.startScore, steals: w.startSteals });
   }
+  function startDaily() { startStage(0, null, true); }
   function toTitle() { game.screen = 'title'; game.world = null; game.paused = false; G.fx.reset(); }
   function goHome() { location.href = '../../index.html'; }
-  function saveBest() { var sc = game.world ? game.world.player.score : 0; if (sc > game.best) { game.best = sc; S.setBest(sc); } }
+  function saveBest() {
+    var w = game.world, sc = w ? w.player.score : 0;
+    if (w && w.daily) {   // 오늘의 비행 점수는 오늘 기록에만 (일반 최고 점수와 따로)
+      var rec = S.getDaily(game.daily ? game.daily.date : dailyDate());
+      if (sc > rec.best) { rec.best = sc; S.setDaily(rec); }
+      game.daily = rec;
+      return;
+    }
+    if (sc > game.best) { game.best = sc; S.setBest(sc); }
+  }
   function toggleShake() { var on = G.fx.shakeOn ? 0 : 1; G.fx.setShake(on); S.setShake(on); }
 
   /* ───────── 이벤트 → 손맛·소리 ───────── */
@@ -72,10 +101,12 @@
         case 'hit': au.tok(); if (Math.random() < 0.3) fx.sparks(e.x, e.y, '#fff', 2); break;
         case 'hitBoss': au.tok(); if (Math.random() < 0.25) fx.sparks(e.x, e.y, P.gold, 2); break;
         case 'kill': au.pop(); fx.whiteFlash(e.x, e.y, (e.b || 12) + 2, 2); fx.gears(e.x, e.y, 4, P.metal, 140); break;
-        case 'partBreak':
-          au.crack(); fx.stop(0.05); fx.gears(e.x, e.y, 12, P.gold, 220); fx.ring(e.x, e.y, 6, 60, 0.4, '#fff', 4);
-          fx.popup(e.x, e.y - 20, e.a + ' 파괴!', P.gold, 15); break;
-        case 'pickSub': au.item(4); fx.popup(e.x, e.y - 24, G.World.SUB_NAMES[e.a] + ' 장착!', P.gold, 15); fx.ring(e.x, e.y, 6, 40, 0.3, P.gold, 3); break;
+        case 'partBreak':   // 부품 강탈: 히트스톱 → 「강탈!」 도장 쾅 → 부품이 버기에게 날아옴 (world 가 날림)
+          au.crack(); au.stamp(); fx.stop(C.steal.hitStop); fx.shake(1.5);
+          fx.gears(e.x, e.y, 12, P.gold, 220); fx.ring(e.x, e.y, 6, 60, 0.4, '#fff', 4);
+          fx.stamp(e.x, e.y - 8, C.steal.stampLife);
+          fx.popup(e.x, e.y + 34, e.a + ' 파괴!', P.gold, 13); break;
+        case 'pickSub': au.attach(); fx.popup(e.x, e.y - 30, G.World.SUB_NAMES[e.a] + ' 장착!', P.gold, 15); fx.ring(e.x, e.y, 8, 46, 0.35, P.gold, 4); fx.sparks(e.x, e.y, P.gold, 8); break;
         case 'pickWeapon': au.item(1); fx.popup(e.x, e.y - 24, CNAME[e.a], '#fff', 15); fx.ring(e.x, e.y, 6, 36, 0.3, '#fff', 3); break;
         case 'levelUp': au.item(e.a); fx.popup(e.x, e.y - 24, e.a >= 3 && e.a === 3 ? 'Lv3 윙맨 합류!' : 'Lv' + e.a + '!', '#fff', 16); fx.ring(e.x, e.y, 6, 40, 0.3, P.gold, 3); break;
         case 'maxBonus': au.item(2); fx.popup(e.x, e.y - 24, '최대! +5000', P.gold, 14); break;
@@ -103,36 +134,68 @@
   /** 실패 화면 정보 한 줄 (보상 아님): 도달한 보스 남은 HP %, 이 스테이지 카드 실루엣 */
   function onOver(w) {
     var lb = w.lastBoss;
-    game.over = { boss: lb ? lb.name : null, role: lb ? lb.role : null, hpPct: lb ? Math.max(1, Math.ceil(lb.hp / lb.max * 100)) : 0, card: w.no - 1, got: !!game.cards[w.no - 1] };
+    game.over = { boss: lb ? lb.name : null, role: lb ? lb.role : null, hpPct: lb ? Math.max(1, Math.ceil(lb.hp / lb.max * 100)) : 0, next: nextCard() };
+  }
+  /** 다음에 얻을 카드 (아직 없는 가장 앞 번호, 없으면 -1): 결과·실패 화면 정보 한 줄 (보상 아님) */
+  function nextCard() { for (var i = 0; i < game.cards.length; i++) if (!game.cards[i]) return i; return -1; }
+  /** 공유 카드에 넣을 값 (맵·적 배치는 넣지 않음) */
+  function shareInfo() {
+    var w = game.world;
+    return { daily: !!w.daily, date: w.daily && game.daily ? game.daily.date : G.daily.today(), stage: w.no, clear: game.screen === 'play',
+      score: w.player.score, steals: w.player.steals, dex: game.cards.filter(Boolean).length };
   }
   /* 도감 카드는 첫 클리어 때만. 결과 → (12장째면) 카드 뒤집기 끝 → 0.6초 → 완성 화면(탭해서 닫기) → 엔딩 */
   var FLIP_START = 0.5, FLIP_LEN = 1.2, COMPLETE_DELAY = 0.6;
   function onResult(w) {
     G.audio.win();
+    G.fx.clearStamps();          // 강탈 도장은 결과 화면 전에 끝 (연출 겹침 없음)
     game.cards = S.getCards();   // 다른 탭에서 바뀐 것도 반영
-    var idx = w.no - 1, newCard = -1;
-    if (!game.cards[idx]) { game.cards[idx] = true; S.setCards(game.cards); newCard = idx; setTimeout(function () { G.audio.flip(); }, FLIP_START * 1000); }
-    if (w.no > game.cleared) { game.cleared = w.no; S.setCleared(w.no); }
-    var completeNow = newCard >= 0 && game.cards.every(Boolean) && !S.getFlag('complete');
-    game.result = { hits: w.player.hits, newCard: newCard, card: idx, heartFull: !!w.heartFull, completeNow: completeNow };
+    var idx = w.no - 1, newCard = -1, milestoneNow = 0, completeNow = false;
+    if (!w.daily) {              // 오늘의 비행은 도감·진행에 손대지 않는다
+      if (!game.cards[idx]) { game.cards[idx] = true; S.setCards(game.cards); newCard = idx; setTimeout(function () { G.audio.flip(); }, FLIP_START * 1000); }
+      if (w.no > game.cleared) { game.cleared = w.no; S.setCleared(w.no); }
+      var got = game.cards.filter(Boolean).length;
+      completeNow = newCard >= 0 && got === C.stageCount && !S.getFlag('complete');
+      // 4장·8장째: 12장 완성과 겹치지 않는다 (장 수가 다름). 한 번 본 단계는 다시 안 띄움
+      if (newCard >= 0 && C.milestones.indexOf(got) >= 0 && S.getMilestone() < got) milestoneNow = got;
+    }
+    game.result = { hits: w.player.hits, newCard: newCard, card: idx, heartFull: !!w.heartFull, completeNow: completeNow, milestoneNow: milestoneNow, next: nextCard(), daily: !!w.daily };
     G.fx.confetti(SW / 2, SH * 0.3, 40);
     saveBest();
   }
   /** 결과 화면을 넘길 수 있는 시각 (카드 뒤집기가 끝난 뒤) */
   function resultReadyT() { return game.result && game.result.newCard >= 0 ? FLIP_START + FLIP_LEN : 0.8; }
+  var MILESTONE_MIN = 1.4;
   function updateResult(w, real) {
     var r = game.result; if (!r || w.state !== 'result') return;
-    if (r.completeNow && !game.complete && w.stateT >= FLIP_START + FLIP_LEN + COMPLETE_DELAY) {
+    var showAt = FLIP_START + FLIP_LEN + COMPLETE_DELAY;   // 카드 뒤집기가 다 끝난 뒤
+    if (r.completeNow && !game.complete && w.stateT >= showAt) {
       S.setFlag('complete', true);
       game.complete = { t: 0 };
       G.fx.confetti(SW / 2, 200, 60); G.audio.win();
     }
+    if (r.milestoneNow && !game.milestone && w.stateT >= showAt) {
+      S.setMilestone(r.milestoneNow);
+      game.milestone = { t: 0, n: r.milestoneNow, next: r.next };
+      G.fx.confetti(SW / 2, 160, 36); G.audio.milestone();
+    }
     if (game.complete) game.complete.t += real;
-    if (game.bot && !r.completeNow && w.stateT >= 3) w.continueResult();
+    if (game.milestone) {
+      game.milestone.t += real;
+      if (game.bot && game.milestone.t >= 2) { game.milestone = null; r.milestoneNow = 0; }
+    }
+    if (game.bot && !r.completeNow && !r.milestoneNow && w.stateT >= 3) w.continueResult();
   }
   /** 결과 화면 탭 */
-  function tapResult(w) {
+  function tapResult(w, p) {
     var r = game.result; if (!r) return;
+    if (game.milestone) {
+      if (game.milestone.t < MILESTONE_MIN) return;
+      game.milestone = null; r.milestoneNow = 0;    // 닫으면 결과 화면으로 (한 번 더 탭하면 계속)
+      return;
+    }
+    if (r.milestoneNow) return;                      // 중간 연출이 곧 뜬다
+    if (p && !r.completeNow && !game.complete && w.stateT >= resultReadyT() && R.inRect(p, UI.rShare)) { G.share.open(shareInfo(), params.share === 'dl' && DEV); return; }
     if (game.complete) {
       if (game.complete.t < COMPLETE_MIN) return;   // 12장이 다 튀어나온 뒤에 닫힘
       game.complete = null; r.completeNow = false;
@@ -145,6 +208,7 @@
   var COMPLETE_MIN = 12 * 0.15 + 0.9;
   function onStageDone(w) {
     saveBest();
+    if (w.daily) { toTitle(); return; }               // 오늘의 비행은 한 판: 타이틀로
     if (w.no >= C.stageCount) { game.screen = 'ending'; return; }
     game.screen = 'next'; game.nextT = 3;
   }
@@ -157,6 +221,7 @@
     switch (game.screen) {
       case 'title':
         if (R.inRect(p, UI.tStart)) { G.audio.click(); startStage(maxStage()); }
+        else if (R.inRect(p, UI.tDaily)) { G.audio.click(); startDaily(); }
         else if (R.inRect(p, UI.tSelect)) { G.audio.click(); game.screen = 'select'; }
         else if (R.inRect(p, UI.tDex)) { G.audio.click(); game.screen = 'dex'; }
         else if (R.inRect(p, UI.tSound)) { G.audio.toggleMute(); G.audio.click(); }
@@ -173,6 +238,7 @@
       case 'over':
         if (game.overT < 0.25) return;
         if (R.inRect(p, UI.oTitle)) { toTitle(); return; }
+        if (R.inRect(p, UI.oShare)) { G.share.open(shareInfo(), params.share === 'dl' && DEV); return; }
         retry(); return;   // 어디를 눌러도 바로 다시 (1탭)
       case 'next':
         if (R.inRect(p, UI.nSelect)) { game.screen = 'select'; game.world = null; return; }
@@ -183,7 +249,7 @@
         else if (R.inRect(p, UI.eTitle)) toTitle();
         return;
       case 'play':
-        if (game.world && game.world.state === 'result' && !game.paused) { tapResult(game.world); return; }
+        if (game.world && game.world.state === 'result' && !game.paused) { tapResult(game.world, p); return; }
         if (game.paused) {
           if (R.inRect(p, UI.pResume)) game.paused = false;
           else if (R.inRect(p, UI.pRestart)) { game.paused = false; retry(); }
@@ -214,6 +280,7 @@
 
   function processQueue() {
     var q = G.input.drain();
+    if (G.share.isOpen()) { if (q.some(function (e) { return e.type === 'pause'; })) G.share.close(); return; }   // 공유 창이 열려 있으면 게임 입력 막음
     for (var i = 0; i < q.length; i++) {
       var e = q[i];
       if (e.type === 'down' || e.type === 'down2') {
@@ -249,8 +316,20 @@
       if (role === 'mid') { w.seg = 'w1'; w.segT = w.stage.midAt - 0.01; }
       else { if (w.boss) w.boss = null; w.seg = 'w2'; w.segT = w.stage.bossAt - 0.01; }
     },
+    /** 보스 부위 하나를 바로 부숨 (강탈 연출 확인) */
+    breakPart: function () {
+      var w = game.world, b = w && w.boss; if (!b || b.dead) return false;
+      b.enterT = 0; b.inv = 0;
+      w.events.length = 0;
+      for (var i = 0; i < b.parts.length; i++) if (b.parts[i].alive) { w.damagePart(b.parts[i], 1e6); handleEvents(w); return true; }
+      return false;
+    },
+    /** 카드 n 장 상태로 (도감 중간 연출 확인): 앞에서부터 n-1 장 + 이번 스테이지 */
+    setCards: function (n) { var a = []; for (var i = 0; i < 12; i++) a.push(i < n); game.cards = a; S.setCards(a); },
+    startDaily: startDaily,
+    shareInfo: function () { return game.world ? shareInfo() : null; },
     unlockAll: function () { game.cleared = 12; S.setCleared(12); },
-    resetSave: function () { game.cleared = 0; game.cards = S.getCards().map(function () { return false; }); S.setCleared(0); S.setCards(game.cards); S.setFlag('complete', false); },
+    resetSave: function () { game.cleared = 0; game.cards = S.getCards().map(function () { return false; }); S.setCleared(0); S.setCards(game.cards); S.setFlag('complete', false); S.setMilestone(0); },
     startStage: startStage,
     retry: retry,
     goNext: goNext,
@@ -264,6 +343,7 @@
   if (DEV) G.debug = debug;   // 운영 주소에서는 콘솔에도 안 내놓는다
   function debugKey(k) {
     if (k === 'c' || k === 'C') debug.clearStage();
+    else if (k === 'n' || k === 'N') debug.breakPart();
     else if (k === 'b' || k === 'B') debug.toBoss('final');
     else if (k === 'm' || k === 'M') debug.toBoss('mid');
     else if (k === 'u' || k === 'U') debug.unlockAll();
@@ -286,7 +366,7 @@
     if (game.screen === 'play' && w && !game.paused) {
       if (game.ribbon) { game.ribbon.t += real; if (game.ribbon.t > 2.5) game.ribbon = null; }
       if (game.bannerT > 0) game.bannerT -= real;
-      if (fx.hitStop > 0) { fx.hitStop -= real; G.input.takeDrag(); }
+      if (fx.hitStop > 0) { fx.hitStop -= real; G.input.takeDrag(); acc = 0; }
       else {
         acc += real * fx.timeScale();
         var n = 0, first = true;
@@ -317,10 +397,15 @@
 
   function resize() { R.fit(canvas); }
   window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden && game.screen === 'play') { game.paused = true; G.input.releaseAll(); }
-  });
+  /* 탭 숨김·창 blur → 자동 일시정지 (규약 4). 결과 화면은 시간 흐름이 없어 그대로 */
+  function autoPause() {
+    G.input.releaseAll();
+    if (game.screen === 'play' && !game.paused && !(game.world && game.world.state === 'result')) { game.paused = true; saveBest(); }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) autoPause(); });
+  window.addEventListener('blur', autoPause);
 
+  G.share.init(canvas);
   G.sprites.init();
   R.loadPyo();
   G.input.init(canvas);

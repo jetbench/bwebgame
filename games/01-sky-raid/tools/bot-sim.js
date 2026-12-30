@@ -4,6 +4,9 @@
  *       node tools/bot-sim.js [판 수] --curve [--stages 1-12] [--json out.json]
  *        → 스테이지마다: tier 2 기본 장비 (무기 Lv=min(4,1+floor((N-1)/3)), 하트 3, 폭탄 2) 와
  *          tier 3 강한 상태 (무기 Lv4·하트 5·폭탄 3). 스테이지별로 CPU 코어에 나눠 돌린다.
+ *       node tools/bot-sim.js [판 수=200] --daily [--from 2027-01-01] [--days 30] [--write] [--json out.json]
+ *        → 오늘의 비행: 날짜마다 후보 시드 0,1,2.. 를 처음 하는 봇(tier 2)으로 돌려 클리어율 15~45% 안인 첫 후보를 고른다.
+ *          --write 면 js/daily.js 의 FIX 표를 고쳐 쓴다 (후보 0 이 아닌 날만).
  *  (옛 --all 은 --curve 와 같다) */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
@@ -11,7 +14,7 @@ var ROOT = path.join(__dirname, '..', 'js');
 var ctx = { window: {}, Math: Math, console: console };
 ctx.window.window = ctx.window;
 vm.createContext(ctx);
-['config.js', 'stages.js', 'bosses.js', 'world.js', 'bot.js'].forEach(function (f) {
+['config.js', 'stages.js', 'daily.js', 'bosses.js', 'world.js', 'bot.js'].forEach(function (f) {
   vm.runInContext('(function(window){' + fs.readFileSync(path.join(ROOT, f), 'utf8') + '\n})(window);', ctx, { filename: f });
 });
 var G = ctx.window.G;
@@ -48,11 +51,17 @@ function pct(a, n) { return Math.round(a / n * 1000) / 10; }
 
 function tierRun(stage, tier, n, carryFn) {
   var r = { tier: tier, n: n, mid: 0, boss: 0, clear: 0, noHit: 0, causes: {}, hitTotal: 0, youngSpawnHits: 0, youngBulletHits: 0,
-    ebulPeak: 0, ebulDrop: 0, leaks: 0, spawnViol: 0, midT: [], bossT: [], clearT: [], firstKill: [], firstPower: [], timeouts: 0, salmon: 0, bombs: 0 };
+    ebulPeak: 0, ebulDrop: 0, leaks: 0, spawnViol: 0, midT: [], bossT: [], clearT: [], firstKill: [], firstPower: [], timeouts: 0, salmon: 0, bombs: 0,
+    stealAfterMid: [], steal20: 0, steals: 0 };
   for (var i = 0; i < n; i++) {
     var o = run(stage, tier, 1000 + i * 7 + tier * 100003, carryFn ? carryFn() : null);
     var s = o.s;
-    if (s.reachMid >= 0) { r.mid++; r.midT.push(s.midT); }
+    if (s.reachMid >= 0) {
+      r.mid++; r.midT.push(s.midT);
+      var sa = s.firstSteal >= 0 ? s.firstSteal - s.midT : 1e9;   // 첫 강탈: 중간보스 등장부터 (못 하면 아주 큰 값)
+      r.stealAfterMid.push(sa); if (sa <= 20) r.steal20++;
+    }
+    r.steals += s.steals;
     if (s.reachBoss >= 0) { r.boss++; r.bossT.push(s.bossT); }
     if (o.state === 'done') { r.clear++; r.clearT.push(s.clearT); if (o.hits === 0) r.noHit++; }
     if (s.firstKill >= 0) r.firstKill.push(s.firstKill);
@@ -88,14 +97,62 @@ function summary(r, n) {
     causes: causes.slice(0, 6).map(function (c) { return c[0] + ' ' + pct(c[1], r.hitTotal) + '%'; }),
     youngSpawnHits: r.youngSpawnHits, youngBulletHits: r.youngBulletHits, spawnViolations: r.spawnViol,
     ebulPeak: r.ebulPeak, ebulDropped: r.ebulDrop, leaks: r.leaks, timeouts: r.timeouts,
-    salmonPerRun: Math.round(r.salmon / n * 100) / 100, bombsPerRun: Math.round(r.bombs / n * 10) / 10
+    salmonPerRun: Math.round(r.salmon / n * 100) / 100, bombsPerRun: Math.round(r.bombs / n * 10) / 10,
+    stealAfterMidMed: med(r.stealAfterMid) > 1e8 ? -1 : med(r.stealAfterMid), steal20Pct: r.mid ? pct(r.steal20, r.mid) : 0, stealsPerRun: Math.round(r.steals / n * 100) / 100
   };
 }
 function strongCarry() { return { hearts: 5, bombs: 3, wcol: 'red', wlv: 4, score: 0 }; }
 
 var out = { when: new Date().toISOString(), n: N, strongN: SN };
 var t0 = Date.now();
-if (!CURVE) {
+var DAILY = args.indexOf('--daily') >= 0;
+function argv(name, def) { var i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; }
+/** 오늘의 비행 한 날짜: 후보 시드를 차례로, 처음 하는 봇 클리어율 15~45% 안인 첫 후보 */
+function dailyDay(date, n) {
+  var tried = [];
+  for (var cand = 0; cand < 12; cand++) {
+    var seed = G.daily.candidate(date, cand), st = G.makeDailyStage(seed);
+    var clear = 0, mid = 0, steal20 = 0, sa = [];
+    for (var i = 0; i < n; i++) {
+      var bseed = 1000 + i * 7 + 2 * 100003;
+      var w = new G.World(seed), bot = new G.Bot(2, bseed);
+      w.startDaily(null);
+      var steps = 0;
+      while (w.state !== 'over' && w.state !== 'done' && steps < 60 * 60 * 8) { w.step(DT, bot.decide(w)); steps++; }
+      if (w.state === 'done') clear++;
+      if (w.stats.midT >= 0) { mid++; var d = w.stats.firstSteal >= 0 ? w.stats.firstSteal - w.stats.midT : 1e9; sa.push(d); if (d <= 20) steal20++; }
+    }
+    var rate = pct(clear, n);
+    var row = { cand: cand, seed: seed, vno: st.no, theme: st.themeName, mid: st.mid, boss: st.boss, k: Math.round((st.diff.enemyHp - 1) / 1.3 * 1000) / 1000,
+      clearPct: rate, stealMed: med(sa) > 1e8 ? -1 : med(sa), steal20Pct: mid ? pct(steal20, mid) : 0 };
+    tried.push(row);
+    if (rate >= 15 && rate <= 45) return { date: date, pick: cand, tried: tried };
+  }
+  return { date: date, pick: -1, tried: tried };
+}
+function addDays(d, k) { var t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) + k * 86400000, x = new Date(t); return x.getUTCFullYear() + '-' + ('0' + (x.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + x.getUTCDate()).slice(-2); }
+if (DAILY) {
+  var from = argv('--from', '2027-01-01'), days = parseInt(argv('--days', '30'), 10);
+  if (CHILD) { process.stdout.write(JSON.stringify(dailyDay(from, N))); }
+  else {
+    var cp0 = require('child_process'), dates = [], ndone = 0, running = 0, qi = 0, MAXP = Math.max(1, require('os').cpus().length - 2);
+    for (var di = 0; di < days; di++) dates.push(addDays(from, di));
+    out.daily = [];
+    var launch = function () {
+      while (running < MAXP && qi < dates.length) {
+        (function (dt) {
+          running++;
+          var ch = cp0.spawn(process.execPath, [__filename, String(N), '--daily', '--child', '--from', dt]);
+          var buf = '';
+          ch.stdout.on('data', function (d) { buf += d; });
+          ch.stderr.on('data', function (d) { process.stderr.write(d); });
+          ch.on('close', function () { running--; out.daily.push(JSON.parse(buf)); if (++ndone === dates.length) finishDaily(); else launch(); });
+        })(dates[qi++]);
+      }
+    };
+    launch();
+  }
+} else if (!CURVE) {
   out.stage = STAGE; out.tiers = [];
   var names = { 1: '무작위', 2: '회피 (처음 하는 사람 기준)', 3: '회피+파워업' };
   for (var tier = 1; tier <= 3; tier++) {
@@ -144,5 +201,24 @@ function finish() {
   console.log('elapsed', ((Date.now() - t0) / 1000).toFixed(1) + 's');
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2));
 }
+function finishDaily() {
+  out.daily.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var fix = {};
+  out.daily.forEach(function (d) {
+    var p = d.tried[d.tried.length - 1];
+    if (d.pick > 0) fix[d.date] = d.pick;
+    console.log(d.date, 'pick', d.pick, d.tried.map(function (r) { return '#' + r.cand + ' ' + r.clearPct + '% (' + r.theme + ' ' + r.mid + '/' + r.boss + ' v' + r.vno + ' k' + r.k + ')'; }).join(' | '));
+  });
+  out.fix = fix;
+  if (args.indexOf('--write') >= 0) {
+    var dp = path.join(ROOT, 'daily.js'), src = fs.readFileSync(dp, 'utf8');
+    var body = 'var FIX = ' + JSON.stringify(fix).replace(/,/g, ', ') + ';';
+    src = src.replace(/(\/\* @@DAILY_FIX@@[^\n]*\n)[\s\S]*?(\n\s*\/\* @@END@@ \*\/)/, function (m, a, b) { return a + '  ' + body + b; });
+    fs.writeFileSync(dp, src);
+    console.log('daily.js FIX', JSON.stringify(fix));
+  }
+  console.log('elapsed', ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2));
+}
 function pad(v, n) { v = String(v); while (v.length < n) v = ' ' + v; return v; }
-if (!CHILD && (!CURVE || SR[0] === SR[1])) finish();
+if (!DAILY && !CHILD && (!CURVE || SR[0] === SR[1])) finish();

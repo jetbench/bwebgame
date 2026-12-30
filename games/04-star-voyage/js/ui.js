@@ -59,10 +59,10 @@
   function bindKeys() { /* 버튼마다 data-k 를 붙여 두면 main.js 가 처리 */ }
   SV.uiKey = function (key) {
     if (SV.scene.kind === 'mini' || SV.scene.kind === 'explore') return false;
-    var btn = null;
-    if (key === 'Enter') btn = $ui.querySelector('[data-primary]:not(:disabled)');
-    else if (/^[1-9]$/.test(key)) btn = $ui.querySelector('[data-k="' + key + '"]:not(:disabled)');
-    else if (key === 'Escape') btn = $ui.querySelector('[data-esc]');
+    var btn = null, root = $ui.querySelector('.cfm') || $ui;   // 확인 창이 떠 있으면 그 안의 버튼만
+    if (key === 'Enter') btn = root.querySelector('[data-primary]:not(:disabled)');
+    else if (/^[1-9]$/.test(key)) btn = root.querySelector('[data-k="' + key + '"]:not(:disabled)');
+    else if (key === 'Escape') btn = root.querySelector('[data-esc]');
     if (btn) { btn.click(); return true; }
     return false;
   };
@@ -80,12 +80,27 @@
       '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
       '<button class="btn" id="bHub" data-esc style="justify-content:center;font-size:13px;background:transparent;border-color:transparent">⌂ 버기 게임랜드로</button></div>');
     on('#bCont', function () { S = save; SV.S = S; lastRes = null; orbit(); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
-    on('#bNew', function () { if (save && !confirm('저장된 항해가 지워져요. 새로 시작할까요?')) return; newGame(); });
+    on('#bNew', function () { if (!save) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
     on('#bDex', function () { dex(false); });
     on('#bSet', settings);
     on('#bHub', goHub);
   }
   function now() { return performance.now() / 1000; }
+  /** 게임 안 확인 창 (window.confirm 대신): 지금 화면 위에 얹는다. 숫자 1 = 예, 2/Esc = 아니오 */
+  function askBox(msg, yes, no, onYes, onNo) {
+    var w = document.createElement('div');
+    w.className = 'modalwrap cfm';
+    w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+    w.innerHTML = '<div class="modal glass" style="max-width:340px;text-align:center"><h2>⚠ 확인</h2><p>' + msg + '</p>' +
+      '<div class="grid2"><button class="btn" data-k="2" data-esc id="cNo" style="justify-content:center"><span class="bd" style="flex:none">' + no + '</span></button>' +
+      '<button class="btn pri" data-k="1" data-primary id="cYes" style="justify-content:center"><span class="bd" style="flex:none">' + yes + '</span></button></div></div>';
+    $ui.appendChild(w);
+    function close() { w.remove(); }
+    w.querySelector('#cYes').addEventListener('click', function () { close(); if (onYes) onYes(); });
+    w.querySelector('#cNo').addEventListener('click', function () { close(); if (onNo) onNo(); });
+    w.addEventListener('click', function (e) { if (e.target === w) { close(); if (onNo) onNo(); } });
+    setTimeout(function () { var b = w.querySelector('#cNo'); if (b) b.focus(); }, 0);
+  }
 
   function newGame() {
     S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null;
@@ -188,7 +203,7 @@
     var B = SV.BODIES[body];
     modal('<h2>🔭 ' + B.name + ' 스캔 중…</h2><div class="prog"><i id="sp" style="width:0%"></i></div><p class="sub">빛의 색(스펙트럼)을 나눠 보면 공기에 어떤 기체가 있는지 알 수 있어요.</p>');
     var p = 0, bar = q('#sp');
-    var iv = setInterval(function () { p += 8; if (bar) bar.style.width = Math.min(100, p) + '%'; if (p >= 100) { clearInterval(iv); Sim.scan(S, body); ST.addDex(body, 1); card(body, true); } }, 60);
+    SV.every(0.06, function () { p += 8; if (bar) bar.style.width = Math.min(100, p) + '%'; if (p >= 100) { Sim.scan(S, body); ST.addDex(body, 1); card(body, true); return true; } });
   }
   function dataTable(B) {
     var rows = [['종류', B.type], ['지름', B.dia], ['중력', B.g === null ? '-' : B.g + ' g (지구 = 1)'], ['평균 온도', B.temp === null ? '-' : B.temp + ' °C'], ['대기', B.atm], ['하루', B.day], ['1년(공전)', B.year], ['위성', B.moons], ['태양까지', B.au + ' AU']];
@@ -306,13 +321,13 @@
     SV.scene = { kind: 'travel', t0: now(), boost: now() };
     el('<div class="sheet glass" style="text-align:center"><p><b>' + SV.NODES[r.node].icon + ' ' + SV.NODES[r.node].name + '</b> · ' + r.days + '일 항해 중…</p>' + chips(r.delta) + '</div>');
     hud(true);
-    setTimeout(function () {
+    SV.after(0.9, function () {
       if (S.phase === 'over') return over();
       if (r.gain && Object.keys(r.gain).length) toast((r.node === 'salvage' ? '📦 보급 상자! ' : '✨ 쉬었어요 ') + chips(r.gain), 2600);
       hud(true);
       if (r.card) eventCard(r.card, false, nextAfterStep);
       else nextAfterStep();
-    }, 900);
+    });
   }
   function nextAfterStep() {
     if (S.phase === 'over') return over();
@@ -380,11 +395,11 @@
     hud(true);
     var to = SV.STOPS[S.travel ? S.travel.to : S.stop];
     el('<div class="sheet glass" style="text-align:center"><h2>💤 동면 중…</h2><p><b id="zd">0</b>일 지남 / ' + r.days + '일</p><p class="sub">' + SV.STOPS[from].name + ' → ' + to.name + ' · 몸이 아주 천천히 에너지를 써요</p>' + chips(r.delta) + '</div>');
-    var t0 = now(), iv = setInterval(function () {
-      var k = Math.min(1, (now() - t0) / 2.4), n = document.getElementById('zd'); if (n) n.textContent = Math.round(r.days * k);
+    var t0 = SV.clock;
+    SV.every(0.05, function () {
+      var k = Math.min(1, (SV.clock - t0) / 2.4), n = document.getElementById('zd'); if (n) n.textContent = Math.round(r.days * k);
       if (k >= 1) {
-        clearInterval(iv);
-        if (S.phase === 'over') return over();
+        if (S.phase === 'over') { over(); return true; }
         toast('⏰ 깨어났어요! ' + r.days + '일이 지났어요' + (Sim.has(S, 'muri') ? ' · 뮤리가 반겨 줘요 💗' : ''), 2600);
         var queue = r.wake.slice();
         var nextWake = function () {
@@ -393,8 +408,9 @@
           nextAfterStep();
         };
         nextWake();
+        return true;
       }
-    }, 50);
+    });
   }
 
   /* ───────── 끝 ───────── */

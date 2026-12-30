@@ -136,9 +136,17 @@
   }
 
   function bakeAll() { for (var kind in KINDS) bake(kind); }
+  /* 같은 path 로 구운 버기 (file:// 에서 PNG 를 쓰면 캔버스가 더럽혀져 공유 카드 PNG 를 못 만든다 → 그때만 이것으로) */
+  var vecBuggi = null, imgBuggi = null;
+  function useVector(on) {
+    if (!vecBuggi) return;
+    if (on) { if (baked.buggi !== vecBuggi) { imgBuggi = baked.buggi; baked.buggi = vecBuggi; } }
+    else if (imgBuggi) { baked.buggi = imgBuggi; imgBuggi = null; }
+  }
 
   function init() {
     bakeAll(); // 먼저 같은 path 로 구워 두고
+    vecBuggi = baked.buggi;
     try {
       svgImg = new Image();
       svgImg.onload = function () { svgOk = true; try { bake('buggi'); } catch (e) { svgOk = false; bake('buggi'); } };
@@ -173,5 +181,5 @@
 
   function info(kind) { return baked[kind]; }
 
-  G.sprites = { init: init, draw: draw, drawAtHead: drawAtHead, info: info, svgLoaded: function () { return svgOk; } };
+  G.sprites = { init: init, draw: draw, drawAtHead: drawAtHead, info: info, useVector: useVector, svgLoaded: function () { return svgOk; } };
 })();

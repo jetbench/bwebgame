@@ -152,8 +152,8 @@
 
   function lcg(seed) { var s = seed >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
 
-  function genWaves(no, part, len) {
-    var r = lcg(no * 7919 + part * 104729), out = [], t = 0.6, k = (no - 1) / 11;
+  function genWaves(no, part, len, seed) {
+    var r = lcg(seed != null ? (seed ^ (part * 104729)) >>> 0 : no * 7919 + part * 104729), out = [], t = 0.6, k = (no - 1) / 11;
     out.push({ t: 0.6, e: 'beetle', x: 0.4 }, { t: 0.9, e: 'beetle', x: 0.6 });
     var step = 3.4 - 1.1 * k, ci = 0, dropAt = part === 1 ? 4.5 : 1.5, di = no + part;
     t = 2.2;
@@ -206,4 +206,23 @@
     };
     G.STAGES.push(st);
   }
+
+  /* ── 오늘의 비행: 시드 하나로 스테이지 하나를 엮는다 (테마·보스 조합·웨이브·난이도). 같은 시드 = 같은 맵 ──
+   * 기본 장비는 가상 스테이지 번호(2~7)의 기본값, 난이도 k 는 -0.15~0.45. 처음 하는 봇 클리어율 15~45% 밖인 날은
+   * daily.js 의 표(봇으로 미리 돌림)가 다음 후보 시드로 바꾼다. */
+  G.makeDailyStage = function (seed) {
+    var r = lcg((seed >>> 0) ^ 0x9E3779B9);
+    var vno = 2 + Math.floor(r() * 6);                 // 2..7
+    var ti = Math.floor(r() * 12), mi = Math.floor(r() * 2), fi = Math.floor(r() * 2);
+    var k = -0.15 + r() * 0.6;
+    var wseed = Math.floor(r() * 4294967296) >>> 0;
+    return {
+      no: vno, daily: true,
+      theme: G.THEMES[ti], name: '오늘의 비행', themeName: G.THEMES[ti].name,
+      w1: genWaves(vno, 1, 66, wseed), midAt: 70, mid: MID[mi],
+      w2: genWaves(vno, 2, 46, wseed), bossAt: 52, boss: FIN[fi],
+      mk: '', w2Fire: 1.6, finalHp: 1,
+      diff: G.makeDiff(vno, Math.round(k * 1000) / 1000)
+    };
+  };
 })();

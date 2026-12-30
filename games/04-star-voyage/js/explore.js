@@ -136,7 +136,7 @@
     // 카메라
     E.cam += (E.x - E.cam) * Math.min(1, dt * 5);
   }
-  function finish(why) { if (E.over) return; E.over = true; E.why = why; var d = E.done; setTimeout(function () { d(E.got, E.met, why); }, 300); }
+  function finish(why) { if (E.over) return; E.over = true; E.why = why; var d = E.done; SV.after(0.3, function () { d(E.got, E.met, why); }); }
 
   function draw(ctx, w, h, t) {
     if (!E) return;

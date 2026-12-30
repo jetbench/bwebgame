@@ -82,7 +82,7 @@
     if (px < g.x || py < g.y || px > g.x + g.w || py > g.y + g.h) return -1;
     return Math.floor((py - g.y) / (g.h / 2)) * 3 + Math.floor((px - g.x) / (g.w / 3));
   }
-  function finish(sc) { if (M.over) return; M.over = true; M.score = Math.max(0, Math.min(1, sc)); var d = M.done; setTimeout(function () { d(M.score); }, 450); }
+  function finish(sc) { if (M.over) return; M.over = true; M.score = Math.max(0, Math.min(1, sc)); var d = M.done; SV.after(0.45, function () { d(M.score); }); }
 
   function draw(ctx, w, h, t) {
     if (!M) return;
