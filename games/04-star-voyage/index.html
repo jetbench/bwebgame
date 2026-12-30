@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!-- 이 게임은 자체 어두운 우주 배경을 쓴다: 브라우저 강제 다크 모드가 색을 다시 칠하지 않도록 dark 를 선언. 버기는 png 를 캔버스에 그려 색이 바뀌지 않는다 -->
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b1f">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="버기 별길 항해 — 우주선을 타고 태양계 끝까지! 생존 자원을 지키고 행성을 탐험하는 교육 우주 게임.">
+<link rel="icon" href="../../assets/buggi.svg" type="image/svg+xml">
+<title>버기 별길 항해 · Buggi Star Voyage</title>
+<style>
+  :root { color-scheme: dark; --ink: #10151c; --glass: rgba(18, 26, 56, 0.62); --line: rgba(190, 210, 255, 0.22); --txt: #eef3ff; --sub: #a9b6d8; --mint: #3df0a8; --buggi: #00e07a; --warn: #ffcf4d; --bad: #ff7a8a; --good: #6dffb0;
+    --font: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b1f; color: var(--txt); font-family: var(--font);
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 18px; backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 10px 40px -12px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08); }
+  button { font-family: var(--font); color: var(--txt); cursor: pointer; border: 0; }
+  button:disabled { opacity: 0.42; cursor: default; }
+
+  /* HUD */
+  #hud { position: fixed; left: 0; right: 0; top: 0; padding: max(6px, env(safe-area-inset-top)) 8px 0; z-index: 5; pointer-events: none; display: none; }
+  #hud.on { display: block; }
+  .hrow { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+  .ibtn { width: 34px; height: 34px; border-radius: 12px; font-size: 16px; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); flex: none; }
+  .where { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 800; line-height: 1.15; padding: 4px 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .where small { display: block; font-size: 10.5px; color: var(--sub); font-weight: 700; }
+  .res { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 5px; pointer-events: auto; }
+  .rc { position: relative; height: 24px; border-radius: 9px; background: rgba(10,16,40,0.66); border: 1px solid var(--line); overflow: hidden; font-size: 11px; font-weight: 800; display: flex; align-items: center; gap: 3px; padding: 0 6px; }
+  .rc i { position: absolute; left: 0; top: 0; bottom: 0; opacity: 0.32; transition: width .35s; }
+  .rc span { position: relative; white-space: nowrap; }
+  .rc b { position: relative; margin-left: auto; font-variant-numeric: tabular-nums; }
+  .rc.low { border-color: var(--bad); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 2px rgba(255,122,138,0.5); } }
+  .rc.bump b { animation: bump .4s; }
+  @keyframes bump { 40% { transform: scale(1.35); } }
+
+  /* 화면 */
+  #ui { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+  #ui > * { pointer-events: auto; }
+  .sheet { position: absolute; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); max-height: 58vh; overflow-y: auto; padding: 12px 12px 12px; margin: 0 auto; max-width: 520px; animation: up .28s cubic-bezier(.2,1.2,.4,1); }
+  @keyframes up { from { transform: translateY(24px); opacity: 0; } }
+  .modalwrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 70px 10px 10px; background: rgba(3,6,20,0.45); }
+  .modal { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; padding: 16px; animation: pop .25s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } }
+  h2 { margin: 0 0 6px; font-size: 19px; font-weight: 900; letter-spacing: -0.01em; }
+  h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 900; color: var(--sub); letter-spacing: .02em; }
+  p { margin: 6px 0; font-size: 14px; line-height: 1.5; font-weight: 600; }
+  .sub { color: var(--sub); font-size: 12.5px; }
+  .btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 11px 12px; margin: 6px 0 0; border-radius: 14px; font-size: 14.5px; font-weight: 800; background: rgba(255,255,255,0.08); border: 1px solid var(--line); transition: transform .12s, background .15s; }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); }
+  .btn.pri { background: linear-gradient(135deg, #2fe39b, #17b8d6); color: #04131a; border: 0; box-shadow: 0 6px 20px -8px rgba(47,227,155,0.8); }
+  .btn.sleep { background: linear-gradient(135deg, #7d6bff, #4aa3ff); color: #fff; border: 0; }
+  .btn .ic { font-size: 20px; width: 26px; text-align: center; flex: none; }
+  .btn .bd { flex: 1; min-width: 0; }
+  .btn .bd small { display: block; font-size: 11.5px; font-weight: 700; opacity: 0.78; margin-top: 2px; }
+  .btn .kk { font-size: 10px; opacity: 0.5; font-weight: 800; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid2 .btn { margin: 0; padding: 9px 9px; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chip { font-size: 11.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,0.1); white-space: nowrap; }
+  .chip.neg { background: rgba(255,122,138,0.2); color: #ffc2cb; }
+  .chip.pos { background: rgba(109,255,176,0.18); color: #b8ffd8; }
+  .chip.warn { background: rgba(255,207,77,0.2); color: #ffe7a6; }
+  .why { margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: rgba(125,170,255,0.14); border: 1px solid rgba(125,170,255,0.3); font-size: 13.5px; line-height: 1.5; font-weight: 700; }
+  .why::before { content: '💡 왜 그럴까? '; color: #ffe14d; font-weight: 900; }
+  .dots { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--mint); }
+  .dots i.off { background: rgba(255,255,255,0.18); }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .sp { flex: 1; }
+  .tag { font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: rgba(255,207,77,0.22); color: #ffe7a6; }
+  .tag.imag { background: rgba(213,155,255,0.22); color: #ecd2ff; }
+  .prog { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 6px 0; }
+  .prog i { display: block; height: 100%; background: linear-gradient(90deg, #2fe39b, #17b8d6); }
+  .route { display: flex; gap: 2px; margin: 4px 0 8px; }
+  .route span { flex: 1; text-align: center; font-size: 9.5px; font-weight: 800; color: var(--sub); padding-top: 12px; position: relative; white-space: nowrap; overflow: hidden; }
+  .route span::before { content: ''; position: absolute; left: 50%; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+  .route span.done::before { background: var(--mint); }
+  .route span.now { color: #fff; }
+  .route span.now::before { background: #ffe14d; box-shadow: 0 0 8px #ffe14d; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+  table.data td { padding: 4px 4px; border-bottom: 1px solid rgba(255,255,255,0.08); font-weight: 700; vertical-align: top; }
+  table.data td:first-child { color: var(--sub); width: 34%; white-space: nowrap; }
+  canvas.scene { width: 100%; height: 130px; border-radius: 14px; display: block; background: #000; }
+  .dex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .dex button { padding: 0 0 4px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); font-size: 10.5px; font-weight: 800; }
+  .dex canvas { width: 100%; aspect-ratio: 1; display: block; }
+  .dex button.lock { color: var(--sub); }
+  .crewrow { display: flex; gap: 8px; }
+  .crewrow > div { flex: 1; padding: 8px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); font-size: 12px; font-weight: 700; }
+  .crewrow canvas { width: 64px; height: 64px; display: block; margin: 0 auto; }
+  .pyo { width: 84px; height: 84px; border-radius: 16px; float: right; margin: 0 0 6px 8px; }
+  .title { text-align: center; padding-top: 8vh; }
+  .logo { font-size: clamp(34px, 10vw, 52px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.02; background: linear-gradient(120deg, #9ff5d6, #8fb8ff 50%, #e3b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 40px rgba(140,180,255,0.25); }
+  .logo small { display: block; font-size: 13px; letter-spacing: .32em; color: #a9b6d8; -webkit-text-fill-color: #a9b6d8; margin-top: 8px; font-weight: 800; }
+  .menu { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto; padding: 0 14px; }
+  #toast { position: fixed; left: 50%; top: 104px; transform: translateX(-50%); z-index: 9; max-width: min(92vw, 440px); pointer-events: none; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  #toast div { padding: 8px 12px; border-radius: 14px; background: rgba(10,16,40,0.88); border: 1px solid var(--line); font-size: 13px; font-weight: 800; animation: tin .25s; text-align: center; }
+  @keyframes tin { from { transform: translateY(-8px); opacity: 0; } }
+  /* 탐험 조작 */
+  #ctl { position: fixed; inset: 0; z-index: 7; pointer-events: none; display: none; }
+  #ctl.on { display: block; }
+  #ctl button { position: absolute; pointer-events: auto; width: 68px; height: 68px; border-radius: 22px; font-size: 26px; font-weight: 900; background: rgba(18,26,56,0.55); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); touch-action: none; }
+  #ctl button.hold { background: rgba(61,240,168,0.35); }
+  #ctl .l { left: 12px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  #ctl .r { left: 90px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  #ctl .u { right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); width: 84px; height: 84px; border-radius: 28px; }
+  #ctl .back { right: 10px; top: max(96px, calc(env(safe-area-inset-top) + 90px)); width: auto; height: 36px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+  .ehud { position: fixed; left: 8px; right: 8px; top: max(6px, env(safe-area-inset-top)); z-index: 7; display: none; padding: 7px 10px; font-size: 12px; font-weight: 800; }
+  .ehud.on { display: block; }
+  .ehud .bars { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-top: 4px; }
+  .ehud .mini { height: 8px; border-radius: 9px; background: rgba(255,255,255,0.15); overflow: hidden; }
+  .ehud .mini i { display: block; height: 100%; }
+  .emsg { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 7; max-width: 92vw; padding: 7px 12px; border-radius: 12px; background: rgba(10,16,40,0.8); font-size: 13px; font-weight: 800; text-align: center; display: none; }
+  .mhud { position: fixed; left: 8px; right: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 104px); z-index: 7; padding: 10px 12px; text-align: center; font-weight: 800; font-size: 14px; display: none; }
+  .mhud.on { display: block; }
+  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="버기 별길 항해 게임 화면"></canvas>
+<div id="hud"></div>
+<div id="ui"></div>
+<div id="ctl"><button class="l" data-in="left" aria-label="왼쪽">◀</button><button class="r" data-in="right" aria-label="오른쪽">▶</button><button class="u" data-in="up" aria-label="점프·추진">⤒</button><button class="back" data-in="back">🚀 귀환</button></div>
+<div class="ehud glass" id="ehud"></div>
+<div class="emsg" id="emsg"></div>
+<div class="mhud glass" id="mhud"></div>
+<div id="toast"></div>
+<noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+<!-- 일반 script, 전역 window.SV. 빌드/모듈/fetch 없음 (file:// 실행 가능). 순서 중요 -->
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/buggi.js"></script>
+<script src="js/art.js"></script>
+<script src="js/mini.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

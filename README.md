@@ -16,6 +16,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.1 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.1 | `games/02-block-raid/index.html` |
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.1 | `games/03-buggi-dig/index.html` |
+| 04 | 버기 별길 항해 (Buggi Star Voyage) v0.1 | `games/04-star-voyage/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장.
@@ -29,6 +30,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: 스와이프·칸 누르기 / 방향키·WASD = 한 칸, ❚❚ 또는 P·Esc = 일시정지, M = 소리.
 - 설계: `docs/GDD.md` 3번 게임, 봇: `node games/03-buggi-dig/tools/bot-sim.js 1000 --json docs/bot/dig.json`, 결과: `docs/dig-bot-report.md`. 게임 공통 규약: `docs/CONVENTIONS.md`.
+
+## 04 · 버기 별길 항해
+교육 우주 생존 항해. 버기 혼자 우주선을 타고 지구에서 태양권 끝(약 120 AU)까지. 산소·물·식량·전력·선체·체력·마음을 지키고, 위기 카드(선택지마다 과학 한 줄)를 넘기고, 먼 길은 동면 캡슐로 건넌다. 궤도에서 행성을 스캔하면 실제 자료(NASA 행성 자료표) 도감 카드 + 퀴즈, 내려가면 그 행성 중력·대기·온도로 바뀌는 2D 탐험.
+
+- **조작**: 탭·클릭, 숫자 키 = 선택지, Enter = 주 버튼, Esc = 닫기. 탐험 ←→/A D, ↑/W/Space 점프·추진, Esc/R 귀환.
+- 설계: `docs/GDD.md` 4번 게임, 과학 자료: `docs/star-voyage-facts.md`, 봇: `node games/04-star-voyage/tools/bot-sim.js 1000 --json docs/bot/star-voyage.json`, 결과: `docs/star-voyage-bot-report.md`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).
