@@ -279,8 +279,10 @@
     S.time += dt; S.screenT += dt;
     if (S.menuArm > 0) S.menuArm -= dt;
     if (S.charmTip) { S.charmTip.t -= dt; if (S.charmTip.t <= 0) S.charmTip = null; }
-    if (S.screen === 'play' && S.run && !document.hidden) S.run.time += dt;
-    for (var i = S.timers.length - 1; i >= 0; i--) {
+    // 일시정지(설정 창이 열려 있음) 동안은 판 시간·몬스터 타이머가 흐르지 않는다
+    var frozen = S.settingsOpen && (S.screen === 'play' || S.screen === 'reward');
+    if (S.screen === 'play' && S.run && !document.hidden && !frozen) S.run.time += dt;
+    if (!frozen) for (var i = S.timers.length - 1; i >= 0; i--) {
       var tm = S.timers[i]; tm.t -= dt;
       if (tm.t <= 0) { S.timers.splice(i, 1); try { tm.fn(); } catch (er) { if (window.console) console.error(er); } }
     }
@@ -297,7 +299,7 @@
     }
     G.fx.update(dt);
     R.frame(S);
-    G.debug.frames++;
+    if (G.debug) G.debug.frames++;
     requestAnimationFrame(loop);
   }
 
@@ -311,7 +313,14 @@
     cv.addEventListener('pointerup', function (e) { e.preventDefault(); onUp(e); });
     cv.addEventListener('pointercancel', onCancel);
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+    // 탭 숨김·창 blur → 자동 일시정지(설정 창) + 저장 (규약 4)
+    function autoPause() {
+      S.drag = null; S.press = null;
+      if (S.screen === 'play' || S.screen === 'reward') S.settingsOpen = true;
+      save();
+    }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) autoPause(); });
+    window.addEventListener('blur', autoPause);
     window.addEventListener('pagehide', save);
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') S.settingsOpen = !S.settingsOpen;
@@ -320,8 +329,11 @@
     requestAnimationFrame(loop);
   }
 
-  // 헤드리스 테스트용
-  G.debug = {
+  // 테스트 훅 (봇 플레이·?bot 확인용): file://·localhost·127.0.0.1 에서만 (03-buggi-dig 와 같은 규칙).
+  // 운영 주소(Pages)에서는 ?bot 이 붙어도 만들지 않는다 → window.G.debug === undefined
+  var host = (window.location && window.location.hostname) || '';
+  var DEV = window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1';
+  if (DEV) G.debug = {
     frames: 0,
     S: S,
     newGame: newGame,

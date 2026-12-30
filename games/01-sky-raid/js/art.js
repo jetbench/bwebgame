@@ -438,6 +438,21 @@
     c.restore();
   }
 
+  /* 「강탈!」 도장: 아이템 「강탈!」 글자 + 금색 톱니(gear) 그림을 빨간 도장 테두리 안에 (소품·글자만) */
+  function stamp(c, x, y, s, rot, alpha) {
+    c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(s, s);
+    if (alpha < 1) c.globalAlpha *= alpha;
+    var red = '#E8304A';
+    rr(c, -54, -26, 108, 52, 12); c.fillStyle = 'rgba(255,246,229,0.92)'; c.fill();
+    c.lineWidth = 4; c.strokeStyle = red; c.stroke();
+    rr(c, -48, -20, 96, 40, 8); c.lineWidth = 1.6; c.stroke();
+    gear(c, -30, 0, 11, 0.4, P.gold);
+    c.font = '900 25px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = '#fff'; c.strokeText('강탈!', 12, 1);
+    c.fillStyle = red; c.fillText('강탈!', 12, 1);
+    c.restore();
+  }
+
   /* ───────── 배경 3겹 ───────── */
   function hash(i, k) { var h = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return h - Math.floor(h); }
   function cloud(c, x, y, w, col, alpha) {
@@ -498,7 +513,7 @@
 
   G.art = {
     rr: rr, ol: ol, circle: circle, ell: ell, gear: gear, FONT: FONT,
-    plane: plane, wingman: wingman, enemy: enemy, gearSprite: gearSprite, boss: boss, ebullets: ebullets, pbullets: pbullets, item: item,
+    plane: plane, wingman: wingman, enemy: enemy, gearSprite: gearSprite, boss: boss, ebullets: ebullets, pbullets: pbullets, item: item, stamp: stamp,
     background: background, cloud: cloud, BOSS_TINT: BOSS_TINT
   };
 })();

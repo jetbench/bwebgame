@@ -6,6 +6,7 @@ var root = path.join(__dirname, '..');
 var ctx = { Math: Math, JSON: JSON, console: console, setTimeout: function (f) { f(); } };
 ctx.window = ctx; vm.createContext(ctx);
 ['js/data.js', 'js/sim.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx); });
+ctx.SV.after = function (s, f) { f(); };   // 게임 시계 타이머 (main.js) 대신 바로
 ctx.SV.art = { hash: function (n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); } };
 vm.runInContext(fs.readFileSync(path.join(root, 'js/explore.js'), 'utf8'), ctx);
 var SV = ctx.SV, rows = [];

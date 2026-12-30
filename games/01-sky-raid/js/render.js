@@ -51,9 +51,10 @@
     pause: { x: SW - 46, y: 8, w: 38, h: 38 },
     bomb: { x: 10, y: 468, w: 64, h: 64 },
     // 타이틀
-    tStart: { x: 70, y: 352, w: 220, h: 58, r: 18 },
-    tSelect: { x: 70, y: 424, w: 220, h: 46 },
-    tDex: { x: 70, y: 480, w: 220, h: 46 },
+    tStart: { x: 70, y: 326, w: 220, h: 56, r: 18 },
+    tDaily: { x: 70, y: 392, w: 220, h: 50, r: 16 },
+    tSelect: { x: 70, y: 452, w: 220, h: 42 },
+    tDex: { x: 70, y: 502, w: 220, h: 42 },
     tSound: { x: 22, y: 556, w: 100, h: 40 },
     tShake: { x: 130, y: 556, w: 100, h: 40 },
     tHome: { x: 238, y: 556, w: 100, h: 40 },
@@ -67,7 +68,9 @@
     pHome: { x: 184, y: 368, w: 106, h: 44 },
     // 게임오버
     oRetry: { x: 70, y: 384, w: 220, h: 60, r: 18 },
-    oTitle: { x: 70, y: 458, w: 220, h: 44 },
+    oTitle: { x: 70, y: 458, w: 106, h: 44 },
+    oShare: { x: 184, y: 458, w: 106, h: 44 },
+    rShare: { x: 120, y: 0, w: 120, h: 40 },   // 결과 화면 공유 (y 는 그릴 때 정함)
     // 다음 스테이지
     nNext: { x: 70, y: 380, w: 220, h: 60, r: 18 },
     nSelect: { x: 70, y: 452, w: 220, h: 44 },
@@ -172,6 +175,7 @@
     if (w.state === 'play' && g.showDot) {
       A.circle(c, p.x, p.y, C.player.hitR + 0.5); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
     }
+    drawStamps(c);
     c.restore();
     // 흰 플래시 (졸개 격파 2프레임)
     for (i = 0; i < fx.flashes.length; i++) { var f = fx.flashes[i]; A.circle(c, f.x, f.y, f.r); c.fillStyle = '#fff'; c.fill(); }
@@ -180,6 +184,19 @@
       var pp = fx.popups[i], age = pp.max - pp.life, sc = age < 0.1 ? 1 + age * 3 : 1.3 - Math.min(0.3, (age - 0.1) * 3);
       c.save(); c.globalAlpha = Math.min(1, pp.life * 3); c.translate(pp.x, pp.y); c.scale(sc, sc);
       text(c, pp.t, 0, 0, pp.s, pp.c, 4); c.restore();
+    }
+  }
+
+  /* 「강탈!」 도장: 0.12초 동안 2.2배 → 1배로 쾅, 잠깐 눌린 듯 납작, 끝 0.25초에 흐려짐 */
+  function drawStamps(c) {
+    var st = G.fx.stamps;
+    for (var i = 0; i < st.length; i++) {
+      var o = st[i], k = o.t, sc, al;
+      if (k < 0.12) { var e = k / 0.12; sc = 2.2 - 1.2 * e * e; al = 0.35 + 0.65 * e; }
+      else { var b = k - 0.12; sc = 1 + Math.max(0, 0.08 - b * 0.6) * Math.sin(b * 40); al = 1; }
+      if (k > o.max - 0.25) al = Math.max(0, (o.max - k) / 0.25);
+      if (k >= 0.12 && k < 0.3) { c.save(); c.globalAlpha = (0.3 - k) / 0.18 * 0.6; A.circle(c, o.x, o.y, 40 + (k - 0.12) * 260); c.lineWidth = 4; c.strokeStyle = '#E8304A'; c.stroke(); c.restore(); }
+      A.stamp(c, o.x, o.y, sc, o.rot, al);
     }
   }
 
@@ -257,7 +274,8 @@
     A.rr(c, 12, 74, 14, 14, 4); c.fillStyle = WCOL[p.wcol]; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
     text(c, wl, 32, 82, 12, '#fff', 3, 'left');
     if (p.sub) text(c, '+ ' + G.World.SUB_NAMES[p.sub], 14, 100, 11, P.gold, 3, 'left');
-    text(c, 'STAGE ' + w.no, SW - 14, 82, 11, '#fff', 3, 'right');
+    text(c, w.daily ? '오늘의 비행' : 'STAGE ' + w.no, SW - 14, 82, 11, '#fff', 3, 'right');
+    if (p.steals) text(c, '⚙×' + p.steals, SW - 14, 100, 11, P.gold, 3, 'right');
     // 폭탄 버튼 (왼쪽 아래, 64px) + 연어 게이지
     var br = UI.bomb, cx = br.x + br.w / 2, cy = br.y + br.h / 2;
     A.circle(c, cx, cy + 3, 32); c.fillStyle = INK; c.fill();
@@ -295,8 +313,13 @@
     var a = Math.min(1, k * 3, (2.4 - (2.4 - k)) * 3);
     c.save(); c.globalAlpha = Math.min(1, k * 2);
     var st = g.world.stage;
-    text(c, 'STAGE ' + st.no, SW / 2, SH * 0.36, 34, '#fff', 6);
-    text(c, '「' + st.name + '」', SW / 2, SH * 0.36 + 36, 18, '#fff', 4);
+    if (st.daily) {
+      text(c, '오늘의 비행', SW / 2, SH * 0.36, 32, P.scarf, 6);
+      text(c, '「' + st.themeName + '」 · ' + (g.daily ? g.daily.tries + '번째 도전' : ''), SW / 2, SH * 0.36 + 36, 16, '#fff', 4);
+    } else {
+      text(c, 'STAGE ' + st.no, SW / 2, SH * 0.36, 34, '#fff', 6);
+      text(c, '「' + st.name + '」', SW / 2, SH * 0.36 + 36, 18, '#fff', 4);
+    }
     c.restore();
   }
 
@@ -307,16 +330,22 @@
     text(c, '버기', SW / 2, 96, 30, P.scarf, 6);
     text(c, '스카이 레이드', SW / 2, 136, 40, '#fff', 7);
     text(c, 'BUGGI SKY RAID', SW / 2, 172, 13, P.cream, 3.5);
-    A.plane(c, SW / 2 + Math.sin(t * 1.3) * 30, 262 + Math.sin(t * 2.1) * 8, t, Math.cos(t * 1.3) * 0.5, 1);
+    A.plane(c, SW / 2 + Math.sin(t * 1.3) * 30, 240 + Math.sin(t * 2.1) * 8, t, Math.cos(t * 1.3) * 0.5, 1);
     var unlocked = Math.min(C.stageCount, g.cleared + 1);
     button(c, UI.tStart, g.cleared ? '출격! 스테이지 ' + unlocked : '출격!', { color: P.buggi, size: 22, textColor: '#fff', stroke: 4 });
+    // 오늘의 비행: 하루 한 맵, 오늘 최고 점수·시도 수
+    var dr = UI.tDaily, di = g.dailyInfo ? g.dailyInfo() : null;
+    button(c, dr, '', { color: '#FFE9A8' });
+    var md = di ? di.date.slice(5).replace('-', '/') : '';
+    text(c, '☀ 오늘의 비행 ' + md, dr.x + dr.w / 2, dr.y + 17, 16, INK);
+    text(c, di && di.tries ? '오늘 최고 ' + di.best.toLocaleString() + ' · ' + di.tries + '번 도전' : '하루 한 맵 · 모두 같은 하늘', dr.x + dr.w / 2, dr.y + 36, 11, '#5A6070', 0, 'center', '800');
     button(c, UI.tSelect, '스테이지 선택 (' + g.cleared + '/12 클리어)', { size: 15 });
     var got = g.cards.filter(Boolean).length;
     button(c, UI.tDex, '표하슬핑 도감 ' + got + '/12', { size: 15, color: '#FFE0EA' });
     button(c, UI.tSound, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 14 });
     button(c, UI.tShake, G.fx.shakeOn ? '흔들림 켬' : '흔들림 끔', { size: 14 });
     button(c, UI.tHome, '게임 모음', { size: 14 });
-    if (g.best) text(c, '최고 점수 ' + g.best.toLocaleString(), SW / 2, 538, 13, '#fff', 3.5);
+    if (g.best) text(c, '최고 점수 ' + g.best.toLocaleString(), SW / 2, 308, 13, '#fff', 3.5);
     text(c, '드래그 = 이동 (자동 발사) · 폭탄 = 왼쪽 아래 / X · Space', SW / 2, 616, 10.5, INK, 0, 'center', '800');
   }
 
@@ -380,6 +409,18 @@
   }
 
   /* 결과 화면: 375x667 (논리 360x640) 에서 패널 안에 다 들어가게. 결과 → 카드 뒤집기 → (탭) */
+  /** 다음 카드 한 줄 (보상 아님, 정보만): 실루엣 + 「스테이지 N 깨면 ○○」 */
+  function nextCardRow(c, x, y, w, next, t) {
+    A.rr(c, x, y, w, 50, 12); c.fillStyle = 'rgba(26,34,51,0.07)'; c.fill();
+    if (next < 0) { text(c, '★ 도감 12장 완성! ★', x + w / 2, y + 25, 14, '#C08A00'); return; }
+    card(c, { x: x + 8, y: y + 4, w: 36, h: 42 }, next, false, null, t);
+    var line = '스테이지 ' + (next + 1) + ' 깨면 「' + C.cards[next].name + '」';
+    var fs = 13.5; c.font = '900 ' + fs + 'px ' + FONT;
+    while (fs > 10 && c.measureText(line).width > w - 64) { fs -= 0.5; c.font = '900 ' + fs + 'px ' + FONT; }
+    text(c, '다음 카드', x + 54, y + 15, 10.5, '#5A6070', 0, 'left', '800');
+    text(c, line, x + 54, y + 33, fs, INK, 0, 'left');
+  }
+
   function drawResult(c, g, t) {
     var w = g.world, r = g.result;
     if (!r) return;
@@ -387,12 +428,12 @@
     c.save(); c.globalAlpha = k;
     veil(c, 0.3);
     var hasCard = r.newCard >= 0;
-    var ph = (hasCard ? 400 : 236) + (r.hits === 0 ? 34 : 0), y0 = Math.round((SH - ph) / 2) - 10;
+    var ph = (hasCard ? 400 : 236) + (r.hits === 0 ? 34 : 0) + 56 + 48 + (r.daily ? 0 : 0), y0 = Math.max(8, Math.round((SH - ph) / 2) - 10);
     panel(c, 40, y0, 280, ph);
     var y = y0 + 36;
-    text(c, '스테이지 ' + w.no + ' 클리어!', SW / 2, y, 24, P.magenta, 0); y += 40;
+    text(c, r.daily ? '오늘의 비행 클리어!' : '스테이지 ' + w.no + ' 클리어!', SW / 2, y, 24, P.magenta, 0); y += 40;
     text(c, '점수 ' + w.player.score.toLocaleString(), SW / 2, y, 18, INK); y += 28;
-    text(c, '피격 ' + r.hits + '회', SW / 2, y, 16, INK, 0, 'center', '800'); y += 30;
+    text(c, '피격 ' + r.hits + '회 · 강탈 ' + w.player.steals + '개', SW / 2, y, 16, INK, 0, 'center', '800'); y += 30;
     if (r.hits === 0) { A.rr(c, SW / 2 - 52, y - 14, 104, 28, 14); c.fillStyle = P.gold; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke(); text(c, '노히트!', SW / 2, y, 15, INK); y += 34; }
     text(c, r.heartFull ? '하트 가득' : '하트 +1', SW / 2, y, 14, '#E0406A', 0, 'center', '900'); y += 26;
     if (hasCard) {
@@ -402,36 +443,82 @@
       y += 140 + 22;
       if (ft >= 1) text(c, '도감 카드 획득! 「' + C.cards[r.newCard].name + '」', SW / 2, y, 14, P.magenta);
       y += 22;
+    } else if (r.daily) {
+      var dd = g.daily || { best: 0, tries: 0 };
+      text(c, '오늘 최고 ' + dd.best.toLocaleString() + ' · ' + dd.tries + '번 도전', SW / 2, y, 14, '#5A6070', 0, 'center', '800'); y += 26;
     } else {
       text(c, '도감 ✓ ' + C.cards[r.card].name, SW / 2, y, 14, '#5A6070', 0, 'center', '800'); y += 26;
     }
+    nextCardRow(c, 56, y, 248, r.next, t); y += 58;
     var ready = w.stateT >= (hasCard ? 1.7 : 0.8);
-    if (ready && !r.completeNow) tapHint(c, SW / 2, y0 + ph - 24, t, INK);
+    UI.rShare.y = y0 + ph - 92;
+    if (ready && !r.completeNow && !r.milestoneNow) {
+      button(c, UI.rShare, '공유 ↗', { size: 15, color: '#DDF3FF' });
+      tapHint(c, SW / 2, y0 + ph - 24, t, INK);
+    }
     c.restore();
   }
+
+  /* 도감 4장·8장째: 표하슬핑 그림은 그대로, 둘레에 소품(4장 리본 배지, 8장 왕관 배지)과 글자만. 탭해서 닫기 */
+  function drawMilestone(c, g, t) {
+    var m = g.milestone; if (!m) return;
+    var k = m.t, a = Math.min(1, k * 4);
+    c.save(); c.globalAlpha = a;
+    veil(c, 0.78);
+    var big = m.n >= 8;
+    text(c, big ? '도감 8장! 거의 다 왔어요' : '도감 4장! 벌써 3분의 1', SW / 2, 104, 21, P.gold, 5);
+    text(c, m.n + ' / 12', SW / 2, 136, 17, '#fff', 4);
+    // 모은 카드: 4장 → 한 줄, 8장 → 두 줄 (튀어나오기)
+    var cols = 4, cw = 70, ch = 84;
+    for (var i = 0; i < m.n; i++) {
+      var ai = k - 0.1 - i * 0.09; if (ai <= 0) continue;
+      var pop = ai < 0.25 ? Math.sin(ai / 0.25 * PI / 2) * 1.12 : 1 + Math.max(0, 0.12 - (ai - 0.25));
+      var col = i % cols, row = Math.floor(i / cols);
+      var bx = SW / 2 + (col - 1.5) * 78, by = 214 + row * 96 + (big ? 0 : 30);
+      c.save(); c.translate(bx, by); c.scale(pop, pop);
+      card(c, { x: -cw / 2, y: -ch / 2, w: cw, h: ch }, nthGot(g.cards, i), true, null, t);
+      c.restore();
+    }
+    // 소품 배지 (카드 아래 가운데)
+    var badgeY = big ? 430 : 360, bk = Math.max(0, Math.min(1, (k - 0.1 - m.n * 0.09) / 0.3));
+    if (bk > 0) {
+      c.save(); c.translate(SW / 2, badgeY); var bs = bk < 1 ? 0.6 + 0.5 * Math.sin(bk * PI / 2) : 1; c.scale(bs, bs); c.rotate(Math.sin(t * 2) * 0.05);
+      // 리본 꼬리
+      c.fillStyle = big ? P.magenta : '#4FA8FF';
+      c.beginPath(); c.moveTo(-16, 10); c.lineTo(-26, 46); c.lineTo(-14, 40); c.lineTo(-6, 50); c.lineTo(0, 14); c.closePath(); c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.moveTo(16, 10); c.lineTo(26, 46); c.lineTo(14, 40); c.lineTo(6, 50); c.lineTo(0, 14); c.closePath(); c.fill(); c.stroke();
+      A.circle(c, 0, 0, 30); c.fillStyle = P.gold; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      A.circle(c, 0, 0, 23); c.lineWidth = 1.5; c.strokeStyle = 'rgba(26,34,51,0.5)'; c.stroke();
+      if (big) { // 왕관
+        c.beginPath(); c.moveTo(-15, 8); c.lineTo(-17, -10); c.lineTo(-8, -2); c.lineTo(0, -14); c.lineTo(8, -2); c.lineTo(17, -10); c.lineTo(15, 8); c.closePath();
+        c.fillStyle = '#FFF6A0'; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+      } else text(c, '★', 0, 1, 26, '#FFF6A0', 3);
+      c.restore();
+    }
+    var nx = m.next;
+    if (k > 0.6) text(c, nx >= 0 ? '다음은 스테이지 ' + (nx + 1) + ' 「' + C.cards[nx].name + '」' : '', SW / 2, badgeY + 78, 14, '#fff', 3.5);
+    if (k >= 1.4) tapHint(c, SW / 2, 600, t);
+    c.restore();
+  }
+  function nthGot(cards, n) { for (var i = 0, j = 0; i < cards.length; i++) if (cards[i]) { if (j === n) return i; j++; } return n; }
 
   function drawOver(c, g, t) {
     var k = Math.min(1, g.overT * 3), o = g.over, w = g.world;
     c.save(); c.globalAlpha = k;
     veil(c, 0.5);
     panel(c, 46, 160, 268, 364);
-    text(c, '격추됐어요', SW / 2, 200, 26, INK);
+    text(c, '격추됐어요', SW / 2, 196, 26, INK);
     var d = G.World.stageDefaults(w.no);
-    text(c, '스테이지 ' + w.no + ' 처음부터 · 무기 Lv' + d.wlv + ' · 하트 ' + d.hearts, SW / 2, 236, 13, '#5A6070', 0, 'center', '800');
-    text(c, '점수 ' + w.player.score.toLocaleString(), SW / 2, 270, 17, INK);
-    if (g.best) text(c, '최고 ' + g.best.toLocaleString(), SW / 2, 294, 13, '#5A6070', 0, 'center', '800');
-    // 정보 한 줄 (보상 아님): 이 스테이지 카드 실루엣 + 도달한 보스 남은 HP
-    if (o) {
-      A.rr(c, 62, 312, 236, 54, 12); c.fillStyle = 'rgba(26,34,51,0.07)'; c.fill();
-      card(c, { x: 70, y: 316, w: 38, h: 46 }, o.card, o.got, null, t);
-      var line = o.boss ? '「' + o.boss + '」 남은 HP ' + o.hpPct + '%' : '보스까지 가 보자!';
-      var fs = 13; c.font = '900 ' + fs + 'px ' + FONT;
-      while (fs > 10 && c.measureText(line).width > 176) { fs -= 0.5; c.font = '900 ' + fs + 'px ' + FONT; }
-      text(c, line, 116, 330, fs, INK, 0, 'left');
-      text(c, o.got ? '도감 ✓ ' + C.cards[o.card].name : '이 스테이지 카드 · 아직', 116, 350, 11, '#5A6070', 0, 'left', '800');
-    }
+    text(c, w.daily ? '오늘의 비행 · 같은 맵 처음부터' : '스테이지 ' + w.no + ' 처음부터 · 무기 Lv' + d.wlv + ' · 하트 ' + d.hearts, SW / 2, 226, 13, '#5A6070', 0, 'center', '800');
+    text(c, '점수 ' + w.player.score.toLocaleString() + ' · 강탈 ' + w.player.steals + '개', SW / 2, 254, 16, INK);
+    var bestT = w.daily ? (g.daily ? '오늘 최고 ' + g.daily.best.toLocaleString() + ' · ' + g.daily.tries + '번 도전' : '') : g.best ? '최고 ' + g.best.toLocaleString() : '';
+    if (o && o.boss) bestT += (bestT ? ' · ' : '') + '보스 남은 HP ' + o.hpPct + '%';
+    if (bestT) text(c, bestT, SW / 2, 278, 12, '#5A6070', 0, 'center', '800');
+    // 정보 한 줄 (보상 아님): 다음 미획득 카드 실루엣 + 「스테이지 N 깨면 ○○」
+    if (o) nextCardRow(c, 62, 300, 236, o.next, t);
     button(c, UI.oRetry, '다시 도전', { color: P.buggi, size: 22, textColor: '#fff', stroke: 4 });
     button(c, UI.oTitle, '타이틀', { size: 15 });
+    button(c, UI.oShare, '공유 ↗', { size: 15, color: '#DDF3FF' });
     c.restore();
   }
 
@@ -508,6 +595,7 @@
     } else if (g.screen === 'title') drawTitle(c, g, t);
     else if (g.screen === 'select') drawSelect(c, g, t);
     else if (g.screen === 'dex') drawDex(c, g, t);
+    if (g.screen === 'play' && g.world && g.world.state === 'result') drawMilestone(c, g, t);
     drawComplete(c, g, t);
     if (g.screen !== 'play') drawParticles(c);
   }

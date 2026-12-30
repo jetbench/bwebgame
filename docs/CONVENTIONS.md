@@ -15,25 +15,27 @@ games/NN-이름/
 ```
 - 전역은 `window.G` 하나. 모든 경로는 상대 경로(허브로 가는 링크 `../../index.html`).
 - 논리 화면 360×640 세로, `scale = min(w/360, h/640)` 가운데 맞춤, DPR 상한 3. 터치 영역 44px 이상.
-- `G.debug`(테스트 훅)는 file://·localhost·127.0.0.1 에서만 만든다(1번과 같은 규칙).
+- `G.debug`(테스트 훅)는 file://·localhost·127.0.0.1 에서만 만든다(1번과 같은 규칙). 운영 주소에서는 `?bot` 이 붙어도 `window.G.debug === undefined` (2번도 2026-12-31 패치로 같은 규칙).
 
 ## 2. 저장 키 접두사
 | 게임 | 접두사 | 키 (config.keys 한곳에서 정함) |
 |---|---|---|
-| 01 버기 스카이 레이드 | `buggisky_` | best, mute, shake, cleared, cards, onboard, complete |
+| 01 버기 스카이 레이드 | `buggisky_` (+ v0.2 새 키 `buggi1_`) | best, mute, shake, cleared, cards, onboard, complete, milestone · `buggi1_daily` |
 | 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard |
 | 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run |
 | (보관) 와르르 버기 스쿼드 | `buggicrash_` | best_score, coins, mute, onboard, runs, shake, stage, stage_sel, upgrades |
 - 새 게임은 `buggiN_`(N = 번호). 다른 게임 키는 읽지도 쓰지도 않는다.
+- 1번은 v0.1 키(`buggisky_`)를 그대로 두고(옛 저장 호환), v0.2 에 새로 생긴 오늘의 비행 키만 `buggi1_daily`.
 
 ## 3. 화면 흔들림
 - **켜기/끄기 토글 하나**. 저장값은 문자열 **`'on'` / `'off'`**. 저장값이 없으면 `prefers-reduced-motion: reduce` 면 off, 아니면 on.
 - 세기 ≤ 2px, 지속 ≤ 120ms(지수 감쇠), 무작위 떨림 대신 사인 오프셋. 겹치면 `큰 값 + 작은 값 30%`, 상한 넘지 않음.
 - 바꾸는 곳: 첫 화면과 일시정지 메뉴(둘 다). 누르면 바로 저장 + 미리보기 흔들림.
-- **차이 메모**: 1번 스카이 레이드(`buggisky_shake`)와 보관한 와르르 버기(`buggicrash_shake`)는 `'1'`(켬) / `'0'`(끔)으로 저장한다. 2번·3번은 `'on'`/`'off'`. 1번 코드는 바꾸지 않았다 — 나중에 1번을 손볼 때 `'1'→'on'`, `'0'→'off'` 옮기기를 함께 넣는다.
+- **차이 메모**: 보관한 와르르 버기(`buggicrash_shake`)만 `'1'`(켬) / `'0'`(끔)으로 저장한다. 1번 스카이 레이드는 v0.2(2026-12-31)에서 `'on'`/`'off'` 로 옮겼다 — 옛 `'1'`/`'0'` 은 읽을 때 `'on'`/`'off'` 로 고쳐 적어 기존 설정이 그대로 남는다.
 
 ## 4. 공통 동작
-- 화면 전환(visibilitychange hidden)·창 blur 때 자동 일시정지 + 진행 저장.
+- 화면 전환(visibilitychange hidden)·창 blur 때 자동 일시정지 + 진행 저장. 일시정지 동안 게임 시간·타이머(턴 연출·사건 타이머 포함)가 흐르지 않아야 한다(1~4번 모두 2026-12-31 기준 지킴).
+- 확인 창은 `window.confirm()` 대신 게임 안 창(4번 「새 항해」 참고).
 - 실패 보상 없음(2026-12-22 주인 결정): 진 판에는 코인·아이템·위로 보상을 주지 않는다. 정보(무엇 때문에, 얼마나 왔는지)만.
 - 허브로 돌아가는 버튼: 첫 화면과 일시정지 메뉴.
 - 소리는 WebAudio 합성(파일 없음), 첫 입력에서 연다. 음소거 버튼 + M 키.

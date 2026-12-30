@@ -1,0 +1,863 @@
+{
+  "when": "2026-12-30T18:13:55.246Z",
+  "n": 200,
+  "strongN": 200,
+  "daily": [
+    {
+      "date": "2027-01-01",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 80863932,
+          "vno": 2,
+          "theme": "사탕 공장 하늘",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": 0.184,
+          "clearPct": 25.5,
+          "stealMed": 21.5,
+          "steal20Pct": 43.1
+        }
+      ]
+    },
+    {
+      "date": "2027-01-02",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 131196789,
+          "vno": 4,
+          "theme": "사탕 공장 하늘",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.25,
+          "clearPct": 18,
+          "stealMed": 6.2,
+          "steal20Pct": 99.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-03",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 114419170,
+          "vno": 2,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.307,
+          "clearPct": 15.5,
+          "stealMed": 99.3,
+          "steal20Pct": 2.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-04",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 30531075,
+          "vno": 5,
+          "theme": "노을 바다 항구",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.083,
+          "clearPct": 16.5,
+          "stealMed": 93.4,
+          "steal20Pct": 25.1
+        }
+      ]
+    },
+    {
+      "date": "2027-01-05",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 13753456,
+          "vno": 4,
+          "theme": "한낮 모래 항구",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.325,
+          "clearPct": 22,
+          "stealMed": 18.8,
+          "steal20Pct": 60.1
+        }
+      ]
+    },
+    {
+      "date": "2027-01-06",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 64086313,
+          "vno": 2,
+          "theme": "오로라 밤바다",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.114,
+          "clearPct": 18,
+          "stealMed": 97.9,
+          "steal20Pct": 1
+        }
+      ]
+    },
+    {
+      "date": "2027-01-07",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 47308694,
+          "vno": 3,
+          "theme": "보랏빛 빗방울 길",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.124,
+          "clearPct": 76,
+          "stealMed": 7.1,
+          "steal20Pct": 98
+        },
+        {
+          "cand": 1,
+          "seed": 3105548410,
+          "vno": 5,
+          "theme": "별빛 태엽 궤도",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.276,
+          "clearPct": 15.5,
+          "stealMed": 16.3,
+          "steal20Pct": 70.9
+        }
+      ]
+    },
+    {
+      "date": "2027-01-08",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 231862503,
+          "vno": 2,
+          "theme": "보랏빛 빗방울 길",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.002,
+          "clearPct": 45.5,
+          "stealMed": 15.6,
+          "steal20Pct": 77.5
+        },
+        {
+          "cand": 1,
+          "seed": 3798037895,
+          "vno": 2,
+          "theme": "먹구름 번개 바다",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.417,
+          "clearPct": 15,
+          "stealMed": 26.8,
+          "steal20Pct": 27.6
+        }
+      ]
+    },
+    {
+      "date": "2027-01-09",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 215084884,
+          "vno": 3,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": -0.034,
+          "clearPct": 56.5,
+          "stealMed": 6.5,
+          "steal20Pct": 97.5
+        },
+        {
+          "cand": 1,
+          "seed": 3861382508,
+          "vno": 2,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.302,
+          "clearPct": 18.5,
+          "stealMed": 13.6,
+          "steal20Pct": 70.9
+        }
+      ]
+    },
+    {
+      "date": "2027-01-10",
+      "pick": 3,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 4291796038,
+          "vno": 7,
+          "theme": "얼음 종탑 마을",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.205,
+          "clearPct": 51,
+          "stealMed": 11.5,
+          "steal20Pct": 99.5
+        },
+        {
+          "cand": 1,
+          "seed": 3799579210,
+          "vno": 2,
+          "theme": "얼음 종탑 마을",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": -0.105,
+          "clearPct": 54,
+          "stealMed": 14.7,
+          "steal20Pct": 87.4
+        },
+        {
+          "cand": 2,
+          "seed": 3782801591,
+          "vno": 7,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.038,
+          "clearPct": 60,
+          "stealMed": 4.6,
+          "steal20Pct": 98.5
+        },
+        {
+          "cand": 3,
+          "seed": 3766023972,
+          "vno": 3,
+          "theme": "먹구름 번개 바다",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.003,
+          "clearPct": 43,
+          "stealMed": 6.7,
+          "steal20Pct": 98.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-11",
+      "pick": 5,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 13606361,
+          "vno": 6,
+          "theme": "보랏빛 빗방울 길",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.049,
+          "clearPct": 63.5,
+          "stealMed": 7.4,
+          "steal20Pct": 99.5
+        },
+        {
+          "cand": 1,
+          "seed": 3479518381,
+          "vno": 7,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.017,
+          "clearPct": 81,
+          "stealMed": 5.4,
+          "steal20Pct": 100
+        },
+        {
+          "cand": 2,
+          "seed": 3429185524,
+          "vno": 7,
+          "theme": "민트 들판 하늘",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": -0.049,
+          "clearPct": 67.5,
+          "stealMed": 9.7,
+          "steal20Pct": 91.5
+        },
+        {
+          "cand": 3,
+          "seed": 3445963143,
+          "vno": 5,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.402,
+          "clearPct": 11,
+          "stealMed": 13.9,
+          "steal20Pct": 80.9
+        },
+        {
+          "cand": 4,
+          "seed": 3395630286,
+          "vno": 7,
+          "theme": "노을 바다 항구",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.013,
+          "clearPct": 66,
+          "stealMed": 9.9,
+          "steal20Pct": 98
+        },
+        {
+          "cand": 5,
+          "seed": 3412407905,
+          "vno": 2,
+          "theme": "아침 구름 마을",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.157,
+          "clearPct": 28,
+          "stealMed": 16.5,
+          "steal20Pct": 64.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-12",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 4258240800,
+          "vno": 4,
+          "theme": "얼음 종탑 마을",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.007,
+          "clearPct": 29.5,
+          "stealMed": 12.6,
+          "steal20Pct": 95
+        }
+      ]
+    },
+    {
+      "date": "2027-01-13",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 4275018419,
+          "vno": 4,
+          "theme": "보랏빛 빗방울 길",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": 0.278,
+          "clearPct": 38,
+          "stealMed": 18.1,
+          "steal20Pct": 72.8
+        }
+      ]
+    },
+    {
+      "date": "2027-01-14",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 63939218,
+          "vno": 6,
+          "theme": "사탕 공장 하늘",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.416,
+          "clearPct": 4,
+          "stealMed": 8.2,
+          "steal20Pct": 85.2
+        },
+        {
+          "cand": 1,
+          "seed": 4262722006,
+          "vno": 3,
+          "theme": "별빛 태엽 궤도",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.042,
+          "clearPct": 35.5,
+          "stealMed": -1,
+          "steal20Pct": 28.8
+        }
+      ]
+    },
+    {
+      "date": "2027-01-15",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 80716837,
+          "vno": 7,
+          "theme": "먹구름 번개 바다",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.087,
+          "clearPct": 59.5,
+          "stealMed": 9.8,
+          "steal20Pct": 97
+        },
+        {
+          "cand": 1,
+          "seed": 3932215417,
+          "vno": 7,
+          "theme": "민트 들판 하늘",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.391,
+          "clearPct": 33,
+          "stealMed": 12.6,
+          "steal20Pct": 99
+        }
+      ]
+    },
+    {
+      "date": "2027-01-16",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 30383980,
+          "vno": 2,
+          "theme": "별빛 태엽 궤도",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.293,
+          "clearPct": 11,
+          "stealMed": 25.4,
+          "steal20Pct": 43.7
+        },
+        {
+          "cand": 1,
+          "seed": 3081901316,
+          "vno": 2,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.177,
+          "clearPct": 33.5,
+          "stealMed": 17,
+          "steal20Pct": 60.7
+        }
+      ]
+    },
+    {
+      "date": "2027-01-17",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 47161599,
+          "vno": 5,
+          "theme": "노을 바다 항구",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.056,
+          "clearPct": 22,
+          "stealMed": 27.8,
+          "steal20Pct": 40.4
+        }
+      ]
+    },
+    {
+      "date": "2027-01-18",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 131049694,
+          "vno": 5,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.045,
+          "clearPct": 28.5,
+          "stealMed": 14.6,
+          "steal20Pct": 88.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-19",
+      "pick": 5,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 147827313,
+          "vno": 6,
+          "theme": "얼음 종탑 마을",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.082,
+          "clearPct": 58,
+          "stealMed": 18.6,
+          "steal20Pct": 70
+        },
+        {
+          "cand": 1,
+          "seed": 637274725,
+          "vno": 2,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.353,
+          "clearPct": 10.5,
+          "stealMed": 26.8,
+          "steal20Pct": 33.7
+        },
+        {
+          "cand": 2,
+          "seed": 586941868,
+          "vno": 2,
+          "theme": "아침 구름 마을",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": -0.082,
+          "clearPct": 54.5,
+          "stealMed": 14.9,
+          "steal20Pct": 82.4
+        },
+        {
+          "cand": 3,
+          "seed": 603719487,
+          "vno": 3,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": -0.139,
+          "clearPct": 71,
+          "stealMed": 7.1,
+          "steal20Pct": 99
+        },
+        {
+          "cand": 4,
+          "seed": 553386630,
+          "vno": 2,
+          "theme": "별빛 태엽 궤도",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": -0.02,
+          "clearPct": 50.5,
+          "stealMed": 15.4,
+          "steal20Pct": 75.9
+        },
+        {
+          "cand": 5,
+          "seed": 570164249,
+          "vno": 3,
+          "theme": "깊은 저녁 부두",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": 0.124,
+          "clearPct": 22.5,
+          "stealMed": 124.3,
+          "steal20Pct": 5.7
+        }
+      ]
+    },
+    {
+      "date": "2027-01-20",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2580331805,
+          "vno": 2,
+          "theme": "사탕 공장 하늘",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.173,
+          "clearPct": 18.5,
+          "stealMed": 17.7,
+          "steal20Pct": 55.3
+        }
+      ]
+    },
+    {
+      "date": "2027-01-21",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2563554186,
+          "vno": 7,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.23,
+          "clearPct": 47,
+          "stealMed": 9.5,
+          "steal20Pct": 99
+        },
+        {
+          "cand": 1,
+          "seed": 4189703246,
+          "vno": 2,
+          "theme": "별빛 태엽 궤도",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.113,
+          "clearPct": 31.5,
+          "stealMed": 16.7,
+          "steal20Pct": 56.3
+        }
+      ]
+    },
+    {
+      "date": "2027-01-22",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2546776567,
+          "vno": 6,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.142,
+          "clearPct": 31.5,
+          "stealMed": 8,
+          "steal20Pct": 99.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-23",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2529998948,
+          "vno": 7,
+          "theme": "별빛 태엽 궤도",
+          "mid": "whale",
+          "boss": "factory",
+          "k": -0.123,
+          "clearPct": 57,
+          "stealMed": 9.4,
+          "steal20Pct": 100
+        },
+        {
+          "cand": 1,
+          "seed": 2471998748,
+          "vno": 4,
+          "theme": "벚꽃 바람 언덕",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.296,
+          "clearPct": 28,
+          "stealMed": 12.5,
+          "steal20Pct": 79.9
+        }
+      ]
+    },
+    {
+      "date": "2027-01-24",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2513221329,
+          "vno": 4,
+          "theme": "한낮 모래 항구",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.314,
+          "clearPct": 22,
+          "stealMed": 18.7,
+          "steal20Pct": 61.9
+        }
+      ]
+    },
+    {
+      "date": "2027-01-25",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2496443710,
+          "vno": 2,
+          "theme": "깊은 저녁 부두",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.016,
+          "clearPct": 31,
+          "stealMed": 128.8,
+          "steal20Pct": 27.3
+        }
+      ]
+    },
+    {
+      "date": "2027-01-26",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2479666091,
+          "vno": 2,
+          "theme": "사탕 공장 하늘",
+          "mid": "kettle",
+          "boss": "lighthouse",
+          "k": -0.086,
+          "clearPct": 47.5,
+          "stealMed": 18.9,
+          "steal20Pct": 57.4
+        },
+        {
+          "cand": 1,
+          "seed": 3566505355,
+          "vno": 3,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.188,
+          "clearPct": 27,
+          "stealMed": 7.4,
+          "steal20Pct": 90
+        }
+      ]
+    },
+    {
+      "date": "2027-01-27",
+      "pick": 1,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2462888472,
+          "vno": 2,
+          "theme": "한낮 모래 항구",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.248,
+          "clearPct": 12.5,
+          "stealMed": 25.5,
+          "steal20Pct": 34.9
+        },
+        {
+          "cand": 1,
+          "seed": 3629849968,
+          "vno": 7,
+          "theme": "사탕 공장 하늘",
+          "mid": "whale",
+          "boss": "factory",
+          "k": 0.353,
+          "clearPct": 39.5,
+          "stealMed": 5.1,
+          "steal20Pct": 100
+        }
+      ]
+    },
+    {
+      "date": "2027-01-28",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2446110853,
+          "vno": 2,
+          "theme": "오로라 밤바다",
+          "mid": "whale",
+          "boss": "factory",
+          "k": -0.025,
+          "clearPct": 23,
+          "stealMed": 15.7,
+          "steal20Pct": 77.5
+        }
+      ]
+    },
+    {
+      "date": "2027-01-29",
+      "pick": 2,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2429333234,
+          "vno": 4,
+          "theme": "먹구름 번개 바다",
+          "mid": "whale",
+          "boss": "lighthouse",
+          "k": 0.125,
+          "clearPct": 46,
+          "stealMed": 12.6,
+          "steal20Pct": 94.5
+        },
+        {
+          "cand": 1,
+          "seed": 2179307446,
+          "vno": 2,
+          "theme": "먹구름 번개 바다",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.426,
+          "clearPct": 11,
+          "stealMed": 98.2,
+          "steal20Pct": 1.5
+        },
+        {
+          "cand": 2,
+          "seed": 2162529827,
+          "vno": 3,
+          "theme": "오로라 밤바다",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.36,
+          "clearPct": 23,
+          "stealMed": 9,
+          "steal20Pct": 93.2
+        }
+      ]
+    },
+    {
+      "date": "2027-01-30",
+      "pick": 0,
+      "tried": [
+        {
+          "cand": 0,
+          "seed": 2479518996,
+          "vno": 2,
+          "theme": "사탕 공장 하늘",
+          "mid": "kettle",
+          "boss": "factory",
+          "k": 0.183,
+          "clearPct": 16.5,
+          "stealMed": 27.8,
+          "steal20Pct": 40.8
+        }
+      ]
+    }
+  ],
+  "fix": {
+    "2027-01-07": 1,
+    "2027-01-08": 1,
+    "2027-01-09": 1,
+    "2027-01-10": 3,
+    "2027-01-11": 5,
+    "2027-01-14": 1,
+    "2027-01-15": 1,
+    "2027-01-16": 1,
+    "2027-01-19": 5,
+    "2027-01-21": 1,
+    "2027-01-23": 1,
+    "2027-01-26": 1,
+    "2027-01-27": 1,
+    "2027-01-29": 2
+  }
+}

@@ -99,6 +99,12 @@
     zap: function () { if (!ready() || !limit('zap', 0.1)) return; noise(0.08, 0.15, 5000, 3, 0, true); tone('sawtooth', 1800, 600, 0.06, 0.04); },
     salmon: function () { if (!ready()) return; noise(0.6, 0.3, 900, 0.8); [659, 784, 988, 1319].forEach(function (f, i) { bell(f, i * 0.06, 0.12); }); },
     phase: function () { if (!ready()) return; tone('sawtooth', 220, 110, 0.5, 0.1); tone('sine', 110, 55, 0.6, 0.3); },
+    /** 「강탈!」 도장 쾅: 낮은 쿵 + 짧은 종이 소리 + 금속 딸깍 */
+    stamp: function () { if (!ready()) return; tone('sine', 150, 60, 0.18, 0.4); noise(0.09, 0.35, 900, 1.2); tone('square', 1200, 900, 0.04, 0.05, 0.03); },
+    /** 부품이 버기에 붙음: 딸깍 + 오르골 두 음 */
+    attach: function () { if (!ready()) return; noise(0.04, 0.2, 3200, 3, 0, true); bell(1319, 0.02, 0.12); bell(1760, 0.1, 0.12); },
+    /** 도감 4장·8장: 짧은 팡파르 */
+    milestone: function () { if (!ready()) return; [784, 988, 1175, 1568].forEach(function (f, i) { bell(f, i * 0.11, 0.15); }); tone('triangle', 392, 392, 0.5, 0.12, 0.33); },
     flip: function () { if (!ready()) return; noise(0.12, 0.2, 3000, 1); [1047, 1319, 1568, 2093].forEach(function (f, i) { bell(f, 0.25 + i * 0.09, 0.14); }); },
     click: function () { if (!ready()) return; tone('triangle', 880, 660, 0.06, 0.12); },
     over: function () { if (!ready()) return; [523.25, 392, 311.13, 261.63].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.2, i * 0.12); }); },

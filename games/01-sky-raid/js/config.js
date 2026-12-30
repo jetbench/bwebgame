@@ -7,7 +7,7 @@
   G.CONFIG = {
     W: 360, H: 640,
     dt: 1 / 60,
-    version: 'v0.1',
+    version: 'v0.2',
     keys: {
       best: 'buggisky_best',
       mute: 'buggisky_mute',
@@ -15,8 +15,17 @@
       cleared: 'buggisky_cleared',   // 깬 스테이지 수 (가장 높은 번호)
       cards: 'buggisky_cards',       // 얻은 도감 카드 [true,...] 12칸
       onboard: 'buggisky_onboard',
-      complete: 'buggisky_complete'  // 12장 완성 연출 봤음
+      complete: 'buggisky_complete', // 12장 완성 연출 봤음
+      milestone: 'buggisky_milestone', // 도감 4장·8장 연출 본 가장 큰 단계 (0/4/8)
+      daily: 'buggi1_daily'          // 오늘의 비행 {date, best, tries} (v0.2 부터 새 키는 buggi1_ 접두)
     },
+    // 부품 강탈: 부위 파괴 → 히트스톱 → 「강탈!」 도장 → 부품이 버기에게 날아와 붙음
+    steal: { hitStop: 0.15, hover: 0.18, flyAcc: 2600, flyMax: 900, stampLife: 0.85 },
+    // 도감 중간 연출 (12장 완성 연출과 따로, 카드 뒤집기가 끝난 뒤)
+    milestones: [4, 8],
+    // 오늘의 비행: KST 날짜 → 시드, 하루 한 판 맵 (일반 모드와 따로 저장)
+    daily: { salt: 'buggi-sky-daily:', kstOffsetMin: 540 },
+    shareUrl: 'https://jetbench.github.io/bwebgame/games/01-sky-raid/',
     masterVolume: 0.5,
     stageCount: 12,
 

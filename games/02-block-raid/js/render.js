@@ -488,7 +488,7 @@
   function settings(S) {
     overlayBg();
     paper(30, 170, 300, 270, 20, P.night);
-    text('설정', 180, 200, 22, P.paper, 'center', 900);
+    text(S.screen === 'play' || S.screen === 'reward' ? '일시정지 · 설정' : '설정', 180, 200, 22, P.paper, 'center', 900);
     text('화면 흔들림', 52, 273, 14, P.paper, 'left', 800);
     var on = G.settings.shake === 'on';
     button(S, 'shakeToggle', 138, 256, 172, 34, on ? '켜짐 (끄기)' : '꺼짐 (켜기)', { size: 14, fill: on ? P.lantern : P.paper });

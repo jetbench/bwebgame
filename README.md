@@ -13,16 +13,16 @@ Original browser game collection built by the BWebGame team (planner, developer,
 ## 게임 목록
 | 번호 | 게임 | 경로 |
 |---|---|---|
-| 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.1 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
+| 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.2 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.1 | `games/02-block-raid/index.html` |
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.1 | `games/03-buggi-dig/index.html` |
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.1 | `games/04-star-voyage/index.html` |
 
 ## 01 · 버기 스카이 레이드
-버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장.
+버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
 
 - **조작**: 드래그 = 이동(자동 발사), 폭탄 = 왼쪽 아래 버튼 / X·Space, 일시정지 = 오른쪽 위 / P·Esc. 격추되면 화면을 한 번 눌러 그 스테이지 처음부터(스테이지 기본 장비).
-- 설계: `docs/GDD.md` 1번 게임, 봇 결과: `docs/sky-raid-bot-report.md`, 봇: `node games/01-sky-raid/tools/bot-sim.js 1000 --curve --strongN 300`(사용법은 파일 첫 주석).
+- 설계: `docs/GDD.md` 1번 게임, 봇 결과: `docs/sky-raid-bot-report.md`, 봇: `node games/01-sky-raid/tools/bot-sim.js 1000 --curve --strongN 300`, 오늘의 비행 시드 표: `node games/01-sky-raid/tools/bot-sim.js 200 --daily --write`(사용법은 파일 첫 주석).
 - 예전 1번 「와르르 버기 스쿼드」는 `archive/buggi-squad/`에 보관.
 
 ## 03 · 버기 땅굴 탐험대

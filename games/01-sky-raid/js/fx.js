@@ -10,7 +10,7 @@
 
   var fx = {
     particles: pool, head: 0, alive: 0,
-    rings: [], popups: [], flashes: [],
+    rings: [], popups: [], flashes: [], stamps: [],
     shakeAmp: 0, shakePh: 0, shakeOn: 1, shakeX: 0, shakeY: 0,
     hitStop: 0, slowT: 0, slowK: 1, hurt: 0, flashScreen: 0, flashColor: '#fff'
   };
@@ -18,7 +18,7 @@
   fx.reset = function () {
     for (var i = 0; i < N; i++) pool[i].life = 0;
     fx.head = 0; fx.alive = 0;
-    fx.rings.length = 0; fx.popups.length = 0; fx.flashes.length = 0;
+    fx.rings.length = 0; fx.popups.length = 0; fx.flashes.length = 0; fx.stamps.length = 0;
     fx.shakeAmp = 0; fx.shakeX = fx.shakeY = 0;
     fx.hitStop = 0; fx.slowT = 0; fx.slowK = 1; fx.hurt = 0; fx.flashScreen = 0;
   };
@@ -69,6 +69,13 @@
     fx.popups.push({ x: x, y: y, t: text, c: color || '#fff', s: size || 14, life: life || 0.9, max: life || 0.9 });
   };
 
+  /** 「강탈!」 도장: 크게 떠 있다가 쾅 내려찍힌 뒤 흐려진다 (실제 시간, 히트스톱 중에도 움직임) */
+  fx.stamp = function (x, y, life) {
+    if (fx.stamps.length >= 4) fx.stamps.shift();
+    var cx = Math.max(56, Math.min(C.W - 56, x)), cy = Math.max(110, Math.min(C.H - 160, y));
+    fx.stamps.push({ x: cx, y: cy, t: 0, max: life || 0.85, rot: -0.18 + ((fx.stamps.length % 2) ? 0.1 : 0), landed: false });
+  };
+  fx.clearStamps = function () { fx.stamps.length = 0; };
   fx.shake = function (amp) {
     if (!fx.shakeOn || amp <= 0) return;
     fx.shakeAmp = Math.min(C.shakeCap, Math.max(fx.shakeAmp, amp));
@@ -90,6 +97,9 @@
       fx.shakeX = Math.sin(fx.shakePh) * fx.shakeAmp;
       fx.shakeY = Math.sin(fx.shakePh * 1.37 + 1.3) * fx.shakeAmp * 0.7;
     } else { fx.shakeX = fx.shakeY = 0; fx.shakeAmp = 0; }
+    var st = fx.stamps, sk = 0;
+    for (var si = 0; si < st.length; si++) { st[si].t += dt; if (st[si].t < st[si].max) st[sk++] = st[si]; }
+    st.length = sk;
     var pp = fx.popups, keep = 0;
     for (var i = 0; i < pp.length; i++) {
       var p = pp[i]; p.life -= dt;
