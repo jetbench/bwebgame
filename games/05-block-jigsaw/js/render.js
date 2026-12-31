@@ -211,7 +211,7 @@
     c.save();
     if (b.dim) c.globalAlpha = 0.5;
     rr(c, b.x, b.y + 3, b.w, b.h, b.r || 14); c.fillStyle = U.ink; c.fill();
-    rr(c, b.x, b.y + dy, b.w, b.h, b.r || 14); c.fillStyle = fill; c.fill(); c.lineWidth = 2.5; c.strokeStyle = U.ink; c.stroke();
+    rr(c, b.x, b.y + dy, b.w, b.h, b.r || 14); c.fillStyle = fill; c.fill(); c.lineWidth = b.lw || 2.5; c.strokeStyle = U.ink; c.stroke();
     if (b.label) text(b.label, b.x + b.w / 2, b.y + b.h / 2 + dy + 1, b.size || 17, b.color || U.ink, 'center', 900);
     if (b.sub) text(b.sub, b.x + b.w / 2, b.y + b.h - 11 + dy, 11, U.sub, 'center', 800);
     c.restore();
