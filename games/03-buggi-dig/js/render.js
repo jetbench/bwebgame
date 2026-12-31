@@ -551,8 +551,12 @@
     button(S, 'giveup', 64, 326, 232, 52, S.giveArm > 0 ? '한 번 더 누르면 포기' : '포기하고 캠프로', { fill: S.giveArm > 0 ? P.danger : P.sand, size: 16, sub: '가방 보석은 잃어요', subColor: P.ink });
     var dly = S.run && S.run.daily;
     var prc = dly && S.run.practice;
-    button(S, 'hub', 64, 390, 232, 48, prc ? '허브로 (연습 판은 저장 안 돼요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: prc ? 14 : 15 });
-    if (dly && !prc) {   // v0.2.3: 실제 동작 — 같은 날엔 이어하기, 날짜가 넘어가면 귀환 못 함 0점
+    var late = dly && !prc && S.run.daily !== G.daily.today();   // v0.2.4: 날짜가 바뀐 공식 판은 나가면 끝남
+    button(S, 'hub', 64, 390, 232, 48, prc ? '허브로 (연습 판은 저장 안 돼요)' : late ? '허브로 (이 판은 끝나요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: prc ? 14 : 15 });
+    if (late) {   // v0.2.4 (회의 #14): 판 시작 날짜 ≠ 오늘 → 나가면 바로 귀환 못 함 (끝까지 하면 시작한 날 기록)
+      text('날짜가 바뀌었어요. 나가면 이 판은', 180, 462, 12, P.gold, 'center', 800);
+      text('「귀환 못 함」이 돼요 (끝까지 하면 ' + (+S.run.daily.slice(5, 7)) + '/' + (+S.run.daily.slice(8)) + ' 기록)', 180, 480, 12, P.gold, 'center', 800);
+    } else if (dly && !prc) {   // v0.2.3: 실제 동작 — 같은 날엔 이어하기, 날짜가 넘어가면 귀환 못 함 0점
       text('오늘 안에 다시 오면 이 판을 이어서 해요', 180, 462, 12, P.sand, 'center', 800);
       text('자정이 지나면 「귀환 못 함」 0점으로 끝나요', 180, 480, 12, P.gold, 'center', 800);
     } else text(prc ? '연습 판은 나가면 사라져요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);

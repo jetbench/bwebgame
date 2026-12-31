@@ -131,12 +131,20 @@
   .confetti i { position: absolute; top: -12px; border: 1.5px solid var(--ink); border-radius: 2px; animation: cf 1.2s cubic-bezier(.2,.6,.4,1) forwards; }
   @keyframes cf { from { transform: translateY(0) rotate(0deg); opacity: 1; } 85% { opacity: 1; } to { transform: translateY(var(--dy)) rotate(var(--r)); opacity: 0; } }
   /* 새해 도장판 1/1~1/7 (보상·연속 압박 없음, 빈칸 그대로) */
-  .stamps { grid-column: 1 / -1; display: none; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; color: var(--ink); }
+  .stamps { grid-column: 1 / -1; display: none; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; color: var(--ink); }
   body.nyweek .stamps { display: flex; }
   .stamps b { flex: none; padding-right: 2px; }
-  .stamps span { flex: 1 1 0; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: center; border: 2px dashed rgba(16,21,28,.45); border-radius: 8px; background: #fff; font-size: 11px; color: var(--ink); }
-  .stamps span.on { border: 2px solid var(--ink); background: #FFB547; font-size: 14px; }
-  .stamps span.now { outline: 2px solid var(--pink); outline-offset: 1px; }
+  .stamps > span { flex: 1 1 0; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: center; border: 2px dashed rgba(16,21,28,.45); border-radius: 8px; background: #fff; font-size: 11px; color: var(--ink); }
+  .stamps > span.on { border: 2px solid var(--ink); background: #FFB547; font-size: 14px; }
+  .stamps > span.now { outline: 2px solid var(--pink); outline-offset: 1px; }
+  /* v0.2.4 (회의 #14): 지켜주기 1장 — 오늘 이전 첫 빈 날을 「버기가 지켜줌」(보라 바탕 + 버기 그림, 일반 도장과 구분). 무료·보상 없음 */
+  .stamps > span.keep { border: 2px solid var(--ink); background: #C9B6FF; }
+  .stamps > span.keep img { width: 18px; height: 20px; object-fit: contain; display: block; }
+  .stamps .stinfo { flex: 1 0 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+  .stamps .stinfo .kp { flex: none; padding: 1px 8px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; font-weight: 900; white-space: nowrap; }
+  .stamps .stinfo .kp.used { background: #C9B6FF; }
+  .stamps .stdone { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 12px; background: #FFE3B8; font-size: 13px; font-weight: 900; color: var(--ink); }
+  .stamps .stdone img { width: 40px; height: 40px; object-fit: contain; flex: none; }
 
   footer { margin-top: 36px; text-align: center; font-size: 12.5px; font-weight: 700; color: rgba(16,21,28,.62); line-height: 1.7; }
 
@@ -183,7 +191,8 @@
  * 탭 → 그 게임의 #daily (게임 첫 화면의 「오늘의 ○○」 버튼과 같은 길, 잠금 없음). 연속 기록·로그인 없음.
  * v0.2.1 (회의 #12): 1번은 판이 끝나야 「했음」(done), 켜 둔 채 자정을 넘기면 1분 안에 새 날로 다시 그림, 복사 글 = 지금 화면과 같은 상태.
  *   1/1(KST) 하루 새해 허브: body.ny (배지·문구·표하슬핑·꽃가루 1회). 1/1~1/7 도장판 body.nyweek.
- *   허브 자기 키(게임 키 아님): buggi_hub_fx ('off' = 꽃가루 끔), buggi_hub_stamp (새해 도장 날짜 목록, 허브가 본 「끝낸 날」만).
+ *   허브 자기 키(게임 키 아님): buggi_hub_fx ('off' = 꽃가루 끔), buggi_hub_stamp (새해 도장 날짜 목록).
+ *   v0.2.4 (회의 #14): 소급 도장(게임 기록의 시작 날짜 칸), 지켜주기 1장(계산만, 저장 키 없음), 7칸 다 차면 표하슬핑 축하.
  * 개발용 (file://·localhost·127.0.0.1 에서만): ?devnow=YYYY-MM-DD[THH:MM] (KST) → 그 시각부터 흐름. 게임 링크에도 그대로 넘김. */
 (function () {
   'use strict';
@@ -235,10 +244,25 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function fxOn() { return raw('buggi_hub_fx') !== 'off'; }
   function stamps() { try { var a = JSON.parse(raw('buggi_hub_stamp') || '[]'); return Array.isArray(a) ? a.filter(function (x) { return NYW.indexOf(x) >= 0; }) : []; } catch (e) { return []; } }
-  /** 1·3번 데일리 중 하나라도 끝낸 날이면 도장 (게임 기록은 읽기만, 허브가 본 날만 남음) */
+  /** 1·3번 데일리 중 하나라도 끝낸 날이면 도장 (게임 기록은 읽기만).
+   * v0.2.4 (회의 #14) 소급 도장: 오늘 화면만 보지 않고, 허브가 열릴 때 게임 기록의 date(= 판을 시작한 KST 날짜)가 1/1~1/7 이고
+   * 판이 끝났으면 그 날짜 칸에 찍는다 → 1/1 23:58 시작 · 1/2 00:03 끝 = 1/1 도장, 그날 허브를 안 열었어도 다음에 열면 남음. */
   function stampToday(st) {
-    if (NYW.indexOf(st.date) < 0 || !(st.s1.done || st.s3.done)) return;
-    var a = stamps(); if (a.indexOf(st.date) < 0) { a.push(st.date); put('buggi_hub_stamp', JSON.stringify(a)); }
+    var a = stamps(), add = [], r1 = read('buggi1_daily'), r3 = read('buggi3_daily');
+    if (r1 && typeof r1.date === 'string') {
+      var b1 = r1.best | 0, d1 = r1.done == null ? b1 > 0 : (r1.done | 0) > 0;   // state() 와 같은 판정
+      if (d1) add.push(r1.date);
+    }
+    if (r3 && typeof r3.date === 'string' && r3.best && typeof r3.best === 'object') add.push(r3.date);
+    if (st.s1.done || st.s3.done) add.push(st.date);
+    var ch = false;
+    add.forEach(function (d) { if (NYW.indexOf(d) >= 0 && d <= st.date && a.indexOf(d) < 0) { a.push(d); ch = true; } });
+    if (ch) put('buggi_hub_stamp', JSON.stringify(a.sort()));
+  }
+  /** 지켜주기 1장 (무료·저장 안 함, 매번 계산): 7일 중 오늘 이전의 빈 날 첫 1개만 「버기가 지켜줌」. 두 번째 빈 날부터는 빈칸, 오늘·미래 칸은 대상 아님 */
+  function keepDay(date, got) {
+    for (var i = 0; i < NYW.length && NYW[i] < date; i++) if (got.indexOf(NYW[i]) < 0) return NYW[i];
+    return null;
   }
   var confettiDone = false;
   function confetti() {
@@ -273,10 +297,15 @@
     var n1 = st.ny ? '새해 첫 비행' : '오늘의 비행', n3 = st.ny ? '새해 첫 지층' : '오늘의 지층';
     var got = stamps(), stampHtml = '';
     if (NYW.indexOf(st.date) >= 0) {
-      stampHtml = '<div class="stamps" aria-label="새해 도장판 1월 1일부터 7일, ' + got.length + '칸"><b>새해 도장</b>' + NYW.map(function (d) {
-        var on = got.indexOf(d) >= 0;
-        return '<span class="' + (on ? 'on' : '') + (d === st.date ? ' now' : '') + '">' + (on ? '✓' : (+d.slice(8)) + '일') + '</span>';
-      }).join('') + '</div>';
+      var kd = keepDay(st.date, got), full = got.length + (kd ? 1 : 0) >= NYW.length;
+      stampHtml = '<div class="stamps" aria-label="새해 도장판 1월 1일부터 7일, 도장 ' + got.length + '칸' + (kd ? ', 버기가 지켜줌 1칸' : '') + '"><b>새해 도장</b>' + NYW.map(function (d) {
+        var on = got.indexOf(d) >= 0, keep = !on && d === kd, day = (+d.slice(8)) + '일';
+        return '<span class="' + (on ? 'on' : keep ? 'keep' : '') + (d === st.date ? ' now' : '') + '" aria-label="1월 ' + day + (on ? ' 도장' : keep ? ' 버기가 지켜줌' : ' 빈칸') + '"' + (keep ? ' title="버기가 지켜줌"' : '') + '>' +
+          (on ? '✓' : keep ? '<img src="assets/buggi.png" alt="">' : day) + '</span>';
+      }).join('') +
+        (full ? '<div class="stdone" role="status"><img src="games/01-sky-raid/assets/pyo/light/05-congrats.png" alt="표하슬핑 축하">7일 도장판을 다 채웠어요!</div>'
+          : '<div class="stinfo"><span class="kp' + (kd ? ' used' : '') + '">' + (kd ? '지켜주기 사용함' : '지켜주기 1장') + '</span><span>' + (kd ? (+kd.slice(8)) + '일은 버기가 지켜줬어요' : '하루 빠지면 버기가 지켜줘요') + '</span></div>') +
+        '</div>';
     }
     nav.innerHTML =
       '<div class="hd"><span class="lbl">' + (st.ny ? '🎉 새해 첫 버기' : '☀ 오늘의 버기') + '</span>' +

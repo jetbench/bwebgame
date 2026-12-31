@@ -198,7 +198,11 @@
     if (names.length) { store.setDex(S.dex); notes.push('도감 등록! ' + names.join(', ')); }
     var score = R0.coins, first = false;
     if (run.practice) { var pr = store.getDaily(run.daily).best; notes.push('연습 판 · 기록 안 됨' + (pr ? ' (오늘 기록 ' + pr.score + '점)' : '')); }
-    else { first = !!recordDaily(run, { score: score, depth: R0.depth, sets: R0.sets, gems: R0.gems, ok: true }); notes.push('오늘 기록 ' + score + '점!'); }
+    else {   // v0.2.4 (회의 #14): 기록이 실제로 적혔을 때만 「오늘 기록」. 자정을 넘겨 끝나면 시작한 날 기록, 못 적었으면(다른 탭이 더 늦은 날 기록) 그렇다고
+      first = !!recordDaily(run, { score: score, depth: R0.depth, sets: R0.sets, gems: R0.gems, ok: true });
+      var md = (+run.daily.slice(5, 7)) + '/' + (+run.daily.slice(8));
+      notes.push(!first ? '기록 안 됨 · 연습 판이에요 (이미 기록 있음)' : run.daily !== G.daily.today() ? md + ' 기록 ' + score + '점! (시작한 날)' : '오늘 기록 ' + score + '점!');
+    }
     notes.push('가장 깊은 곳 ' + R0.depth + 'm · ' + R0.turns + '턴');
     S.settleNotes = notes.slice(0, 3); S.newDexNames = names;
     S.settleMultAt = 0.3 + Math.min(run.bag.length, 40) * 0.09 + 0.3;
