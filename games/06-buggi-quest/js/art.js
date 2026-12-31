@@ -341,13 +341,13 @@
     }
   }
   function chunk(Wd, cx, cy, pre) {   // pre: 미리 그리기 (LRU 맨 앞에 두지 않아 보이는 청크가 먼저 밀려나지 않게)
-    var key = cx + ',' + cy, c = cache[key];
+    var key = (Wd.id || 'w') + ':' + cx + ',' + cy, c = cache[key];   // 던전 지도는 id 가 달라 따로 굽힘
     if (c) { var oi = order.indexOf(key); if (oi >= 0) order.splice(oi, 1); order.push(key); return c; }
     c = cache[key] = bakeChunk(Wd, cx, cy); if (pre) order.splice(Math.max(0, order.length - 6), 0, key); else order.push(key);
     while (order.length > MAXC) { var k = order.shift(); delete cache[k]; }
     return c;
   }
-  function hasChunk(cx, cy) { return !!cache[cx + ',' + cy]; }
+  function hasChunk(cx, cy, Wd) { return !!cache[((Wd && Wd.id) || 'w') + ':' + cx + ',' + cy]; }
 
   // ---------- 미니맵 그림 (1타일 = 1px) ----------
   var mapImg = null;

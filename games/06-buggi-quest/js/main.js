@@ -198,6 +198,7 @@
     var cn = K.campNear(W), act = $('bAct');
     if (p.dead <= 0 && cn >= 0 && !W.arena) { act.classList.remove('hidden'); act.textContent = cn === 0 ? '🏡 마을: 상점·강화' : '🏕 쉼터: 상점·강화'; act.dataset.a = 'camp'; }
     else if (p.dead <= 0 && K.stoneNear(W) && !W.arena) { act.classList.remove('hidden'); act.textContent = '⚔ 오늘의 보스'; act.dataset.a = 'stone'; }
+    else if (K.dgNear(W) >= 0) { var dgi = K.dgNear(W), dge = K.dgEntrances()[dgi]; act.classList.remove('hidden'); act.textContent = (dge.kind === 'ch' ? '⏳ ' : '⛏ ') + dge.name; act.dataset.a = 'dg'; act.dataset.i = dgi; }
     else act.classList.add('hidden');
     // 보스 예고 시계·오늘의 보스 시간
     var bt = $('bossT');
@@ -330,7 +331,7 @@
         case 'land': if (e.grade >= 1) R.ring(e.x, e.y, 26, C.gear.grades[e.grade].color, 0.4, 3); break;
         case 'scroll': R.ring(e.x, e.y - 20, 50, '#9FE7FF', 0.5, 4); R.burst(e.x, e.y - 20, '#9FE7FF', 16, 140, 0.6); R.resetCam(); R.ring(e.tx, e.ty - 20, 60, '#9FE7FF', 0.6, 4); R.burst(e.tx, e.ty - 20, '#FFF7E6', 18, 120, 0.7); AU.region();
           toast(C.shop[e.kind].icon + ' ' + C.shop[e.kind].name + '!', 'scr'); break;
-        case 'noScroll': toast(e.why === 'town' ? '마을에선 바람길이 안 열려요' : e.why === 'morph' ? '먼저 몬스터를 하나 잡아야 흉내 낼 수 있어요' : e.why === 'morphLv' ? '마지막에 잡은 몬스터가 Lv' + e.lv + ' 이라 아직 못 흉내 내요' : '오늘의 보스와 싸우는 중엔 못 써요', 'nsc'); break;
+        case 'noScroll': toast(e.why === 'town' ? '마을에선 바람길이 안 열려요' : e.why === 'morph' ? '먼저 몬스터를 하나 잡아야 흉내 낼 수 있어요' : e.why === 'morphLv' ? '마지막에 잡은 몬스터가 Lv' + e.lv + ' 이라 아직 못 흉내 내요' : e.why === 'dg' ? '던전 안에선 바람길이 안 열려요' : '오늘의 보스와 싸우는 중엔 못 써요', 'nsc'); break;
         case 'morph': R.burst(e.x, e.y - 24, '#FF9AE0', 24, 160, 0.6); R.ring(e.x, e.y - 20, 50, '#FF9AE0', 0.5, 4); R.circle(e.x, e.y, 44, '#FF9AE0', 0.7); AU.lvup(); toast('🎭 ' + C.mobs[e.type].name + ' 흉내 5분! 걷기·공격이 빨라져요', 'mor', 2600); break;
         case 'unmorph': R.burst(e.x, e.y - 24, '#FFF7E6', 14, 120, 0.5); toast('🎭 흉내가 풀렸어요', 'mor'); break;
         case 'dead': AU.dead(); break;
@@ -346,6 +347,12 @@
         case 'lava': R.burst(e.x, e.y, '#F28A2E', 4, 50, 0.4, 30); toast('🔥 앗 뜨거! 용암 위는 조금씩 아파요', 'lava'); break;
         case 'noTarget': toast('가까운 몬스터가 없어요', 'nt', 1200); break;
         case 'arenaStart': R.banner('⚔ 오늘의 보스: ' + C.mobs[e.type].name + '!', '#FFE38A', 3); AU.horn(); break;
+        case 'dgEnter': R.resetCam(); R.banner((e.kind === 'ch' ? '⏳ ' : '⛏ ') + e.name + (e.limit ? ' · ' + K.fmtT(e.limit) + ' 안에!' : ''), e.kind === 'ch' ? '#FFD36A' : '#9FE3FF', 2.4); AU.region(); break;
+        case 'dgRoom': toast('방 정리! (' + e.i + '/' + (e.n - 1) + ')', 'dgr'); break;
+        case 'dgBossDown': R.banner('대장을 쓰러뜨렸어요! 보상 상자를 열어요', '#FFD36A', 2.4); break;
+        case 'dgChest': R.burst(e.x, e.y - 20, '#FFD36A', 30, 200, 0.8, 50); R.ring(e.x, e.y, 80, '#FFD36A', 0.6, 5); AU.lvup(); toast('🎁 상자: 🪙 +' + e.gold + ' · 💎 +' + e.mats + ' · 장비 ' + e.grades.length + '개', 'dgc', 3200); break;
+        case 'dgEnd': R.resetCam(); save(); toast(e.win ? '🏆 ' + esc(e.name) + ' 클리어! ' + K.fmtT(e.t) : esc(e.name) + ' — ' + ({ dead: '쓰러져서 밖으로 나왔어요', time: '시간이 다 됐어요', home: '귀환 두루마리로 나왔어요' }[e.why] || '밖으로 나왔어요'), 'dge', 3600); break;
+        case 'dgNo': toast(e.why === 'lv' ? 'Lv ' + e.lv + '부터 들어갈 수 있어요' : '입구가 쉬는 중이에요 (' + K.fmtT(e.t) + ')', 'dgn'); break;
         case 'arenaEnd': setTimeout(function () { arenaResult(e); }, 600); break;
       }
     }
@@ -583,6 +590,21 @@
       on(r, '[data-a=go]', function () { closeModal(); rec.tries++; ST.setDaily(rec); K.startDaily(S, W, info); });
     });
   }
+  // ---------- 던전 입구 창 ----------
+  function openDg(ei) {
+    var E = K.dgEntrances()[ei], D = C.dungeon, ch = E.kind === 'ch', tier = K.dgTier(S, E), rg = C.regions[tier], rest = K.dgRest(W, ei);
+    var html = '<h2>' + (ch ? '⏳ ' : '⛏ ') + esc(E.name) + '</h2>' +
+      (ch ? '<p style="text-align:center">시간 제한 도전 던전 · 방 ' + (D.ch.rooms - 1) + '개 + 대장 · <b>' + K.fmtT(D.ch.time) + '</b> 안에 상자까지!<br>빨리 깰수록 상자가 좋아져요 (전설 확률 ↑) · 지금 내 지역 「' + rg.name + '」 세기</p>' +
+        '<p style="text-align:center" class="note">최고 기록: ' + (S.stats.chBest ? K.fmtT(S.stats.chBest) : '아직 없음') + '</p>'
+        : '<p style="text-align:center">짧은 던전 · 방 ' + (D.rooms - 1) + '개(정예 많음) → 끝 방 대장 → <b>보상 상자</b> (장비 ' + D.chest.n + '개 · 💎 ' + D.chest.mats + ')<br>3~5분 · 권장 Lv ' + rg.lv[0] + '~' + rg.lv[1] + '</p>') +
+      '<p style="text-align:center" class="note">안은 어두워요. 횃불과 내 둘레만 밝아요. 쓰러지거나 귀환 두루마리를 쓰면 밖으로 나와요 (잃는 것 없음)</p>';
+    var ok = !rest && (!ch || S.lv >= D.ch.minLv);
+    html += '<div class="col"><button class="btn gold" data-a="go"' + (ok ? '' : ' disabled') + '>' + (rest ? '쉬는 중 · ' + K.fmtT(rest) : ch && S.lv < D.ch.minLv ? 'Lv ' + D.ch.minLv + '부터' : '들어가기') + '</button><button class="btn" data-a="close">나중에</button></div>';
+    openModal('dg', html, function (r) {
+      on(r, '[data-a=close]', closeModal);
+      on(r, '[data-a=go]', function () { closeModal(); if (K.enterDungeon(S, W, ei)) { R.resetCam(); save(); } });
+    });
+  }
   function arenaResult(e) {
     var date = e.info.date, rec = ST.getDaily(date), reward = null;
     if (e.win && !rec.cleared) { rec.cleared = true; reward = K.dailyReward(S); }   // 그 보스의 날짜 기록에 1번만 (23:59 에 시작해 0시 넘어 잡아도 1번, 새 날 보스는 따로)
@@ -633,7 +655,7 @@
   $('bPause').addEventListener('click', function () { AU.click(); openPause(); });
   $('bBag').addEventListener('click', function () { AU.click(); bagSel = -1; openBag(); });
   $('bMap').addEventListener('click', function () { AU.click(); openMap(); });
-  $('bAct').addEventListener('click', function () { AU.click(); if (this.dataset.a === 'stone') openStone(); else { bagSel = -1; openCamp('shop'); } });
+  $('bAct').addEventListener('click', function () { AU.click(); if (this.dataset.a === 'dg') openDg(+this.dataset.i); else if (this.dataset.a === 'stone') openStone(); else { bagSel = -1; openCamp('shop'); } });
   $('modal').addEventListener('pointerdown', function (e) { if (e.target === $('modal') && ['map', 'bag', 'pause', 'share'].indexOf(modalKind) >= 0) closeModal(); });
 
   // 화면을 떠나면 멈추고 저장
@@ -693,6 +715,7 @@
       close: closeModal, modal: function () { return modalKind; },
       lvupFx: function () { R.lvup(S.lv); AU.lvup(); },
       boss: function () { W.bossT[K.regionAt(W.p.x, W.p.y)] = 1; },
+      dg: function (i) { var ok = K.enterDungeon(S, W, i); if (ok) R.resetCam(); return ok; },
       seek: function () { var n = K.nearestMob(W, W.p.x, W.p.y, 1e9); if (n && K.dist(n.x, n.y, W.p.x, W.p.y) > C.autoAggro) clickTo = { x: n.x, y: n.y }; },
       enh: function (slot, r) { var res = K.enhance(S, slot, r); enhSlot = slot; enhResult(res); return res; }
     };
