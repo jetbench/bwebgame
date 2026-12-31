@@ -1,0 +1,59 @@
+{
+ "version": "v0.1",
+ "daily": {
+  "knight": {
+   "lv5": {
+    "win": 0.78,
+    "avgSec": 25
+   },
+   "lv12": {
+    "win": 0.72,
+    "avgSec": 41
+   },
+   "lv20": {
+    "win": 0.84,
+    "avgSec": 42
+   },
+   "lv28": {
+    "win": 0.81,
+    "avgSec": 44
+   }
+  },
+  "mage": {
+   "lv5": {
+    "win": 1,
+    "avgSec": 31
+   },
+   "lv12": {
+    "win": 0.69,
+    "avgSec": 40
+   },
+   "lv20": {
+    "win": 0.91,
+    "avgSec": 41
+   },
+   "lv28": {
+    "win": 0.84,
+    "avgSec": 42
+   }
+  },
+  "fairy": {
+   "lv5": {
+    "win": 1,
+    "avgSec": 31
+   },
+   "lv12": {
+    "win": 0.94,
+    "avgSec": 42
+   },
+   "lv20": {
+    "win": 1,
+    "avgSec": 38
+   },
+   "lv28": {
+    "win": 1,
+    "avgSec": 41
+   }
+  }
+ }
+}

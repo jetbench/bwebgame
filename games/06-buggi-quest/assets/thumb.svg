@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+<!-- 6번 버기 모험단: 레벨업 허브 카드. 동화책 수채 초원 + 길 + 버기(assets/buggi.svg 그대로) 칼·방패 + 솜뭉치 몬스터 + LEVEL UP 빛기둥 (외곽선 #10151C 2px) -->
+<rect width="320" height="200" fill="#BFE59A"/>
+<g opacity=".55"><ellipse cx="40" cy="40" rx="70" ry="38" fill="#A6D27E"/><ellipse cx="270" cy="30" rx="80" ry="40" fill="#CCEBAC"/><ellipse cx="250" cy="170" rx="90" ry="44" fill="#A6D27E"/><ellipse cx="60" cy="175" rx="70" ry="34" fill="#CCEBAC"/></g>
+<path d="M-10 150 Q90 118 170 140 T340 120" stroke="#D9C9A0" stroke-width="30" fill="none" stroke-linecap="round"/>
+<path d="M-10 150 Q90 118 170 140 T340 120" stroke="#10151C" stroke-width="2" fill="none" opacity=".25" stroke-dasharray="2 10"/>
+<g stroke="#10151C" stroke-width="2"><circle cx="34" cy="52" r="16" fill="#5E8F4E"/><rect x="31" y="66" width="6" height="16" fill="#8A5A3A"/><circle cx="290" cy="74" r="20" fill="#5E8F4E"/><rect x="287" y="92" width="6" height="18" fill="#8A5A3A"/></g>
+<g fill="#F28AB0" stroke="#10151C" stroke-width="1.5"><circle cx="70" cy="104" r="3.5"/><circle cx="250" cy="152" r="3.5"/><circle cx="214" cy="38" r="3.5"/></g>
+<!-- 레벨업 빛기둥 -->
+<rect x="96" y="0" width="72" height="170" fill="#FFE38A" opacity=".35"/>
+<ellipse cx="132" cy="156" rx="46" ry="12" fill="none" stroke="#FFE38A" stroke-width="4"/>
+<!-- 솜뭉치 몬스터 -->
+<g stroke="#10151C" stroke-width="2"><ellipse cx="236" cy="128" rx="26" ry="22" fill="#FFF6E5"/><circle cx="228" cy="124" r="3.5" fill="#10151C"/><circle cx="244" cy="124" r="3.5" fill="#10151C"/><path d="M232 134 q4 3 8 0" fill="none"/></g>
+<!-- 칼·방패 (버기 몸은 그대로, 소품만) -->
+<g stroke="#10151C" stroke-width="2" stroke-linejoin="round"><path d="M176 92 l22 -34 l6 4 l-22 34z" fill="#E6EEF4"/><path d="M172 98 l14 8" stroke-width="5" stroke-linecap="round"/><path d="M84 104 q-2 26 16 38 q18 -12 16 -38 q-16 -6 -32 0z" fill="#C9774A"/><path d="M100 110 v26" stroke="#FFE38A" stroke-width="3"/></g>
+<svg x="96" y="62" width="74" height="96" viewBox="-44 44 552 656"><g transform="translate(256 262) scale(1.75) translate(-281 -723)"><path d="M184 738c-40 34-70 56-70 104 0 46 34 92 66 110 30 12 130 18 180 8 36-10 59-50 58-98-1-40-20-62-44-88z" fill="#00e07a"/><path d="M417 850c3 54-20 100-57 110-30 6-74 6-110 4 80-8 140-50 167-114z" fill="#00bd7c"/><path d="M135 821a12 22 0 1 0 24 0a12 22 0 1 0 -24 0z" transform="rotate(22 147 821)" fill="#d3f3ff"/><path d="M228 609l22 32M346 615l-22 30" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#00e07a" stroke-width="12"/><path d="M183 723a98 98 0 1 0 196 0a98 98 0 1 0 -196 0z" fill="#00e07a"/><path d="M207 668a10 18 0 1 0 20 0a10 18 0 1 0 -20 0z" transform="rotate(25 217 668)" fill="#d3f3ff"/><path d="M187 741q40 38 80 53 56-2 104-18l-105 77z" fill="#fff200" stroke="#fff200" stroke-width="9" stroke-linejoin="round"/><path d="M371 776l-105 77-2-22q62-18 107-55z" fill="#e6d200"/><path d="M239.5 692a9.5 10.5 0 1 0 19 0a9.5 10.5 0 1 0 -19 0z" fill="#10151c"/><path d="M291.5 692a9.5 10.5 0 1 0 19 0a9.5 10.5 0 1 0 -19 0z" fill="#10151c"/><path d="M248 734q27 18 54 0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#10151c" stroke-width="11"/></g></svg>
+<g font-family="system-ui, sans-serif" font-weight="900" text-anchor="middle"><text x="132" y="40" font-size="26" fill="#FFF6E5" stroke="#10151C" stroke-width="5" paint-order="stroke">LEVEL UP!</text>
+<g transform="translate(262 40)"><rect x="-34" y="-16" width="68" height="30" rx="12" fill="#B66BE8" stroke="#10151C" stroke-width="2"/><text y="6" font-size="16" fill="#FFF6E5">+3 ✦</text></g></g>
+</svg>

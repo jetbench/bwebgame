@@ -68,5 +68,19 @@ window.BUGGI_GAMES = [
     preview: 'block-jigsaw',
     thumb: 'games/05-block-jigsaw/assets/thumb.svg',
     daily: '오늘의 그림'
+  },
+  {
+    no: 6,
+    status: 'live',
+    title: '버기 모험단: 레벨업',
+    titleEn: 'Buggi Quest: Level Up',
+    desc: '기사·마법사·요정 버기로 하나로 이어진 큰 세계(초원·숲·사막·동굴·얼음·화산)를 걸으며 사냥하고 레벨업! 장비 +10 강화(확률 표시, 사라짐 없음), 지역 대장, 매일 「오늘의 보스」.',
+    tags: ['RPG', '사냥·레벨업', '장비 강화', '오늘의 보스'],
+    version: 'v0.1',
+    playtime: '한 번 3~5분 · 이어하기',
+    href: 'games/06-buggi-quest/index.html',
+    preview: 'buggi-quest',
+    thumb: 'games/06-buggi-quest/assets/thumb.svg',
+    daily: '오늘의 보스'
   }
 ];

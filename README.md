@@ -18,6 +18,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.2 | `games/03-buggi-dig/index.html` |
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
 | 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1 | `games/05-block-jigsaw/index.html` |
+| 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.1 | `games/06-buggi-quest/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -43,6 +44,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: 끌기 = 옮기기, 톡 = 90도 돌리기(끄는 중엔 다른 손가락 톡 / R·Space·휠·오른쪽 클릭), ‹ › = 트레이 쪽, 💡/H = 힌트, Ⅱ/P·Esc = 일시정지, M = 소리.
 - 설계: `docs/block-jigsaw.md`(GDD 5번 요약), 해답 검증: `node games/05-block-jigsaw/tools/verify.js`, 봇: `node games/05-block-jigsaw/tools/bot-sim.js --runs 60 --json docs/bot/jigsaw-bot.json`, 실제 입력 확인: `node games/05-block-jigsaw/tools/play-check.js --shots docs/jigsaw-shots`.
+
+## 06 · 버기 모험단: 레벨업
+기사·마법사·요정 버기로 하나로 이어진 큰 세계(마을 + 초원·숲·사막·동굴·얼음·화산, 순간이동·로딩 없음)를 걸으며 사냥 → 레벨업 → 장비 +10 강화하는 탑뷰 RPG. 손 떼면 자동 공격, 스킬 2~3개, 5레벨마다 스킬 2택1. 강화는 +3 까지 실패 없음·그 뒤 실패해도 한 단계만(사라짐 없음), 확률 공개, 재료는 사냥에서만. 지역 대장, 매일 「오늘의 보스」, 쉬는 동안 보상(최대 2시간), 공유 카드. 유료 요소 없음.
+
+- **조작**: 끌기 = 걷기(가상 조이스틱), 손 떼면 자동 공격, 오른쪽 아래 원 = 스킬. PC: WASD/클릭 이동, 1·2·3 또는 J·K·L 스킬, Q·E 물약, N 지도, B 가방, M 소리, F/Space 쉼터·도전의 돌, Esc 일시정지.
+- 설계: `docs/buggi-quest-design.md`. 월드 BFS 검사: `node games/06-buggi-quest/tools/world-check.js`, 봇: `node games/06-buggi-quest/tools/bot-sim.js 3 --min 100 --json docs/bot/buggi-quest.json` (`--first10 40` 처음 10분, `--enhcheck` 강화 확률 1만 회, `--daily` 오늘의 보스), 브라우저 확인: `node games/06-buggi-quest/tools/check.js --shots docs/buggi-quest-shots`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

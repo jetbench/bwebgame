@@ -1,0 +1,198 @@
+/* 버기 모험단: 레벨업 — 모든 수치·팔레트·저장 키 (전역 G, 일반 script). 밸런스는 여기만 고친다.
+ * 이름·몬스터·맵은 모두 이 게임만의 오리지널. 직업은 일반 명사(기사·마법사·요정)만 쓴다. */
+(function (root) {
+  'use strict';
+  var G = root.G = root.G || {};
+
+  G.CONFIG = {
+    version: 'v0.1',
+    hubUrl: '../../index.html',
+    shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
+    W: 360, H: 640,
+    step: 1 / 30,                  // 규칙 한 걸음 (초). 화면은 60fps 로 그리고 규칙은 고정 걸음으로 (봇과 같은 결과)
+
+    keys: {
+      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', daily: 'buggi6_daily'
+    },
+
+    // 레벨
+    maxLv: 35,
+    matPity: 8,   // 재료 없이 8마리 잡으면 다음 처치는 꼭 재료
+    expEarly: { until: 8, add: 1.0 },   // Lv1~7 은 필요 경험치를 더 (Lv1 ×2 → Lv7 ×1.14): 첫 10분 Lv5~6, Lv8 부터는 그대로
+    expNeed: function (lv) { var e = this.expEarly, m = lv < e.until ? 1 + e.add * (e.until - lv) / (e.until - 1) : 1; return Math.round((40 * Math.pow(lv, 1.75) + 36) * m); },
+    pickEvery: 5,                  // 5레벨마다 2택1
+
+    // 직업 (Lv1 값 + 레벨당 성장). range = 기본 공격 거리, aspd = 기본 공격 간격(초)
+    classes: {
+      knight: {
+        name: '기사', icon: '🛡', color: '#C9D3DE',
+        desc: '가까이 붙어 싸워요. 튼튼하고, 돌진으로 몬스터를 끌어모아요.',
+        hp: [130, 19], mp: [30, 2], atk: [10, 3.3], def: [6, 1.5], spd: 96, range: 38, aspd: 0.72,
+        hpRegen: 1.6, mpRegen: 1.2, evade: 0, proj: null, wMul: 1.15,
+        base: 'dash', tree: [['whirl', 'wall'], ['quake', 'roar']]
+      },
+      mage: {
+        name: '마법사', icon: '✨', color: '#B9A6F0',
+        desc: '멀리서 여러 마리를 한 번에! 마나를 아껴 쓰고, 몸은 약해요.',
+        hp: [74, 11], mp: [90, 8], atk: [12, 2.6], def: [2, 0.6], spd: 92, range: 160, aspd: 0.95,
+        hpRegen: 0.8, mpRegen: 3.2, evade: 0, wMul: 1.1, proj: { speed: 300, splash: 26, color: '#B9A6F0' },
+        base: 'fireball', tree: [['frost', 'spring'], ['meteor', 'chain']]
+      },
+      fairy: {
+        name: '요정', icon: '🍃', color: '#9BD86A',
+        desc: '활을 빠르게 쏘고 잘 피해요. 숲의 정령을 불러 함께 싸워요.',
+        hp: [88, 11], mp: [55, 4], atk: [5.8, 1.3], def: [3, 0.9], spd: 106, range: 175, aspd: 0.5,
+        hpRegen: 1.1, mpRegen: 2.0, evade: 0.15, wMul: 0.75, proj: { speed: 420, splash: 0, color: '#F2E28A' },
+        base: 'spirit', tree: [['triple', 'windstep'], ['rain', 'bigspirit']]
+      }
+    },
+
+    // 스킬. mult = 공격력 배수, r = 범위, cd = 쿨타임(초), mp = 마나
+    skills: {
+      dash: { name: '돌진 베기', cd: 6, mp: 6, mult: 2.0, r: 52, dist: 120, taunt: 170, desc: '앞의 몬스터에게 돌진해 베고, 주변 몬스터를 끌어모아요' },
+      whirl: { name: '회전 베기', cd: 7, mp: 10, mult: 1.8, r: 80, desc: '빙글 돌며 둘레의 몬스터를 모두 베어요' },
+      wall: { name: '방패 벽', cd: 14, mp: 10, dur: 4, cut: 0.6, desc: '4초 동안 받는 피해 60% 감소' },
+      quake: { name: '대지 내려찍기', cd: 12, mp: 16, mult: 2.8, r: 115, stun: 1.5, desc: '넓게 내려찍어 1.5초 기절' },
+      roar: { name: '수호 함성', cd: 20, mp: 14, heal: 0.3, dur: 8, buff: 1.35, desc: '체력 30% 회복 + 8초 공격력 35% 상승' },
+      fireball: { name: '불꽃 구슬', cd: 3.5, mp: 14, mult: 2.3, r: 62, desc: '터지는 불꽃 구슬을 던져요' },
+      frost: { name: '얼음 고리', cd: 8, mp: 18, mult: 1.6, r: 100, slow: 0.5, dur: 3, desc: '둘레를 얼려 3초 동안 느리게' },
+      spring: { name: '마나 샘', cd: 16, mp: 0, restore: 0.5, dur: 6, regen: 3, desc: '마나 50% 회복 + 6초 마나 회복 3배' },
+      meteor: { name: '별똥비', cd: 11, mp: 30, mult: 3.8, r: 125, delay: 0.6, desc: '잠시 뒤 큰 별똥이 떨어져요' },
+      chain: { name: '번개 사슬', cd: 7, mp: 20, mult: 2.2, n: 6, hop: 150, desc: '번개가 몬스터 6마리를 건너뛰며 때려요' },
+      spirit: { name: '숲의 정령', cd: 16, mp: 16, dur: 12, mult: 0.55, every: 0.55, range: 170, desc: '12초 동안 정령이 곁에서 함께 쏴요' },
+      triple: { name: '세 갈래 화살', cd: 4, mp: 9, mult: 1.6, n: 3, desc: '가까운 몬스터 셋에게 한꺼번에 쏴요' },
+      windstep: { name: '바람 걸음', cd: 9, mp: 8, dist: 110, dur: 1.2, crit: 3, desc: '뒤로 훌쩍 피하고 1.2초 무적, 다음 3발은 치명타' },
+      rain: { name: '화살비', cd: 10, mp: 22, mult: 0.9, r: 100, ticks: 5, desc: '1.5초 동안 화살이 다섯 번 쏟아져요' },
+      bigspirit: { name: '큰 정령', cd: 22, mp: 24, dur: 15, mult: 1.3, every: 0.5, range: 190, splash: 40, desc: '15초 동안 큰 정령이 터지는 빛을 쏴요' }
+    },
+    upMult: 1.4, upCd: 0.85,       // 스킬 강화(15·20·25·30레벨 2택1): 위력 ×1.4, 쿨타임 ×0.85
+
+    crit: 0.06, critMult: 1.7,
+    defK: 45,                      // 받는 피해 = 공격 × (1 − 방어/(방어+defK))
+    pickR: 70,                     // 쓰러뜨린 자리에서 드랍 자동 줍기 (줍는 연출만, 규칙은 즉시)
+    autoAggro: 150,                // 손을 떼면 이 거리 안 몬스터에게 스스로 다가가 공격
+    respawn: 3,                    // 쓰러지면 3초 뒤 입구에서 다시 (경험치·골드 잃지 않음)
+
+    // ---------- 월드: 하나로 이어진 땅 (타일 tile 단위 cols×rows). 지역 사이에 문·순간이동 없음 — 몬스터 세기로만 이끈다 ----------
+    world: { cols: 160, rows: 160, tile: 32, chunk: 16, active: 1, perChunk: 3.4, seed: 20261231, reveal: 6, fogCell: 2 },
+    // 마을 (가운데 아래). 쉼터 = 상인·강화 장인이 있는 곳 (마을 + 지역마다 1곳). 쓰러지면 가장 가까운 쉼터에서 다시
+    town: { name: '버기네 마을', x: 80, y: 145, r: 8, color: '#E8D6A8' },
+    // 지역. seed = 지역 가운데(타일), lv = 권장 레벨 [시작, 끝], floor = 바닥 색 4가지(물감 번짐, 첫 색 = 디자이너 기준색 #15), block = 막힌 지형, fx = 지형 효과
+    regions: [
+      { id: 'meadow', name: '햇살 초원', seed: [80, 124], lv: [1, 5], floor: ['#BFE59A', '#B0DA88', '#CCEBAC', '#A6D27E'], block: 'pond', blockAt: 0.74,
+        decor: ['flower', 'flower', 'tuft', 'bush'], tall: ['tree'], tallAt: 0.06, mobs: ['puff', 'acorn', 'shroom'], boss: 'acornking', camp: [80, 132], fx: null },
+      { id: 'forest', name: '이끼 숲', seed: [44, 100], lv: [5, 10], floor: ['#5E8F4E', '#557F46', '#6A9B59', '#4F7A42'], block: 'trees', blockAt: 0.62,
+        decor: ['fern', 'tuft', 'shroomdeco', 'log'], tall: ['tree', 'pine'], tallAt: 0.05, mobs: ['mossbear', 'hedgy', 'moth'], boss: 'oldtree', camp: [56, 112], fx: null },
+      { id: 'desert', name: '노을 사막', seed: [118, 98], lv: [10, 15], floor: ['#F0D49A', '#E8C583', '#F6DFAE', '#DDB673'], block: 'mesa', blockAt: 0.76,
+        decor: ['pebble', 'bones', 'tuft2'], tall: ['cactus'], tallAt: 0.05, mobs: ['mole', 'cactling', 'scorp'], boss: 'sandking', camp: [106, 110], fx: 'slow' },
+      { id: 'cave', name: '수정 동굴', seed: [122, 64], lv: [15, 20], floor: ['#4A4466', '#423D5C', '#544E72', '#3D3855'], block: 'rock', blockAt: 0.56,
+        decor: ['pebble', 'glint'], tall: ['crystal', 'pillar'], tallAt: 0.07, mobs: ['crab', 'umbat', 'golem'], boss: 'turtle', camp: [114, 80], fx: 'dark' },
+      { id: 'ice', name: '서리 고원', seed: [90, 18], lv: [20, 25], floor: ['#DDEEF6', '#C9E2EE', '#EAF5FA', '#B8D6E6'], block: 'icewater', blockAt: 0.72,
+        decor: ['snowtuft', 'pebble'], tall: ['icepine', 'icicle'], tallAt: 0.05, mobs: ['bunny', 'penguin', 'fox'], boss: 'snowbear', camp: [96, 32], fx: 'slip' },
+      { id: 'volcano', name: '불씨 화산', seed: [24, 26], lv: [25, 30], floor: ['#6B4A3E', '#60423A', '#775345', '#583D34'], block: 'basalt', blockAt: 0.74, lavaAt: 0.62,
+        decor: ['ember', 'pebble'], tall: ['vent'], tallAt: 0.04, mobs: ['sala', 'lavablob', 'crow'], boss: 'embergiant', camp: [34, 40], fx: 'lava' }
+    ],
+    // 길: 지역 가운데끼리 넓이 2타일로 꼭 이어 둔다 (막힌 지형이 길을 끊지 않게). 이 길을 먼저 파고, 그래도 못 가는 빈 땅은 막힌 땅으로 메운다
+    roads: [['town', 'meadow'], ['meadow', 'forest'], ['meadow', 'desert'], ['forest', 'desert'], ['desert', 'cave'], ['cave', 'ice'], ['ice', 'volcano']],
+    // 지형 효과 (약하게 한 가지씩)
+    terrain: { slow: 0.86, slip: 0.12, lavaDps: 0.035, darkR: 175 },
+    boss: { first: 120, every: 180, warn: 30, stay: 120, pierce: 0.35 },   // pierce: 대장 공격(내려찍기·근접)의 35% 는 방어 무시
+    mobLvScale: 0.06,              // 몬스터 레벨보다 내가 2 넘게 높으면 경험치 감소 (1당 6%, 최소 30%)
+    respawnSafe: 4,                // 쉼터 둘레 4타일은 몬스터가 못 들어옴
+
+    // 몬스터 (오리지널). 능력치 = 레벨 공식 × 종류 배수. r = 몸 반지름, spd = 이동, rng = 공격 거리, wind = 공격 예고(초), shot = 원거리 탄 속도
+    mobStat: function (lv) { return { hp: 20 + 7 * Math.pow(lv, 1.45), atk: 4 + 2.1 * Math.pow(lv, 1.12), def: lv * 0.9, exp: 5 + 3.8 * Math.pow(lv, 1.3), gold: 2 + 1.6 * lv }; },
+    mobs: {
+      puff: { name: '풀방울', lv: 1, m: [0.85, 0.9], r: 13, spd: 34, rng: 18, wind: 0.5, cd: 1.4, look: 'blob', color: '#7CCB5A' },
+      acorn: { name: '도토리벌레', lv: 2, m: [1, 1], r: 13, spd: 40, rng: 18, wind: 0.45, cd: 1.3, look: 'bug', color: '#B9824F' },
+      shroom: { name: '깡충버섯', lv: 3, m: [1.05, 1.05], r: 14, spd: 46, rng: 20, wind: 0.45, cd: 1.3, look: 'cap', color: '#E4746B' },
+      mossbear: { name: '이끼곰돌', lv: 5, m: [1.15, 1], r: 17, spd: 38, rng: 22, wind: 0.55, cd: 1.5, look: 'bear', color: '#6E9C55' },
+      hedgy: { name: '가시고슴', lv: 6, m: [1.05, 1.1], r: 15, spd: 44, rng: 20, wind: 0.45, cd: 1.3, look: 'spiky', color: '#9C7A5C' },
+      moth: { name: '등불나방', lv: 7, m: [0.8, 0.95], r: 14, spd: 50, rng: 130, wind: 0.7, cd: 2.0, shot: 150, look: 'moth', color: '#F2C95C' },
+      mole: { name: '모래두더지', lv: 10, m: [1.1, 1], r: 15, spd: 46, rng: 20, wind: 0.45, cd: 1.3, look: 'mole', color: '#B98A5E' },
+      cactling: { name: '꼬마선인장', lv: 11, m: [1.2, 1.05], r: 15, spd: 34, rng: 22, wind: 0.55, cd: 1.5, look: 'cactus', color: '#5FAF6A' },
+      scorp: { name: '구리전갈', lv: 12, m: [0.9, 1.0], r: 15, spd: 52, rng: 120, wind: 0.65, cd: 1.9, shot: 160, look: 'scorp', color: '#C8773E' },
+      crab: { name: '돌껍질게', lv: 15, m: [1.25, 1], r: 17, spd: 36, rng: 22, wind: 0.55, cd: 1.5, look: 'crab', color: '#9E8E86' },
+      umbat: { name: '우산박쥐', lv: 16, m: [0.85, 1.05], r: 15, spd: 62, rng: 20, wind: 0.4, cd: 1.2, look: 'bat', color: '#6D5C8C' },
+      golem: { name: '꼬마 수정골렘', lv: 17, m: [1.3, 1.1], r: 18, spd: 32, rng: 24, wind: 0.6, cd: 1.6, look: 'golem', color: '#8FD3E8' },
+      bunny: { name: '눈뭉치 토끼', lv: 20, m: [0.95, 1], r: 14, spd: 58, rng: 20, wind: 0.4, cd: 1.2, look: 'bunny', color: '#F4F8FB' },
+      penguin: { name: '얼음부리 펭귄', lv: 21, m: [1.15, 1], r: 16, spd: 40, rng: 22, wind: 0.5, cd: 1.4, look: 'penguin', color: '#3E5A7A' },
+      fox: { name: '서리 여우', lv: 22, m: [1.0, 1.1], r: 15, spd: 60, rng: 120, wind: 0.6, cd: 1.8, shot: 170, look: 'fox', color: '#BFE3F2' },
+      sala: { name: '숯불 도롱뇽', lv: 25, m: [1.05, 1.05], r: 15, spd: 50, rng: 22, wind: 0.45, cd: 1.3, look: 'sala', color: '#E2603C' },
+      lavablob: { name: '용암 방울', lv: 26, m: [1.3, 1], r: 16, spd: 36, rng: 22, wind: 0.55, cd: 1.5, look: 'lava', color: '#F28A2E' },
+      crow: { name: '잿빛 까마귀', lv: 27, m: [0.9, 1.05], r: 14, spd: 64, rng: 130, wind: 0.6, cd: 1.8, shot: 180, look: 'crow', color: '#4A4250' },
+      // 필드 보스: 빨간 원 예고 뒤 내려찍기(slam), 두 번째 무늬 = summon(졸개 소환) / ring(조각 고리)
+      acornking: { name: '도토리 대장', lv: 5, m: [36, 2.2],   /* 첫 대장: 봇 도전당 클리어 40~60%, 직업 격차 ≤10pp (회의 #15) */ boss: true, r: 34, spd: 30, rng: 30, wind: 0.6, cd: 1.8, look: 'bug', crown: true, color: '#A8703F',
+        slam: { r: 85, wind: 1.1, mult: 1.8, every: 6 }, alt: { kind: 'summon', mob: 'acorn', n: 3, every: 14 }, mats: 4 },
+      oldtree: { name: '늙은 이끼나무', lv: 10, m: [20, 1.5], boss: true, r: 40, spd: 22, rng: 34, wind: 0.7, cd: 2.0, look: 'tree', crown: false, color: '#5F8A48',
+        slam: { r: 95, wind: 1.1, mult: 1.8, every: 6 }, alt: { kind: 'ring', n: 10, speed: 120, mult: 0.8, every: 9 }, mats: 6 },
+      sandking: { name: '모래왕 도마뱀', lv: 15, m: [24, 1.5], boss: true, r: 40, spd: 34, rng: 34, wind: 0.6, cd: 1.8, look: 'sala', crown: true, color: '#D9A55A',
+        slam: { r: 95, wind: 1.0, mult: 1.8, every: 6 }, alt: { kind: 'summon', mob: 'mole', n: 3, every: 13 }, mats: 8 },
+      turtle: { name: '수정 거북', lv: 20, m: [30, 1.5], boss: true, r: 44, spd: 20, rng: 36, wind: 0.7, cd: 2.0, look: 'turtle', crown: false, color: '#7FC8DA',
+        slam: { r: 105, wind: 1.0, mult: 1.9, every: 5.5 }, alt: { kind: 'ring', n: 14, speed: 135, mult: 0.8, every: 8 }, mats: 10 },
+      snowbear: { name: '만년설 곰', lv: 25, m: [32, 1.5], boss: true, r: 44, spd: 30, rng: 36, wind: 0.65, cd: 1.9, look: 'bear', crown: true, color: '#EEF6FA',
+        slam: { r: 105, wind: 1.0, mult: 1.9, every: 5.5 }, alt: { kind: 'ring', n: 12, speed: 140, mult: 0.8, every: 8 }, mats: 12 },
+      embergiant: { name: '불씨 거인', lv: 30, m: [34, 1.5], boss: true, r: 46, spd: 24, rng: 38, wind: 0.7, cd: 2.0, look: 'golem', crown: true, color: '#C8553A',
+        slam: { r: 110, wind: 1.0, mult: 2.0, every: 5 }, alt: { kind: 'ring', n: 16, speed: 145, mult: 0.85, every: 7 }, mats: 14 }
+    },
+
+    // 장비. tier = 지역 번호(초원0 … 화산5), grade 0 일반 1 희귀 2 영웅
+    gear: {
+      grades: [
+        { name: '일반', color: '#C9C2B4', mult: 1.0 },
+        { name: '희귀', color: '#4FA3E8', mult: 1.35 },
+        { name: '영웅', color: '#B66BE8', mult: 1.75 }
+      ],
+      dropGrade: [0.80, 0.17, 0.03],      // 일반 몬스터
+      bossGrade: [0.0, 0.72, 0.28],       // 필드 보스 (장비 1개 확정)
+      weapon: [5, 11, 19, 30, 44, 62], armorDef: [3, 7, 12, 18, 26, 36], armorHp: [12, 30, 60, 100, 150, 220],
+      names: {
+        knight: { w: ['참나무 검', '이끼강철 검', '노을 곡검', '수정날 검', '서리 장검', '불씨 대검'], a: ['누빈 조끼', '나무껍질 갑옷', '모래빛 갑옷', '수정 비늘 갑옷', '눈꽃 판금 갑옷', '흑요석 갑옷'] },
+        mage: { w: ['잔가지 지팡이', '반딧불 지팡이', '모래시계 지팡이', '수정 지팡이', '고드름 지팡이', '불씨 지팡이'], a: ['헝겊 망토', '이끼 로브', '노을 로브', '별빛 로브', '눈송이 로브', '잿불 로브'] },
+        fairy: { w: ['버들 활', '덩굴 활', '선인장 활', '수정 활', '서리 활', '불새깃 활'], a: ['꽃잎 옷', '이끼 망토', '모래바람 옷', '수정 날개옷', '눈꽃 망토', '불티 날개옷'] }
+      },
+      sell: [6, 18, 45],                  // 팔 때 골드 (× (tier+1))
+      bag: 12
+    },
+
+    // 강화 (+0 ~ +10). rate[t] = +t 로 올릴 때 성공 확률(%). +3 까지 100% (안전). 실패하면 한 단계 내려감 (파괴·사라짐 없음)
+    enhance: {
+      max: 10,
+      rate: [0, 100, 100, 100, 80, 70, 60, 50, 40, 30, 20],
+      mats: [0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4],
+      gold: [0, 20, 30, 40, 60, 80, 110, 150, 200, 260, 330],    // × (tier+1)
+      weaponPer: 0.14, armorPer: 0.14,      // +1 당 기본값의 14%
+      weaponFlat: 2.5, armorFlat: 1, armorHpFlat: 4   // + 고정값 (초반 +3 만으로도 처치 시간이 20% 넘게 줄게)
+    },
+
+    // 상점 (물약만). 가격 = base + lv × perLv
+    shop: {
+      hp: { name: '빨간 물약', heal: 0.4, base: 8, perLv: 2 },
+      mp: { name: '파란 물약', heal: 0.5, base: 8, perLv: 2 }
+    },
+    potCd: 1.0, autoPotAt: 0.35,
+    startPots: { hp: 5, mp: 3 },
+
+    // 방치 보상: 꺼 둔 시간 (최대 2시간) × 분당 경험치·골드. 2분 미만이면 없음
+    offline: { maxSec: 7200, minSec: 120, killsPerMin: 4 },
+
+    // 오늘의 보스 (KST 날짜로 정해짐, 하루 보상 1번, 내 레벨에 맞춤)
+    daily: { minLv: 3, time: 90, mats: 3, goldPerLv: 30, stone: [95, 141], leave: 520,   // 마을 동쪽 「도전의 돌」 둘레에서 싸움 (같은 월드 안, 520 넘게 멀어지면 포기)
+      mods: [
+        { id: 'tough', name: '단단한 껍질', desc: '체력 ×1.4', hp: 1.4, atk: 1, spd: 1 },
+        { id: 'fierce', name: '사나운 기운', desc: '공격력 ×1.3', hp: 1, atk: 1.3, spd: 1 },
+        { id: 'quick', name: '날쌘 발', desc: '빠르기 ×1.3', hp: 1, atk: 1, spd: 1.3 },
+        { id: 'calm', name: '졸린 오후', desc: '체력 ×0.85 · 보상 그대로', hp: 0.85, atk: 0.9, spd: 0.9 }
+      ] },
+
+    palette: {
+      ink: '#2B2118', paper: '#FFF7E6', parch: '#F6E7C8', gold: '#E9B949', goldDeep: '#B8862B',
+      leaf: '#5E9C4A', leafDeep: '#3F6E34', hp: '#E25A4E', mp: '#4E86E2', exp: '#F2C84B',
+      buggi: '#00E07A', buggiShade: '#00bd7c', scarf: '#fff200',
+      yellow: '#e8f05a', yellowShade: '#cdd43e', pinkScarf: '#e88a7a', pinkScarfShade: '#cf6f60',
+      danger: '#E2483B', white: '#FFFFFF'
+    },
+    buggiHeight: 54,
+    shakeMax: 2
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
