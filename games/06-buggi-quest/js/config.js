@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.1',
+    version: 'v0.2',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,
@@ -27,21 +27,21 @@
       knight: {
         name: '기사', icon: '🛡', color: '#C9D3DE',
         desc: '가까이 붙어 싸워요. 튼튼하고, 돌진으로 몬스터를 끌어모아요.',
-        hp: [130, 19], mp: [30, 2], atk: [10, 3.3], def: [6, 1.5], spd: 96, range: 38, aspd: 0.72,
+        hp: [130, 19], mp: [30, 2], atk: [10, 3.3], def: [6, 1.5], spd: 125, range: 38, aspd: 0.5,
         hpRegen: 1.6, mpRegen: 1.2, evade: 0, proj: null, wMul: 1.15,
         base: 'dash', tree: [['whirl', 'wall'], ['quake', 'roar']]
       },
       mage: {
         name: '마법사', icon: '✨', color: '#B9A6F0',
         desc: '멀리서 여러 마리를 한 번에! 마나를 아껴 쓰고, 몸은 약해요.',
-        hp: [74, 11], mp: [90, 8], atk: [12, 2.6], def: [2, 0.6], spd: 92, range: 160, aspd: 0.95,
+        hp: [74, 11], mp: [90, 8], atk: [8.6, 1.9], def: [2, 0.6], spd: 120, range: 160, aspd: 0.6,
         hpRegen: 0.8, mpRegen: 3.2, evade: 0, wMul: 1.1, proj: { speed: 300, splash: 26, color: '#B9A6F0' },
         base: 'fireball', tree: [['frost', 'spring'], ['meteor', 'chain']]
       },
       fairy: {
         name: '요정', icon: '🍃', color: '#9BD86A',
         desc: '활을 빠르게 쏘고 잘 피해요. 숲의 정령을 불러 함께 싸워요.',
-        hp: [88, 11], mp: [55, 4], atk: [5.8, 1.3], def: [3, 0.9], spd: 106, range: 175, aspd: 0.5,
+        hp: [88, 11], mp: [55, 4], atk: [4.4, 1.0], def: [3, 0.9], spd: 138, range: 175, aspd: 0.4,
         hpRegen: 1.1, mpRegen: 2.0, evade: 0.15, wMul: 0.75, proj: { speed: 420, splash: 0, color: '#F2E28A' },
         base: 'spirit', tree: [['triple', 'windstep'], ['rain', 'bigspirit']]
       }
@@ -69,12 +69,12 @@
 
     crit: 0.06, critMult: 1.7,
     defK: 45,                      // 받는 피해 = 공격 × (1 − 방어/(방어+defK))
-    pickR: 70,                     // 쓰러뜨린 자리에서 드랍 자동 줍기 (줍는 연출만, 규칙은 즉시)
+    pickR: 120,                     // 쓰러뜨린 자리에서 드랍 자동 줍기 (줍는 연출만, 규칙은 즉시)
     autoAggro: 150,                // 손을 떼면 이 거리 안 몬스터에게 스스로 다가가 공격
     respawn: 3,                    // 쓰러지면 3초 뒤 입구에서 다시 (경험치·골드 잃지 않음)
 
     // ---------- 월드: 하나로 이어진 땅 (타일 tile 단위 cols×rows). 지역 사이에 문·순간이동 없음 — 몬스터 세기로만 이끈다 ----------
-    world: { cols: 160, rows: 160, tile: 32, chunk: 16, active: 1, perChunk: 3.4, seed: 20261231, reveal: 6, fogCell: 2 },
+    world: { cols: 160, rows: 160, tile: 32, chunk: 16, active: 1, perChunk: 4.6, seed: 20261231, reveal: 6, fogCell: 2 },
     // 마을 (가운데 아래). 쉼터 = 상인·강화 장인이 있는 곳 (마을 + 지역마다 1곳). 쓰러지면 가장 가까운 쉼터에서 다시
     town: { name: '버기네 마을', x: 80, y: 145, r: 8, color: '#E8D6A8' },
     // 지역. seed = 지역 가운데(타일), lv = 권장 레벨 [시작, 끝], floor = 바닥 색 4가지(물감 번짐, 첫 색 = 디자이너 기준색 #15), block = 막힌 지형, fx = 지형 효과
@@ -97,6 +97,7 @@
     // 지형 효과 (약하게 한 가지씩)
     terrain: { slow: 0.86, slip: 0.12, lavaDps: 0.035, darkR: 175 },
     boss: { first: 120, every: 180, warn: 30, stay: 120, pierce: 0.35 },   // pierce: 대장 공격(내려찍기·근접)의 35% 는 방어 무시
+    expMul: 0.52,                  // 속도감 패치(이동·공속·밀도 ↑) 뒤 6지역 진행 60~90분에 맞춘 경험치 배수
     mobLvScale: 0.06,              // 몬스터 레벨보다 내가 2 넘게 높으면 경험치 감소 (1당 6%, 최소 30%)
     respawnSafe: 4,                // 쉼터 둘레 4타일은 몬스터가 못 들어옴
 
@@ -143,7 +144,7 @@
         { name: '희귀', color: '#4FA3E8', mult: 1.35 },
         { name: '영웅', color: '#B66BE8', mult: 1.75 }
       ],
-      dropGrade: [0.80, 0.17, 0.03],      // 일반 몬스터
+      dropGrade: [0.80, 0.17, 0.03],      // 일반 몬스터 (장비 나올 확률은 dropRate)
       bossGrade: [0.0, 0.72, 0.28],       // 필드 보스 (장비 1개 확정)
       weapon: [5, 11, 19, 30, 44, 62], armorDef: [3, 7, 12, 18, 26, 36], armorHp: [12, 30, 60, 100, 150, 220],
       names: {
@@ -151,8 +152,16 @@
         mage: { w: ['잔가지 지팡이', '반딧불 지팡이', '모래시계 지팡이', '수정 지팡이', '고드름 지팡이', '불씨 지팡이'], a: ['헝겊 망토', '이끼 로브', '노을 로브', '별빛 로브', '눈송이 로브', '잿불 로브'] },
         fairy: { w: ['버들 활', '덩굴 활', '선인장 활', '수정 활', '서리 활', '불새깃 활'], a: ['꽃잎 옷', '이끼 망토', '모래바람 옷', '수정 날개옷', '눈꽃 망토', '불티 날개옷'] }
       },
+      // 장비 칸 10개: 무기·갑옷 + 투구·망토·장갑·신발·보조·반지 2·목걸이 (강화는 무기·갑옷만)
+      keys: ['w', 'a', 'helm', 'cape', 'glove', 'boots', 'off', 'ringL', 'ringR', 'neck'],
+      slotName: { w: '무기', a: '갑옷', helm: '투구', cape: '망토', glove: '장갑', boots: '신발', off: '보조', ring: '반지', ringL: '반지', ringR: '반지', neck: '목걸이' },
+      slotIcon: { helm: '⛑', cape: '🧣', glove: '🧤', boots: '👢', ring: '💍', neck: '📿' },
+      offName: { knight: '방패', mage: '마법 구슬', fairy: '화살통' }, offIcon: { knight: '🛡', mage: '🔮', fairy: '🎯' },
+      tierWord: ['풀잎', '이끼', '노을', '수정', '서리', '불씨'],
+      dropSlot: { w: 15, a: 15, helm: 10, cape: 10, glove: 10, boots: 10, off: 10, ring: 12, neck: 8 },
+      dropRate: 0.05,
       sell: [6, 18, 45],                  // 팔 때 골드 (× (tier+1))
-      bag: 12
+      bag: 20
     },
 
     // 강화 (+0 ~ +10). rate[t] = +t 로 올릴 때 성공 확률(%). +3 까지 100% (안전). 실패하면 한 단계 내려감 (파괴·사라짐 없음)
@@ -166,12 +175,45 @@
     },
 
     // 상점 (물약만). 가격 = base + lv × perLv
+    // 상점 (이름은 모두 오리지널). kind: pot = 물약, buff = 3분 버프 물약, scroll = 두루마리
     shop: {
-      hp: { name: '빨간 물약', heal: 0.4, base: 8, perLv: 2 },
-      mp: { name: '파란 물약', heal: 0.5, base: 8, perLv: 2 }
+      hp: { kind: 'pot', name: '딸기 물약', icon: '🍓', heal: 0.4, base: 8, perLv: 2, desc: '체력 40% 회복' },
+      hpL: { kind: 'pot', name: '큰 딸기 물약', icon: '🍒', heal: 0.75, base: 22, perLv: 5, minLv: 8, desc: '체력 75% 회복 (Lv8부터)' },
+      mp: { kind: 'pot', name: '하늘 물약', icon: '💧', heal: 0.5, base: 8, perLv: 2, desc: '마나 50% 회복' },
+      haste: { kind: 'buff', name: '바람 물약', icon: '🍃', dur: 180, base: 30, perLv: 3, desc: '3분 동안 걷기 +45% · 공격 조금 빠르게' },
+      brave: { kind: 'buff', name: '용기 물약', icon: '🔥', dur: 180, base: 40, perLv: 4, desc: '3분 동안 공격 속도 +25%' },
+      home: { kind: 'scroll', name: '귀환 두루마리', icon: '🏡', base: 25, perLv: 1, desc: '읽으면 버기네 마을로 (오늘의 보스 중엔 못 씀)' },
+      tele: { kind: 'scroll', name: '바람길 두루마리', icon: '🌀', base: 12, perLv: 1, desc: '같은 지역 아무 데로 순간 이동' }
     },
-    potCd: 1.0, autoPotAt: 0.35,
-    startPots: { hp: 5, mp: 3 },
+    potKeys: ['hp', 'hpL', 'mp', 'haste', 'brave'], scrollKeys: ['home', 'tele'],
+    potCd: 1.0, autoPotAt: 0.35, autoAtOpts: [0.3, 0.5, 0.7],
+    buff: { haste: 1.45, hasteA: 0.85, brave: 0.75 },   // 바람: 걷기 ×1.45 + 공격 간격 ×0.85, 용기: 공격 간격 ×0.75
+    startPots: { hp: 5, mp: 3, hpL: 0, haste: 1, brave: 1 }, startScrolls: { home: 1, tele: 1 },
+    // 가방 무게: 가방 장비 + 물약 + 두루마리. 한도를 넘으면 걷기 ×0.8
+    weight: { item: { w: 6, a: 8, helm: 3, cape: 2, glove: 1.5, boots: 2, off: 4, ring: 0.3, neck: 0.3 }, pot: 0.5, scroll: 0.2, cap0: 50, capLv: 2, heavy: 0.8 },
+    // 땅에 떨어진 장비: 등급 색 빛기둥. 자동 줍기 켬 = 230 안이면 0.5초 뒤 날아옴, 끔 = 닿아야 주움. 3분 뒤 사라짐
+    drops: { magnet: 260, touch: 28, delay: 0.45, fly: 520, life: 180 },
+    // 몬스터 잡는 손맛: 무리·정예·넉백·구슬·전리품 분수
+    feel: {
+      pack: [3, 6], eliteAt: 0.14, elite: { hp: 4, atk: 1.5, spd: 1.08, exp: 4, gold: 4 },
+      eliteWords: ['성난', '단단한', '번쩍이는', '커다란', '날쌘', '심술난'],
+      eliteDrops: 2, eliteGrade: [0.45, 0.42, 0.13],
+      kb: 5, kbCrit: 11, kbSkill: 16, kbUlt: 34,
+      orb: { hp: 0.1, mp: 0.1, mpMage: 0.18, heal: 0.05, mana: 0.08, r: 30, magnet: 120, life: 14 },
+      packAggro: 3
+    },
+    // 긴 쿨 한 방 (직업마다 하나, 처음부터)
+    ult: {
+      knight: { name: '별가르기 춤', cd: 30, mult: 4.2, r: 170, stun: 1, desc: '빙글 돌며 크게 베어 둘레를 날려 보내요' },
+      mage: { name: '은하 폭발', cd: 30, mult: 5.2, r: 190, delay: 0.55, desc: '커다란 마법진 뒤 하늘이 터져요' },
+      fairy: { name: '숲바람 폭풍', cd: 30, mult: 2.7, r: 175, waves: 2, every: 0.25, desc: '화살 바람이 두 번 휘몰아쳐요' }
+    },
+    // 이동기 (짧은 쿨, 잔상)
+    dodge: {
+      knight: { name: '박차기 돌진', cd: 5, dist: 135, t: 0.17, mult: 0.7, inv: 0.2 },
+      mage: { name: '반짝 걸음', cd: 4.5, dist: 125, t: 0, inv: 0.25 },
+      fairy: { name: '바람 구르기', cd: 4, dist: 125, t: 0.16, inv: 0.35 }
+    },
 
     // 방치 보상: 꺼 둔 시간 (최대 2시간) × 분당 경험치·골드. 2분 미만이면 없음
     offline: { maxSec: 7200, minSec: 120, killsPerMin: 4 },

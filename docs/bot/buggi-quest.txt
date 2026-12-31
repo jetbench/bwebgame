@@ -1,12 +1,15 @@
-기사   Lv5 9.5 · Lv10 27.2 · Lv15 39 · Lv20 66.2 · Lv25 98 분 · 100분 뒤 Lv 25 · 쓰러짐 15 
-     지역 첫 도착(분) {"meadow":0,"forest":10.4,"desert":31.4,"cave":40.3,"ice":71.5,"volcano":95.1} 
-     보스 32/65 {"acornking":{"seen":9,"kill":3},"oldtree":{"seen":13,"kill":8},"sandking":{"seen":8,"kill":8},"turtle":{"seen":19,"kill":8},"snowbear":{"seen":15,"kill":5},"embergiant":{"seen":1,"kill":0}} · 강화 무기+7 갑옷+6 · 쉼터 오가기 2.9 분
-마법사  Lv5 8.3 · Lv10 22.5 · Lv15 34.8 · Lv20 57.9 · Lv25 78.3 분 · 100분 뒤 Lv 30 · 쓰러짐 24 
-     지역 첫 도착(분) {"meadow":0.1,"forest":9.1,"desert":26.4,"cave":37.8,"ice":64.2,"volcano":82.6} 
-     보스 24/65 {"acornking":{"seen":7,"kill":2},"oldtree":{"seen":12,"kill":8},"sandking":{"seen":8,"kill":4},"turtle":{"seen":16,"kill":5},"snowbear":{"seen":13,"kill":4},"embergiant":{"seen":9,"kill":1}} · 강화 무기+5 갑옷+5 · 쉼터 오가기 2.7 분
-요정   Lv5 7.2 · Lv10 16.2 · Lv15 27.9 · Lv20 44.4 · Lv25 62.4 분 · 100분 뒤 Lv 34 · 쓰러짐 14 
-     지역 첫 도착(분) {"meadow":0,"forest":8.8,"desert":17.8,"cave":28.2,"ice":47.5,"volcano":66.8} 
-     보스 39/66 {"acornking":{"seen":6,"kill":3},"oldtree":{"seen":7,"kill":7},"sandking":{"seen":8,"kill":1},"turtle":{"seen":12,"kill":7},"snowbear":{"seen":13,"kill":5},"embergiant":{"seen":20,"kill":16}} · 강화 무기+8 갑옷+6 · 쉼터 오가기 2.1 분
+기사   Lv5 7.7 · Lv10 28.1 · Lv15 37.9 · Lv20 65.7 · Lv25 83.4 분 · 100분 뒤 Lv 29 · 쓰러짐 2 
+     지역 첫 도착(분) {"meadow":0,"forest":7.8,"desert":31.7,"cave":41.3,"ice":71.9,"volcano":88.4} 
+     보스 54/69 {"acornking":{"seen":7,"kill":5},"oldtree":{"seen":16,"kill":11},"sandking":{"seen":8,"kill":8},"turtle":{"seen":19,"kill":14},"snowbear":{"seen":13,"kill":11},"embergiant":{"seen":6,"kill":5}} · 강화 무기+6 갑옷+9 · 쉼터 오가기 2.7 분 
+     1분당 처치 16.1 · 한 걸음(광역 한 방) 최대 처치 6 · 정예 처치 47
+마법사  Lv5 7.2 · Lv10 18.6 · Lv15 30.2 · Lv20 49.4 · Lv25 66.7 분 · 100분 뒤 Lv 34 · 쓰러짐 3 
+     지역 첫 도착(분) {"meadow":0,"forest":8.3,"desert":22.1,"cave":33.5,"ice":53.5,"volcano":69.4} 
+     보스 69/73 {"acornking":{"seen":7,"kill":6},"oldtree":{"seen":10,"kill":10},"sandking":{"seen":7,"kill":7},"turtle":{"seen":15,"kill":15},"snowbear":{"seen":11,"kill":11},"embergiant":{"seen":23,"kill":20}} · 강화 무기+8 갑옷+7 · 쉼터 오가기 2.5 분 
+     1분당 처치 22.1 · 한 걸음(광역 한 방) 최대 처치 7 · 정예 처치 73
+요정   Lv5 8.6 · Lv10 18.2 · Lv15 31.8 · Lv20 51 · Lv25 69.5 분 · 100분 뒤 Lv 32 · 쓰러짐 2 
+     지역 첫 도착(분) {"meadow":0,"forest":10.6,"desert":22.8,"cave":35.4,"ice":55,"volcano":74.5} 
+     보스 60/70 {"acornking":{"seen":6,"kill":1},"oldtree":{"seen":10,"kill":9},"sandking":{"seen":9,"kill":9},"turtle":{"seen":15,"kill":14},"snowbear":{"seen":14,"kill":11},"embergiant":{"seen":16,"kill":16}} · 강화 무기+8 갑옷+7 · 쉼터 오가기 1.8 분 
+     1분당 처치 21.6 · 한 걸음(광역 한 방) 최대 처치 5 · 정예 처치 75
 
 저장/불러오기 왕복 (1분마다 JSON → validate → JSON 같음) 900번 같음 · 0번 다름
 
