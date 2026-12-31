@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3',
+    version: 'v0.3.1',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -31,6 +31,17 @@
     lineBonus: 0.5,      // 동시에 지운 줄 하나 더할 때마다 +50%
     comboStep: 0.25,     // 콤보 1 늘 때마다 +25%
     comboGrace: 3,       // 지우지 못한 배치가 이만큼 이어지면 콤보 끊김
+
+    // 부적 수치 (v0.3.1 회의 #13: core.js 에서 옮김 → bot-sim --set charm.x=값 으로 튜닝, 표 docs/block-raid-bot-report.md §부적)
+    charm: {
+      fireMult: 2.5,      // 불꽃: 빨강 추가 공격 × (v0.3: 1.5)
+      wallLines: 2, wallShield: 12,  // 두 겹 방패: N줄 이상 동시에 지우면 방패 + (v0.3: 6)
+      sproutCombo: 2, sproutHeal: 3, // 새싹: 콤보 N부터 지울 때마다 HP + (그대로)
+      broomPer: 5,        // 먼지털이: 회색 1칸당 공격 + (v0.3: 4)
+      lanternStep: 1.75,  // 등불: 콤보 배수 늘어나는 속도 × (v0.3: 2, 누적형이라 조금 늦춤)
+      thornMult: 2,       // 가시 방패: 막은 피해 × 만큼 되갚기 (v0.3: 1)
+      thornShield: 1.2    // 가시 방패: 파랑 방패 얻는 양 × (v0.3.1 새로)
+    },
 
     // 조각 색 확률 (불, 방패, 잎)
     colorWeights: [0.42, 0.30, 0.28],

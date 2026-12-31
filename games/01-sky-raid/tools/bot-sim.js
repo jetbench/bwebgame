@@ -211,9 +211,18 @@ function finishDaily() {
   });
   out.fix = fix;
   if (args.indexOf('--write') >= 0) {
+    // (회의 #13) 이어 쓰기: 이번 범위 밖의 옛 FIX 는 그대로 두고 합침 (지난 날짜의 시드가 바뀌면 안 됨). 표 끝 = FIX_END
+    var first = out.daily[0].date, last = out.daily[out.daily.length - 1].date, all = {};
+    Object.keys(G.daily.FIX).forEach(function (k) { if (k < first || k > last) all[k] = G.daily.FIX[k]; });
+    Object.keys(fix).forEach(function (k) { all[k] = fix[k]; });
+    fix = {}; Object.keys(all).sort().forEach(function (k) { fix[k] = all[k]; });
+    var end = G.daily.FIX_END && G.daily.FIX_END > last ? G.daily.FIX_END : last;
+    out.fix = fix; out.tableEnd = end;
     var dp = path.join(ROOT, 'daily.js'), src = fs.readFileSync(dp, 'utf8');
     var body = 'var FIX = ' + JSON.stringify(fix).replace(/,/g, ', ') + ';';
     src = src.replace(/(\/\* @@DAILY_FIX@@[^\n]*\n)[\s\S]*?(\n\s*\/\* @@END@@ \*\/)/, function (m, a, b) { return a + '  ' + body + b; });
+    src = src.replace(/var FIX_END = '[^']*';/, "var FIX_END = '" + end + "';");
+    console.log('표 끝', end);
     fs.writeFileSync(dp, src);
     console.log('daily.js FIX', JSON.stringify(fix));
   }

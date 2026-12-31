@@ -1,0 +1,158 @@
+{
+  "game": "buggi-block-raid",
+  "version": "v0.3",
+  "games": 1000,
+  "seed0": 1,
+  "mode": "first",
+  "rows": [
+    {
+      "charm": "fire",
+      "name": "불꽃 부적",
+      "desc": "빨강 공격 +50%",
+      "novice": 39.8,
+      "noviceReach": [
+        100,
+        99.8,
+        97.9,
+        89.4,
+        79.5
+      ],
+      "expert": 78.3,
+      "expertReach": [
+        100,
+        100,
+        100,
+        99.9,
+        99.9
+      ]
+    },
+    {
+      "charm": "wall",
+      "name": "두 겹 방패",
+      "desc": "2줄 이상 동시에 지우면 방패 +6",
+      "novice": 39,
+      "noviceReach": [
+        100,
+        99.8,
+        96.6,
+        84.4,
+        74.6
+      ],
+      "expert": 78.1,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        99.8
+      ]
+    },
+    {
+      "charm": "sprout",
+      "name": "새싹 부적",
+      "desc": "콤보 2부터 지울 때마다 HP +3",
+      "novice": 38.4,
+      "noviceReach": [
+        100,
+        99.8,
+        96.6,
+        84.3,
+        74.9
+      ],
+      "expert": 81.8,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "charm": "broom",
+      "name": "먼지털이",
+      "desc": "회색 방해 블록 1칸 지우면 공격 +4",
+      "novice": 31.8,
+      "noviceReach": [
+        100,
+        99.8,
+        97.3,
+        87.5,
+        78.8
+      ],
+      "expert": 76.9,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        99.8
+      ]
+    },
+    {
+      "charm": "lantern",
+      "name": "등불 부적",
+      "desc": "콤보 배수 2배로 쑥쑥",
+      "novice": 38.8,
+      "noviceReach": [
+        100,
+        99.8,
+        97.1,
+        87.9,
+        80.7
+      ],
+      "expert": 62.4,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "charm": "thorn",
+      "name": "가시 방패",
+      "desc": "방패로 막은 피해만큼 되갚기",
+      "novice": 39,
+      "noviceReach": [
+        100,
+        99.8,
+        98.1,
+        90.2,
+        82.5
+      ],
+      "expert": 75.2,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        99.9
+      ]
+    },
+    {
+      "charm": "none",
+      "name": "부적 없음",
+      "desc": "",
+      "novice": 4.7,
+      "noviceReach": [
+        100,
+        99.8,
+        96.6,
+        80.1,
+        60.7
+      ],
+      "expert": 34.7,
+      "expertReach": [
+        100,
+        100,
+        100,
+        100,
+        99.3
+      ]
+    }
+  ],
+  "noviceGapPp": 8,
+  "expertGapPp": 19.4
+}

@@ -5,7 +5,9 @@
  *   random  — 손에 든 조각 중 아무거나, 놓을 수 있는 아무 칸에
  *   novice  — 처음 하는 사람: 줄이 지워지는 자리를 찾으면 거기(색·예고는 안 봄), 없으면 아래·왼쪽부터 채움. 25%는 아무 데나(실수)
  *   expert  — 잘하는 사람: 모든 조각·자리를 따져 공격·방어·회복 값 + 판 모양(구멍·막힘)을 점수로. 공격 예고가 다음 턴이면 방어색을 더 쳐 줌
- *  보고: 첫 층 클리어율, 평균 도달 층, 5층 클리어율, 첫 줄 지우기까지 수, 층별 패배 원인. */
+ *  보고: 첫 층 클리어율, 평균 도달 층, 5층 클리어율, 첫 줄 지우기까지 수, 층별 패배 원인.
+ *  (v0.3.1 회의 #13) --charm <id|none> : 부적 하나 고정 — 첫 보상에 그 부적을 반드시 넣고 집은 뒤, 다른 부적은 안 집음(그 부적 하나로 끝까지).
+ *     none = 부적 없이. --charm-first 를 더하면 첫 보상만 그 부적, 그 뒤 보상은 봇이 평소대로. --charm-table : 부적 6종 + 없음 각각 처음 봇(novice)·잘하는 봇(expert) 5층 정복률 표. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var ROOT = path.join(__dirname, '..', 'js');
@@ -37,6 +39,9 @@ var args = process.argv.slice(2);
 var GAMES = parseInt(args[0], 10) || 1000;
 var ji = args.indexOf('--json'), JSON_OUT = ji >= 0 ? args[ji + 1] : null;
 var si = args.indexOf('--seed0'), SEED0 = si >= 0 ? parseInt(args[si + 1], 10) : 1;
+var chi = args.indexOf('--charm'), FORCE = chi >= 0 ? args[chi + 1] : null;   // 부적 고정 (위 설명)
+var FIRST = args.indexOf('--charm-first') >= 0;   // 고정 방식 바꾸기: 첫 보상만 그 부적, 그 뒤는 봇이 평소대로 고름
+if (FORCE && FORCE !== 'none' && !K.CHARMS[FORCE]) { console.error('없는 부적: ' + FORCE + ' (' + K.CHARM_IDS.join(', ') + ', none)'); process.exit(2); }
 
 function mkRand(seed) { var s = seed >>> 0 || 1; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -137,7 +142,13 @@ function play(botName, seed) {
   var res = { floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [] };
   var ft = 0, guard = 0;
   while (guard++ < 2000) {
-    if (run.phase === 'reward') { K.chooseReward(run, bot.charm(run, R)); res.floorTurns.push(ft); ft = 0; continue; }
+    if (run.phase === 'reward') {
+      var pickI;
+      if (!FORCE) pickI = bot.charm(run, R);
+      else if (FORCE === 'none' || run.charms.length) pickI = FIRST && FORCE !== 'none' ? bot.charm(run, R) : -1;
+      else { if (run.reward.indexOf(FORCE) < 0) run.reward[0] = FORCE; pickI = run.reward.indexOf(FORCE); }
+      K.chooseReward(run, pickI); res.floorTurns.push(ft); ft = 0; continue;
+    }
     if (run.phase !== 'play') break;
     if (bot.skill(run)) { K.useSkill(run); continue; }
     var m = bot.move(run, R);
@@ -182,6 +193,24 @@ function summarize(name) {
 
 // 참고용: 실수가 절반인 처음 하는 사람 (기준은 novice)
 bots.novice50 = Object.create(bots.novice); bots.novice50.miss = 0.5;
+if (args.indexOf('--charm-table') >= 0) {
+  var tab = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, mode: FIRST ? 'first' : 'only', rows: [] };
+  console.log('부적 고정 표 [' + (FIRST ? '첫 부적 고정, 뒤는 평소대로' : '그 부적 하나만') + '] (' + GAMES + '판, 강화 없음): 처음 봇 5층% (층별 도달) | 잘하는 봇 5층% (층별 도달)');
+  K.CHARM_IDS.concat(['none']).forEach(function (id) {
+    FORCE = id;
+    var nv = summarize('novice'), ex = summarize('expert');
+    var row = { charm: id, name: id === 'none' ? '부적 없음' : K.CHARMS[id].name, desc: id === 'none' ? '' : K.CHARMS[id].desc, novice: nv.winPct, noviceReach: nv.reachPct, expert: ex.winPct, expertReach: ex.reachPct };
+    tab.rows.push(row);
+    console.log(id.padEnd(8) + ' ' + row.name.padEnd(8) + ' | 처음 ' + String(nv.winPct).padStart(5) + '% (' + nv.reachPct.join('/') + ') | 잘함 ' + String(ex.winPct).padStart(5) + '% (' + ex.reachPct.join('/') + ')');
+  });
+  var six = tab.rows.filter(function (r) { return r.charm !== 'none'; }).map(function (r) { return r.novice; });
+  tab.noviceGapPp = +(Math.max.apply(null, six) - Math.min.apply(null, six)).toFixed(1);
+  var sixE = tab.rows.filter(function (r) { return r.charm !== 'none'; }).map(function (r) { return r.expert; });
+  tab.expertGapPp = +(Math.max.apply(null, sixE) - Math.min.apply(null, sixE)).toFixed(1);
+  console.log('처음 봇 최고-최저 격차 ' + tab.noviceGapPp + 'pp · 잘하는 봇 ' + tab.expertGapPp + 'pp');
+  if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(tab, null, 2)); console.log('저장', JSON_OUT); }
+  process.exit(0);
+}
 var out = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, floor1: { hp: K.MONSTERS[0].hp, tracks: K.MONSTERS[0].tracks }, bots: ['random', 'novice', 'expert', 'novice50'].map(summarize) };
 out.bots.forEach(function (b) {
   console.log(b.bot.padEnd(7) + ' 첫 층 ' + String(b.floor1ClearPct).padStart(5) + '%  5층 클리어 ' + String(b.winPct).padStart(5) + '%  평균 층 ' + b.avgFloor + '  층별 도달 ' + b.reachPct.join('/') + '  첫 줄 ' + b.firstClearTurnMedian + '수(중앙)  첫 층 ' + b.floor1TurnsAvg + '수  ' + b.topCauses.join(', '));
