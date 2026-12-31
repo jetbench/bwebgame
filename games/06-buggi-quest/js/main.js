@@ -49,12 +49,32 @@
     if (W) K.saveFog(S, W); ST.setSave(S); }
 
   // ---------- 첫 화면 ----------
-  function show(id) { ['scr-title', 'scr-class', 'hud'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); }
+  function show(id) { ['scr-title', 'scr-class', 'hud'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); if (id !== 'hud') startMenuAnim(); }
   function drawTitle() {
     var c = $('titleArt').getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 360, 230);
     c.fillStyle = 'rgba(94,156,74,.35)'; c.beginPath(); c.ellipse(180, 214, 170, 26, 0, 0, Math.PI * 2); c.fill();
     G.sprites.draw(c, 'buka', 40, 214, 0, 1, 1.1); G.sprites.draw(c, 'ybuggi', 322, 214, 0, 1, 1.1);
-    G.sprites.draw(c, 'mage', 110, 208, -0.04, 1, 1.75); G.sprites.draw(c, 'fairy', 252, 208, 0.04, 1, 1.75); G.sprites.draw(c, 'knight', 180, 218, 0, 1, 2.1);
+    var tt = performance.now() / 1000;
+    G.heroes.draw(c, 'mage', 112, 210, { t: tt + 1.3, face: 1 }, 1.45); G.heroes.draw(c, 'fairy', 250, 210, { t: tt + 0.6, face: -1 }, 1.5); G.heroes.draw(c, 'knight', 180, 220, { t: tt }, 1.75);
+  }
+  // 첫 화면·직업 고르기: 세 캐릭터가 각자 대기 모션 (그 화면이 보일 때만 돌림)
+  var menuRaf = 0;
+  function menuAnim() {
+    menuRaf = 0;
+    var tOn = $('scr-title').classList.contains('on'), cOn = $('scr-class').classList.contains('on');
+    if (!tOn && !cOn) return;
+    if (tOn) drawTitle();
+    if (cOn) paintClassCards();
+    menuRaf = requestAnimationFrame(menuAnim);
+  }
+  function startMenuAnim() { if (!menuRaf) menuRaf = requestAnimationFrame(menuAnim); }
+  function paintClassCards() {
+    var tt = performance.now() / 1000;
+    Array.prototype.forEach.call(document.querySelectorAll('#cards canvas[data-cls]'), function (cvc, i) {
+      var g = cvc.getContext('2d'), id = cvc.dataset.cls; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 92, 120);
+      g.fillStyle = 'rgba(126,174,106,.3)'; g.beginPath(); g.ellipse(46, 112, 36, 7, 0, 0, Math.PI * 2); g.fill();
+      G.heroes.draw(g, id, 46, 112, { t: tt + i * 0.9 }, 98 / G.heroes.HEIGHT[id]);
+    });
   }
   function refreshTitle() {
     var sv = ST.getSave();
@@ -83,7 +103,7 @@
         '<span>체력</span><i style="--v:' + hp + '%"></i><span>공격</span><i style="--v:' + atk + '%"></i><span>사거리</span><i style="--v:' + rng + '%"></i><span>빠르기</span><i style="--v:' + spd + '%"></i></div>' +
         '<div class="skl" style="font-size:11px;font-weight:700;color:#5A4A3A;margin-top:3px">첫 스킬: ' + C.skills[c.base].name + ' · 5레벨: ' + c.tree[0].map(function (s) { return C.skills[s].name; }).join(' / ') + '</div></div>';
       box.appendChild(b);
-      var g = b.querySelector('canvas').getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); G.sprites.draw(g, id, 46, 112, 0, 1, 1.7);
+      b.querySelector('canvas').dataset.cls = id;
       b.addEventListener('click', function () { AU.unlock(); AU.click(); pickClass(id); });
     });
   }
@@ -485,7 +505,7 @@
   }
 
   // ---------- 시작 ----------
-  G.sprites.init(); R.init(cv); resize();
+  G.sprites.init(); R.init(cv); resize(); startMenuAnim();
   show('scr-title'); refreshTitle();
   setTimeout(refreshTitle, 400);   // 버기 그림(png) 읽은 뒤 다시
   requestAnimationFrame(function (t) { last = t; loop(t); });

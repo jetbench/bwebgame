@@ -154,15 +154,16 @@
       if (!o.boss && o.hp < o.max) { var bw = d.r * 2; ctx.fillStyle = INK; ctx.fillRect(o.x - bw / 2 - 1, o.y + 4, bw + 2, 5); ctx.fillStyle = '#E25A4E'; ctx.fillRect(o.x - bw / 2, o.y + 5, bw * Math.max(0, o.hp / o.max), 3); }
       if (o.lv - S.lv >= 4 && !o.boss) outText('Lv' + o.lv, o.x - 10, o.y + 18, 9, '#FF9A8A', 2.5);
     } else if (it.k === 'me') {
-      var p = W.p, kind2 = S.cls, ph = W.t * 9;
-      var b2 = p.moving ? Math.abs(Math.sin(ph)) * 3 : Math.sin(W.t * 2) * 0.6, rot = p.moving ? Math.sin(ph) * 0.06 : 0;
-      if (p.swing > 0) rot = (p.face > 0 ? 1 : -1) * Math.sin((0.22 - p.swing) / 0.22 * Math.PI) * 0.18;
-      ctx.fillStyle = 'rgba(43,33,24,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+      var p = W.p, kind2 = S.cls;
       if (p.wall > 0) { ctx.strokeStyle = 'rgba(233,185,73,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 30, 0, Math.PI * 2); ctx.stroke(); }
       if (p.roar > 0) { ctx.fillStyle = 'rgba(226,90,78,.15)'; ctx.beginPath(); ctx.arc(p.x, p.y - 20, 28, 0, Math.PI * 2); ctx.fill(); }
-      var al = p.dead > 0 ? 0.45 : p.inv > 0 && Math.floor(W.t * 14) % 2 ? 0.55 : 1;
-      if (p.dead > 0) rot = 1.2;
-      G.sprites.draw(ctx, kind2, p.x, p.y - b2, rot, al, 1);
+      var al = p.dead > 0 ? 0.45 : p.inv > 0 && p.hurtT <= 0 && Math.floor(W.t * 14) % 2 ? 0.6 : 1, HA = C.heroAnim[kind2];
+      // 직업 캐릭터 (js/heroes.js): 대기·걷기·공격·시전·맞음·레벨업 모션이 직업마다 다름
+      G.heroes.draw(ctx, kind2, p.x, p.y, {
+        t: W.t, walk: p.moving && p.dead <= 0, face: p.face,
+        atk: p.atkA > 0 ? 1 - p.atkA / p.atkDur : -1, cast: p.castT > 0 ? 1 - p.castT / HA.cast : -1,
+        hurt: p.hurtT > 0 ? 1 - p.hurtT / HA.hurt : -1, lv: fx.lvup && fx.lvup.t < 1.4 ? fx.lvup.t / 1.4 : -1, dead: p.dead > 0
+      }, 1, al);
     } else if (it.k === 'npc') {
       ctx.fillStyle = 'rgba(43,33,24,.2)'; ctx.beginPath(); ctx.ellipse(it.x, it.y + 6, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
       G.sprites.draw(ctx, it.kind, it.x, it.y + 6 - Math.abs(Math.sin(W.t * 2 + it.x)) * 1.5, 0, 1, 0.85);

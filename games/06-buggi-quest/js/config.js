@@ -192,6 +192,8 @@
       yellow: '#e8f05a', yellowShade: '#cdd43e', pinkScarf: '#e88a7a', pinkScarfShade: '#cf6f60',
       danger: '#E2483B', white: '#FFFFFF'
     },
+    // 직업 캐릭터 모션 길이(초, 그림만): 기본 공격·스킬 시전·맞음 (js/heroes.js)
+    heroAnim: { knight: { atk: 0.34, cast: 0.45, hurt: 0.32 }, mage: { atk: 0.42, cast: 0.6, hurt: 0.36 }, fairy: { atk: 0.3, cast: 0.45, hurt: 0.42 } },
     buggiHeight: 54,
     shakeMax: 2
   };

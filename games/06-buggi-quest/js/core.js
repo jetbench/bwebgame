@@ -265,7 +265,7 @@
     var W = {
       wd: Wd, t: 0, rs: (seed | 0) || 12345, ev: [], nid: 1,
       p: { x: px, y: py, vx: 0, vy: 0, hp: st.hp, mp: st.mp, atkT: 0, cd: [0, 0, 0], potT: 0, inv: 1, dead: 0, dash: null,
-        wall: 0, roar: 0, spring: 0, crit3: 0, face: 1, moving: false, swing: 0, tgt: 0, lavaT: 0 },
+        wall: 0, roar: 0, spring: 0, crit3: 0, face: 1, moving: false, swing: 0, atkA: 0, atkDur: 0.3, castT: 0, hurtT: 0, tgt: 0, lavaT: 0 },
       mobs: [], shots: [], eshots: [], zones: [], spirits: [],
       chunks: {}, ckT: 0, reg: -2, bossT: C.regions.map(function () { return C.boss.first; }), boss: { state: 'wait', id: 0, region: -1, t: 0 },
       arena: null, fog: fogLoad(S.fog), fogDirty: true, fogT: 0
@@ -374,7 +374,7 @@
     var pc = pierce || 0, v = raw * (pc + (1 - pc) * (1 - st.def / (st.def + C.defK))) * (0.9 + rng(W) * 0.2);
     if (p.wall > 0) v *= 1 - C.skills.wall.cut;
     v = Math.max(1, Math.round(v));
-    p.hp -= v;
+    p.hp -= v; p.hurtT = C.heroAnim[S.cls].hurt;
     W.ev.push({ k: 'hurt', x: p.x, y: p.y - 30, v: v, big: v > st.hp * 0.15 });
     if (p.hp <= 0) die(S, W);
   }
@@ -391,7 +391,7 @@
   function basicAttack(S, W, st, t) {
     var p = W.p, cl = C.classes[S.cls], atk = st.atk * (p.roar > 0 ? C.skills.roar.buff : 1);
     var crit = false; if (p.crit3 > 0) { crit = true; p.crit3--; }
-    p.face = t.x >= p.x ? 1 : -1; p.swing = 0.22;
+    p.face = t.x >= p.x ? 1 : -1; p.swing = 0.22; p.atkA = p.atkDur = C.heroAnim[S.cls].atk;   // atkA: 공격 모션 남은 시간 (그림만)
     if (!cl.proj) {
       W.ev.push({ k: 'swing', x: p.x, y: p.y, tx: t.x, ty: t.y });
       hitMob(S, W, t, atk, { crit: crit });
@@ -408,7 +408,7 @@
     var tgt = nearestMob(W, p.x, p.y, 280);
     var needT = ['dash', 'fireball', 'meteor', 'chain', 'triple', 'rain'].indexOf(sl.id) >= 0;
     if (needT && !tgt) { W.ev.push({ k: 'noTarget', si: si }); return false; }
-    p.mp -= sk.mp; p.cd[si] = skillCd(sl);
+    p.mp -= sk.mp; p.cd[si] = skillCd(sl); p.castT = C.heroAnim[S.cls].cast;
     W.ev.push({ k: 'cast', id: sl.id, x: p.x, y: p.y, r: sk.r || 0 });
     var i;
     switch (sl.id) {
@@ -556,7 +556,7 @@
       }
     } else {
       // 타이머
-      p.atkT -= dt; p.potT -= dt; p.inv -= dt; p.swing -= dt;
+      p.atkT -= dt; p.potT -= dt; p.inv -= dt; p.swing -= dt; p.atkA -= dt; p.castT -= dt; p.hurtT -= dt;
       for (i = 0; i < 3; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
       if (p.wall > 0) p.wall -= dt;
       if (p.roar > 0) p.roar -= dt;
