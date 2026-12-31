@@ -25,7 +25,7 @@ games/NN-이름/
 | 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) · daily_run(v0.2.2 오늘의 지층 공식 판 이어하기) |
 | 04 버기 별길 항해 | `buggi4_` (`SV.KEYS`) | save, prev(v0.2), dex, crew, shake, mute(v0.2, '1' = 끔), best, seen |
 | 05 버기 블록 직소 | `buggi5_` | stars, best, dex, mute('1' = 끔), shake, onboard, run · daily(오늘의 그림 {date, done, stars, time, hint, pieces, diff, plays}) |
-| 06 버기 모험단: 레벨업 | `buggi6_` | save(캐릭터 하나 JSON, v:1) · save_bak(깨진 저장을 옮겨 둠) · mute('1' = 끔) · shake('on'/'off') · onboard · daily(오늘의 보스 {date, tries, cleared, best}) |
+| 06 버기 모험단: 레벨업 | `buggi6_` | save(캐릭터 하나 JSON, v:1 · pots{hp,hpL,mp,haste,brave} · scrolls{home,tele,morph} · buff{haste,brave,morph}(남은 초) · morphType · lastKill · autoAt · autoPick · gear 10칸 {w,a,helm,cape,glove,boots,off,ringL,ringR,neck}, 빈 칸 null) · save_bak(깨진 저장을 옮겨 둠) · mute('1' = 끔) · shake('on'/'off') · onboard · daily(오늘의 보스 {date, tries, cleared, best}) |
 | (보관) 와르르 버기 스쿼드 | `buggicrash_` | best_score, coins, mute, onboard, runs, shake, stage, stage_sel, upgrades |
 - 새 게임은 `buggiN_`(N = 번호). 다른 게임 키는 읽지도 쓰지도 않는다.
 - **허브는 읽기 전용 예외**(2026-12-31 회의 #11): 루트 `index.html` 의 「오늘의 버기」 띠만 `buggi1_daily`·`buggi3_daily`·`buggi3_daily_run`(회의 #12) 을 **읽는다**(쓰지 않음). 허브 자기 키는 `buggi_hub_` 접두(`buggi_hub_fx` 새해 꽃가루 'off'/'on', `buggi_hub_stamp` 새해 도장 날짜 목록). 데일리 저장 모양을 바꾸면 허브 띠도 같이 고친다. 게임으로는 `#daily` 해시로 들어가며, 게임 첫 화면의 데일리 버튼과 같은 길이어야 한다(잠금 우회 없음).

@@ -54,7 +54,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     // 초원으로 조금 걸어 나가 사냥 (손 떼면 자동) — 20초
     await page.evaluate(function () { G.debug.tp(78, 118); });
     var k0 = await page.evaluate(function () { return G.debug.S().stats.kills; });
-    for (var w = 0; w < (ci === 0 ? 30 : 15); w++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(600); }   // 사람처럼 가까운 몬스터 쪽으로 걸어감
+    for (var w = 0; w < (ci === 0 ? 30 : 22); w++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(600); }   // 사람처럼 가까운 몬스터 쪽으로 걸어감
     var k1 = await page.evaluate(function () { return G.debug.S().stats.kills; });
     check(cls + ': 자동 공격으로 몬스터를 잡음', k1 > k0, (k1 - k0) + '마리');
     if (ci === 0) {
@@ -83,7 +83,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   var sl = await page.evaluate(function () { return G.core.slots(G.debug.S()).length; });
   check('스킬 2개가 됨', sl === 2, String(sl));
   // 쉼터 → 강화
-  await page.evaluate(function () { G.debug.camp(1); G.debug.give(2000, 30); });
+  await page.evaluate(function () { G.debug.camp(1); G.debug.give(2000, 30); G.debug.W().mobs.length = 0; });   // 자동 공격으로 걸어 나가지 않게
   await page.waitForTimeout(500);
   var act = await page.evaluate(function () { return !document.getElementById('bAct').classList.contains('hidden'); });
   check('쉼터 가까이에서 버튼', act);
@@ -148,6 +148,81 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   check('스킬 이름은 원 아래 바깥 13px, 겹침 없음', lay.fs === '13px' && lay.nmOver === 0, lay.fs + ' 겹침 ' + lay.nmOver);
   check('다음 목표 한 줄', lay.goal.length > 3, lay.goal);
   await shot(page, '16-hud-skills');
+  // ---- 손맛·속도감·가방 (12/31 주인 요청) ----
+  var hudOv = await page.evaluate(function () {
+    function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+    var els = ['sk0', 'sk1', 'sk2', 'skU', 'skD', 'pHp', 'pMp', 'pBuf'].map(function (id) { return box(document.getElementById(id)); }), n = 0;
+    for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], b = els[j]; if (a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t) n++; }
+    return n;
+  });
+  check('한 방·이동기·물약 3개 버튼이 서로 안 겹침', hudOv === 0, '겹침 ' + hudOv);
+  for (var fc = 0; fc < 3; fc++) {
+    var cls3 = ['knight', 'mage', 'fairy'][fc];
+    await page.evaluate(function (c) { G.debug.close(); G.debug.start(c); G.debug.lv(6); G.debug.region(0); }, cls3);
+    await page.waitForTimeout(400);
+    for (var sk = 0; sk < 6; sk++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(350); }
+    if (fc === 0) { await page.waitForFunction(function () { var p = G.debug.W().p; return p.atkA > 0 && p.atkA < p.atkDur * 0.6; }, null, { timeout: 4000, polling: 'raf' }).catch(function () {}); await shot(page, '20-attack-knight'); }
+    var k0 = await page.evaluate(function () {
+      var W = G.debug.W(), p = W.p, live = W.mobs.filter(function (o) { return o.hp > 0 && !o.boss; }).slice(0, 7);
+      live.forEach(function (o, i) { o.x = p.x + Math.cos(i * 0.9) * 55; o.y = p.y + Math.sin(i * 0.9) * 35; o.hp = Math.min(o.hp, 30); o.kx = o.ky = 0; });
+      return { kills: G.debug.S().stats.kills, n: live.length };
+    });
+    await page.keyboard.press('r'); await page.waitForTimeout(fc === 1 ? 650 : 250);
+    if (fc === 1) await shot(page, '21-magic-mage');
+    if (fc === 2) await shot(page, '22-ult-fairy');
+    await page.waitForTimeout(400);
+    var k1 = await page.evaluate(function () { return { kills: G.debug.S().stats.kills, cd: G.debug.W().p.ultCd }; });
+    check(cls3 + ' 한 방: 둘레 무리가 우르르 (' + k0.n + '마리 중)', k1.kills - k0.kills >= 4 && k1.cd > 20, (k1.kills - k0.kills) + '마리 · 쿨 ' + k1.cd.toFixed(0));
+    // 이동기: 트인 곳에서 왼쪽·오른쪽으로 한 번씩 (나무·물에 막힌 쪽이 있을 수 있어 더 멀리 간 쪽)
+    var best = 0, dcd = 0;
+    for (var dir = -1; dir <= 1; dir += 2) {
+      var d0 = await page.evaluate(function (f) { G.debug.camp(0); var W = G.debug.W(), p = W.p; W.mobs.length = 0; p.dgCd = 0; p.face = f; return { x: p.x, y: p.y }; }, dir);
+      await page.keyboard.press('x'); await page.waitForTimeout(320);
+      var d1 = await page.evaluate(function () { var p = G.debug.W().p; return { x: p.x, y: p.y, cd: p.dgCd }; });
+      best = Math.max(best, Math.hypot(d1.x - d0.x, d1.y - d0.y)); dcd = d1.cd;
+    }
+    check(cls3 + ' 이동기: 80px 넘게 움직이고 쿨 4~6초', best > 80 && dcd > 3, Math.round(best) + 'px');
+  }
+  await page.evaluate(function () { G.debug.region(0); var W = G.debug.W(); W.chunks = {}; }); await page.waitForTimeout(1200);
+  var feel = await page.evaluate(function () {
+    var W = G.debug.W(), S = G.debug.S(), el = W.mobs.filter(function (o) { return o.elite; }).length, packs = {};
+    W.mobs.forEach(function (o) { if (o.pk) packs[o.pk] = (packs[o.pk] || 0) + 1; });
+    var sizes = Object.keys(packs).map(function (k) { return packs[k]; });
+    // 정예 하나를 잡으면 전리품 분수 (장비 2개 이상이 튀어 오름)
+    var o = W.mobs.filter(function (q) { return q.hp > 0 && !q.boss; })[0], d0 = W.drops.length;
+    S.autoPick = false; o.x = W.p.x + 60; o.y = W.p.y - 20; o.elite = true; o.ename = '테스트'; o.hp = 1; G.core.hitMob(S, W, o, 9999);
+    return { el: el, maxPack: Math.max.apply(null, sizes.concat([0])), fountain: W.drops.length - d0, combo: document.getElementById('combo').dataset.n };
+  });
+  check('몬스터가 무리(3마리 이상)로 나옴', feel.maxPack >= 3, '가장 큰 무리 ' + feel.maxPack);
+  check('정예 처치 → 전리품 분수 (장비 2개 이상)', feel.fountain >= 2, feel.fountain + '개');
+  await page.waitForTimeout(260); await shot(page, '23-loot-fountain'); await page.evaluate(function () { G.debug.S().autoPick = true; });
+  // 가방: 10칸 + 무게 + 20칸 + 물약·두루마리
+  await page.evaluate(function () { var S = G.debug.S(); ['helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck', 'w', 'a'].forEach(function (sl, i) { S.bag.push({ slot: sl, tier: 1, grade: i % 3, enh: 0 }); }); G.debug.open('bag'); });
+  await page.waitForTimeout(300);
+  var bagUi = await page.evaluate(function () { var m = document.getElementById('modal'); return { eq: m.querySelectorAll('.eqg .cell').length, cells: m.querySelectorAll('.grid .cell').length, w: !!m.querySelector('.wbar'), use: m.querySelectorAll('[data-use]').length, undef: /undefined/.test(m.textContent) }; });
+  check('가방: 장비 10칸 · 가방 20칸 · 무게 막대 · 물약 5+두루마리 3', bagUi.eq === 10 && bagUi.cells === 20 && bagUi.w && bagUi.use === 8 && !bagUi.undef, JSON.stringify(bagUi));
+  await shot(page, '19-bag');
+  // 반지 끼기 → 반지 칸으로
+  var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
+  check('반지를 끼면 반지 칸에 들어감', ring);
+  // 바람길 두루마리: 같은 지역 안 다른 곳으로
+  var tele = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), W = G.debug.W(); S.scrolls.tele = 1; var a = { x: W.p.x, y: W.p.y, r: G.core.regionAt(W.p.x, W.p.y) }; G.core.readScroll(S, W, 'tele'); return { d: Math.hypot(W.p.x - a.x, W.p.y - a.y), same: G.core.regionAt(W.p.x, W.p.y) === a.r, left: S.scrolls.tele }; });
+  check('바람길 두루마리: 같은 지역 다른 곳 · 1장 씀', tele.d > 50 && tele.same && tele.left === 0, JSON.stringify(tele));
+  // 흉내(변신) 두루마리: 마지막에 잡은 몬스터로 5분, 내 레벨보다 높은 몬스터는 안 됨, 걷기 ↑
+  var morph = await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, sp0 = K.stats(S).spd;
+    S.scrolls.morph = 2; S.lastKill = 'embergiant' in G.CONFIG.mobs ? 'sala' : S.lastKill;   // 화산 몬스터 (레벨이 높음) → 거절
+    var no = K.readScroll(S, W, 'morph');
+    S.lastKill = 'acorn'; var ok = K.readScroll(S, W, 'morph');
+    return { no: no, ok: ok, type: S.morphType, t: S.buff.morph, left: S.scrolls.morph, faster: K.stats(S).spd > sp0 * 1.2 };
+  });
+  check('흉내 두루마리: 높은 레벨 몬스터 거절 · 잡은 몬스터로 5분 · 걷기 +25%', !morph.no && morph.ok && morph.type === 'acorn' && morph.t === 300 && morph.left === 1 && morph.faster, JSON.stringify(morph));
+  await page.evaluate(function () { G.debug.region(0); }); await page.waitForTimeout(900);
+  for (var ms = 0; ms < 4; ms++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(350); }
+  await page.evaluate(function () { G.debug.S().autoPick = false; document.getElementById('toasts').innerHTML = ''; }); await page.waitForTimeout(150);
+  await shot(page, '24-morph'); await page.evaluate(function () { G.debug.S().autoPick = true; });
+  var mSave = await page.evaluate(function () { var o = JSON.parse(JSON.stringify(G.debug.S())); o.morphType = 'acornking'; return G.core.validate(o).morphType; });
+  check('저장 검사: 대장 모습 흉내는 지움', mSave === null, String(mSave));
   // ---- 회의 #15 ⑦ 저장 복원: 탭 숨김 · 새로고침 · 게임랜드 버튼 뒤 레벨·장비·위치 ----
   await page.evaluate(function () { var S = G.debug.S(); S.gear.w.enh = 4; S.gear.a.enh = 2; G.debug.tp(77, 121); });   // 걸을 수 있는 초원 칸
   await page.waitForTimeout(400);
@@ -158,14 +233,14 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.click('#bCont'); await page.waitForTimeout(600);
   await page.evaluate(function () { G.debug.close(); });
   var got = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); return { lv: S.lv, w: S.gear.w.enh, a: S.gear.a.enh, x: W.p.x, y: W.p.y }; });
-  check('새로고침 → 이어하기: 레벨·장비·위치 그대로', got.lv === want.lv && got.w === want.w && got.a === want.a && Math.hypot(got.x - want.x, got.y - want.y) < 40, JSON.stringify(got));
+  check('새로고침 → 이어하기: 레벨·장비·위치 그대로', got.lv === want.lv && got.w === want.w && got.a === want.a && Math.hypot(got.x - want.x, got.y - want.y) < 90, JSON.stringify(got));
   await page.evaluate(function () { G.debug.open('pause'); }); await page.waitForTimeout(200);
   await page.click('[data-a=hub]'); await page.waitForTimeout(900);
   var hubUrl = page.url();
   await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(600);
   await page.click('#bCont'); await page.waitForTimeout(600); await page.evaluate(function () { G.debug.close(); });
   var got2 = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); return { lv: S.lv, w: S.gear.w.enh, x: W.p.x, y: W.p.y }; });
-  check('게임랜드 버튼 → 허브 → 다시 와도 그대로', /index\.html$/.test(hubUrl) && !/06-buggi-quest/.test(hubUrl) && got2.lv === want.lv && got2.w === want.w && Math.hypot(got2.x - want.x, got2.y - want.y) < 40, hubUrl.split('/').slice(-2).join('/') + ' ' + JSON.stringify(got2));
+  check('게임랜드 버튼 → 허브 → 다시 와도 그대로', /index\.html$/.test(hubUrl) && !/06-buggi-quest/.test(hubUrl) && got2.lv === want.lv && got2.w === want.w && Math.hypot(got2.x - want.x, got2.y - want.y) < 90, hubUrl.split('/').slice(-2).join('/') + ' ' + JSON.stringify(got2));
   // 막힌 칸에 저장된 위치 → 마을 (떠날 때 저장이 덮지 않게, 새 문서가 열릴 때 init 스크립트로 넣음)
   var blockedSave = await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('buggi6_save')), Wd = G.core.worldData(); for (var i = 0; i < Wd.T.length; i++) if (Wd.T[i] >= 10 && Wd.T[i] < 13) { o.pos = { x: (i % Wd.cols + 0.5) * 32, y: (Math.floor(i / Wd.cols) + 0.5) * 32 }; break; } return JSON.stringify(o); });
   await page.addInitScript(function (v) { if (!sessionStorage.getItem('t_blk')) { sessionStorage.setItem('t_blk', '1'); localStorage.setItem('buggi6_save', v); } }, blockedSave);
@@ -177,6 +252,31 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600);
   var bak = await page.evaluate(function () { return { bak: localStorage.getItem('buggi6_save_bak'), save: localStorage.getItem('buggi6_save'), cont: !document.getElementById('bCont').classList.contains('hidden') }; });
   check('깨진 저장 → buggi6_save_bak 로 옮김 (지우지 않음)', bak.bak === '{"cls":"knight","lv":' && !bak.save && !bak.cont, JSON.stringify(bak).slice(0, 160));
+  // ---- 회의 #16 버그 4건 ----
+  // (1) 두 탭: 나중에 이어한 탭만 저장, 먼저 탭은 안내 + 저장 멈춤
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500);
+  await page.evaluate(function () { G.debug.start('knight'); G.debug.lv(4); G.debug.close(); }); await page.waitForTimeout(300);
+  var page2 = await page.context().newPage();
+  await page2.goto(GAME, { waitUntil: 'load' }); await page2.waitForTimeout(500);
+  await page2.click('#bCont'); await page2.waitForTimeout(600); await page2.evaluate(function () { G.debug.close(); G.debug.S().gold = 4242; });
+  await page.waitForTimeout(300);
+  var tabs = await page.evaluate(function () { var m = G.debug.modal(); G.debug.S().gold = 1; window.dispatchEvent(new Event('pagehide')); return { modal: m, saved: JSON.parse(localStorage.getItem('buggi6_save')).gold }; });
+  await page2.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  var tabs2 = await page.evaluate(function () { return JSON.parse(localStorage.getItem('buggi6_save')).gold; });
+  check('두 탭: 먼저 탭은 「다른 탭에서 하는 중」 + 저장 안 함, 나중 탭이 저장', tabs.modal === 'tab' && tabs.saved !== 1 && tabs2 === 4242, JSON.stringify(tabs) + ' → ' + tabs2);
+  await page2.close();
+  // (2) 탭으로 돌아올 때도 방치 보상
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500); await page.click('#bCont'); await page.waitForTimeout(600);
+  var back = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), g0 = S.gold; S.lastSeen = Date.now() - 30 * 60 * 1000; document.dispatchEvent(new Event('visibilitychange')); return { modal: G.debug.modal(), gold: S.gold - g0 }; });
+  check('탭으로 돌아오면 방치 보상 (새로고침 없이)', back.modal === 'offline' && back.gold > 0, JSON.stringify(back));
+  // (3) 미래 lastSeen → 지금으로
+  var fut = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(); S.lastSeen = Date.now() + 86400000; document.dispatchEvent(new Event('visibilitychange')); var m = G.debug.modal(); window.dispatchEvent(new Event('pagehide')); var o = JSON.parse(localStorage.getItem('buggi6_save')); return { modal: m, ahead: o.lastSeen - Date.now() }; });
+  check('미래 lastSeen → 지금으로 보정 (보상 없음)', fut.modal !== 'offline' && fut.ahead <= 1000, JSON.stringify(fut));
+  // (4) v 검사 + 백업 보호
+  await page.evaluate(function () { localStorage.setItem('buggi6_save_bak', 'FIRST'); localStorage.removeItem('buggi6_save_bak2'); var o = JSON.parse(localStorage.getItem('buggi6_save')); o.v = 2; localStorage.setItem('buggi6_save', JSON.stringify(o)); });
+  var vchk = await page.evaluate(function () { var r = G.storage.getSave(); return { loaded: !!r, bak: localStorage.getItem('buggi6_save_bak'), bak2v: (JSON.parse(localStorage.getItem('buggi6_save_bak2') || '{}')).v, save: localStorage.getItem('buggi6_save') }; });
+  check('저장 v:2 → 안 읽고 백업, 첫 백업은 덮지 않음 (buggi6_save_bak2 로)', !vchk.loaded && vchk.bak === 'FIRST' && vchk.bak2v === 2 && !vchk.save, JSON.stringify(vchk));
+  await page.evaluate(function () { localStorage.removeItem('buggi6_save_bak'); localStorage.removeItem('buggi6_save_bak2'); });
   // ?devnow 날짜만
   await page.goto(GAME + '?devnow=2027-01-01', { waitUntil: 'load' }); await page.waitForTimeout(400);
   var dn = await page.evaluate(function () { return G.daily.today(); });

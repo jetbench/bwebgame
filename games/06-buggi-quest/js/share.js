@@ -15,7 +15,7 @@
     g.fillStyle = 'rgba(126,174,106,.35)'; g.beginPath(); g.ellipse(170, 300, 210, 70, 0, 0, Math.PI * 2); g.fill();
     g.lineWidth = 6; g.strokeStyle = P.ink; G.art.rr(g, 8, 8, W - 16, H - 16, 22); g.stroke();
     g.lineWidth = 3; g.strokeStyle = P.gold; G.art.rr(g, 20, 20, W - 40, H - 40, 16); g.stroke();
-    G.sprites.draw(g, S.cls, 165, 290, 0, 1, 4);
+    G.heroes.draw(g, S.cls, 165, 290, { t: 0.4, shadow: false }, 3.6 * 64 / G.heroes.HEIGHT[S.cls]);
     var F = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
     g.fillStyle = P.ink; g.textAlign = 'left';
     g.font = '900 24px ' + F; g.fillText('버기 모험단: 레벨업', 318, 70);

@@ -83,6 +83,12 @@
   #sk0 { width: 74px; height: 74px; right: 14px; bottom: 36px; background: #FFE9A8; }   /* 원 사이 12px 이상 (이름 줄 포함) */
   #sk1 { width: 58px; height: 58px; right: 100px; bottom: 36px; }
   #sk2 { width: 58px; height: 58px; right: 22px; bottom: 138px; }
+  #skU { width: 56px; height: 56px; right: 94px; bottom: 128px; background: #FFD8F0; }
+  #skU.ready { box-shadow: 0 3px 0 var(--ink), 0 0 0 4px rgba(255,210,63,.75); }
+  #skD { width: 50px; height: 50px; left: 14px; bottom: 104px; background: #D8F2FF; }
+  #combo { position: absolute; right: 12px; top: 172px; text-align: right; font-weight: 900; color: #FFE38A; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); pointer-events: none; line-height: 1; transition: opacity .3s; }
+  #combo b { display: block; font-size: 30px; } #combo span { font-size: 12px; color: #FFF7E6; }
+  #combo.pop b { animation: cpop .18s ease-out; } @keyframes cpop { from { transform: scale(1.45); } to { transform: scale(1); } }
   .act { position: absolute; left: 90px; right: 90px; bottom: 92px; }
   .exp { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: #5A4A3A; border-top: 2px solid var(--ink); }
   .exp i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--exp); }
@@ -107,7 +113,19 @@
   .item { display: flex; gap: 8px; align-items: center; border: 3px solid var(--g, #C9C2B4); border-radius: 14px; background: #fff; padding: 6px 8px; outline: 2px solid var(--ink); outline-offset: -1px; }
   .item .ic { width: 40px; height: 40px; flex: none; border-radius: 10px; background: var(--parch); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 22px; }
   .item b { font-size: 14px; font-weight: 900; } .item small { display: block; font-size: 11.5px; font-weight: 700; color: #5A4A3A; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .grid .cell.empty { background: #F3EAD6; outline-color: rgba(43,33,24,.35); border-color: transparent; }
+  .eqg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .eqg .cell small { position: absolute; left: 0; right: 0; bottom: -1px; font-size: 9px; font-weight: 900; color: #6A5A4A; }
+  .eqg .cell.empty { background: #F3EAD6; outline-color: rgba(43,33,24,.35); border-color: transparent; font-size: 16px; filter: grayscale(1); opacity: .7; }
+  .wbar { position: relative; height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: #E9DFC8; overflow: hidden; margin: 4px 0 6px; }
+  .wbar i { position: absolute; left: 0; top: 0; bottom: 0; background: #7EAE6A; } .wbar.heavy i { background: #E2483B; }
+  .wbar span { position: absolute; inset: 0; text-align: center; font-size: 10px; font-weight: 900; line-height: 10px; }
+  .cons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .cons button { position: relative; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 10px; background: #fff; font-size: 18px; padding: 0; }
+  .cons button b { position: absolute; right: 1px; bottom: 0; font-size: 10px; font-weight: 900; }
+  .cons button.off { opacity: .4; }
+  .pot i { position: absolute; left: 0; right: 0; top: -9px; font-size: 9px; font-style: normal; font-weight: 900; color: #fff; text-shadow: 0 1px 0 #2B2118, 1px 0 0 #2B2118, -1px 0 0 #2B2118; }
   .cell { position: relative; aspect-ratio: 1; border: 3px solid var(--g, #C9C2B4); outline: 2px solid var(--ink); outline-offset: -1px; border-radius: 12px; background: #fff; font-size: 22px; padding: 0; }
   .cell .up { position: absolute; right: 2px; top: 0; font-size: 12px; color: #2E9E4A; font-weight: 900; }
   .cell .e { position: absolute; left: 3px; bottom: 1px; font-size: 10px; font-weight: 900; }
@@ -141,7 +159,7 @@
     <button class="home" id="homeT" aria-label="게임랜드로 돌아가기"><img src="../../shared/home.svg" alt=""><span>게임랜드</span></button>
     <div class="tbtns"><button class="btn gold" id="bCont">이어하기</button><button class="btn leaf" id="bNew">새 모험 시작</button></div>
     <div class="trow"><button class="btn small" id="tMute">소리 켬</button><button class="btn small" id="tShake">흔들림 켬</button></div>
-    <p class="ver" id="verT">v0.1 · 확률·보상 모두 화면에 공개 · 유료 요소 없음</p>
+    <p class="ver" id="verT">v0.2 · 확률·보상 모두 화면에 공개 · 유료 요소 없음</p>
   </div>
   <div id="scr-class" class="scr">
     <button class="home" id="homeC" aria-label="첫 화면으로"><img src="../../shared/home.svg" alt=""><span>뒤로</span></button>
@@ -160,10 +178,13 @@
     <div id="goal"></div>
     <div id="bossT" class="hidden"></div>
     <div id="arenaT" class="hidden"></div>
-    <div class="pots"><button class="pot" id="pHp" aria-label="빨간 물약">❤️<b id="pHpN">0</b></button><button class="pot" id="pMp" aria-label="파란 물약">💧<b id="pMpN">0</b></button></div>
+    <div class="pots"><button class="pot" id="pHp" aria-label="딸기 물약">🍓<b id="pHpN">0</b></button><button class="pot" id="pMp" aria-label="하늘 물약">💧<b id="pMpN">0</b></button><button class="pot" id="pBuf" aria-label="바람·용기 물약">🍃<b id="pBufN">0</b><i id="pBufT"></i></button></div>
     <button class="sk" id="sk0"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <button class="sk" id="sk1"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <button class="sk" id="sk2"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
+    <button class="sk" id="skU"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
+    <button class="sk" id="skD"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
+    <div id="combo" style="opacity:0"><b>0</b><span>연속 처치</span></div>
     <button class="btn gold act hidden" id="bAct">쉼터 열기</button>
     <div class="exp"><i id="hExp"></i><span id="hExpT"></span></div>
     <div class="help hidden" id="help">화면 아무 데나 끌면 걸어요 🐾<br>손을 떼면 가까운 몬스터와 <b>알아서</b> 싸워요<br>오른쪽 아래 둥근 버튼 = 스킬</div>
@@ -181,6 +202,7 @@
 <script src="../../shared/audio.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/heroes.js"></script>
 <script src="js/art.js"></script>
 <script src="js/home.js"></script>
 <script src="js/share.js"></script>

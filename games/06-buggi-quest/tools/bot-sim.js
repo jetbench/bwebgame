@@ -50,7 +50,7 @@ var RC = C.regions.map(function (_, i) { return regionCells(i); });
 
 function town(S, r) {
   for (var pass = 0; pass < 2; pass++) for (var i = S.bag.length - 1; i >= 0; i--) {
-    var it = S.bag[i]; if (K.itemScore(it) > K.itemScore(S.gear[it.slot])) K.equip(S, i);
+    var it = S.bag[i]; if (it && K.itemScore(it, S.cls) > K.itemScore(S.gear[K.slotKey(S, it)], S.cls)) K.equip(S, i);
   }
   while (S.bag.length) K.sell(S, 0);
   var wantHp = 12, wantMp = S.cls === 'mage' ? 8 : 2;
@@ -126,6 +126,9 @@ function botInput(S, W, r, B) {
     }
   }
   if (S.cls === 'mage' && p.mp < st.mp * 0.2 && S.pots.mp > 0) inp.pot = 'mp';
+  // 한 방: 둘레에 몬스터 3마리 이상이면 / 이동기: 체력 45% 아래에서 몬스터가 붙으면
+  if (p.ultCd <= 0) { var nU = 0, U = C.ult[S.cls]; W.mobs.forEach(function (o) { if (o.hp > 0 && K.dist(o.x, o.y, p.x, p.y) < U.r * 0.8) nU++; }); if (nU >= 3 || W.boss.state === 'alive' && K.nearestMob(W, p.x, p.y, 120)) inp.ult = true; }
+  if (p.dgCd <= 0 && p.hp < st.hp * 0.45 && K.nearestMob(W, p.x, p.y, 50)) { inp.dodge = true; var c0 = K.nearestMob(W, p.x, p.y, 50); inp.mx = p.x - c0.x; inp.my = p.y - c0.y; var l0 = Math.sqrt(inp.mx * inp.mx + inp.my * inp.my) || 1; inp.mx /= l0; inp.my /= l0; }
   return inp;
 }
 
@@ -142,8 +145,10 @@ function runChar(cls, seed) {
     K.step(S, W, DT, botInput(S, W, r, B));
     t += DT;
     if (B.atCamp) { town(S, r); B.atCamp = false; B.shopping = false; B.shopT = 0; }
+    var kStep = 0;
     for (var e = 0; e < W.ev.length; e++) {
       var ev = W.ev[e];
+      if (ev.k === 'kill') { kStep++; if (ev.elite) out.elites = (out.elites || 0) + 1; }
       if (ev.k === 'lvup' && !out.lvAt[ev.lv]) out.lvAt[ev.lv] = +(t / 60).toFixed(1);
       if (ev.k === 'region' && ev.r < 6 && S.lv >= C.regions[ev.r].lv[0] && out.regionAt[C.regions[ev.r].id] == null) out.regionAt[C.regions[ev.r].id] = +(t / 60).toFixed(1);   // 권장 레벨이 되고 처음 들어선 때
       if (ev.k === 'boss') { out.bossSeen++; lastBoss = ev.type; out.bossByType[ev.type] = out.bossByType[ev.type] || { seen: 0, kill: 0 }; out.bossByType[ev.type].seen++; }
@@ -158,10 +163,12 @@ function runChar(cls, seed) {
       if (j1 !== j2) { roundTripFail++; if (roundTripFail < 3) console.log('저장 왕복 다름', cls, seed, (t / 60).toFixed(0), j1.length, j2.length); }
       else { roundTrips++; S = S2; W.p.x = S.pos.x; W.p.y = S.pos.y; }
     }
+    if (kStep > (out.maxMulti || 0)) out.maxMulti = kStep;
     if (TRACE2 && t > 1500 && t < 1560 && s % 60 === 0) { var nm = K.nearestMob(W, W.p.x, W.p.y, 1e9); console.log(' .', t.toFixed(0), Math.round(W.p.x), Math.round(W.p.y), 'near', nm && nm.type, nm && Math.round(K.dist(nm.x, nm.y, W.p.x, W.p.y)), nm && nm.st, nm && Math.round(nm.x), nm && Math.round(nm.y), 'wander', JSON.stringify(B.wander), 'stuck', B.stuck, B.unstick, 'tile', WD.T[K.tileI(nm.x, nm.y)], 'safe', WD.SAFE[K.tileI(nm.x, nm.y)]); }
     if (TRACE && s % (30 * 60) === 0) console.log('t', (t / 60).toFixed(0), 'lv', S.lv, 'reg', K.regionAt(W.p.x, W.p.y), 'pos', Math.round(W.p.x / TS), Math.round(W.p.y / TS), 'mobs', W.mobs.length, 'kills', S.stats.kills, 'goal', JSON.stringify(B.goal), 'shop', !!B.shopping, 'hp', Math.round(W.p.hp), 'pots', S.pots.hp, 'gold', S.gold);
   }
   void lastBoss;
+  out.kpm = +(S.stats.kills / (t / 60)).toFixed(1);
   out.final = { lv: S.lv, w: S.gear.w.enh, a: S.gear.a.enh, wTier: S.gear.w.tier, wGrade: S.gear.w.grade, gold: S.gold, power: K.power(S), kills: S.stats.kills };
   return out;
 }
@@ -301,11 +308,12 @@ classes.forEach(function (cls) {
     lv20: med(runs.map(function (x) { return x.lvAt[20]; })), lv25: med(runs.map(function (x) { return x.lvAt[25]; })),
     region: reg, finalLv: med(runs.map(function (x) { return x.final.lv; })), deaths: med(runs.map(function (x) { return x.deaths; })),
     bossSeen: seen, bossKills: kill, bossRate: seen ? +(kill / seen).toFixed(2) : null, byType: byType,
-    enhW: med(runs.map(function (x) { return x.final.w; })), enhA: med(runs.map(function (x) { return x.final.a; })), shopWalkMin: med(runs.map(function (x) { return +(x.walkSec / 60).toFixed(1); }))
+    enhW: med(runs.map(function (x) { return x.final.w; })), enhA: med(runs.map(function (x) { return x.final.a; })), shopWalkMin: med(runs.map(function (x) { return +(x.walkSec / 60).toFixed(1); })),
+    kpm: med(runs.map(function (x) { return x.kpm; })), maxMulti: Math.max.apply(null, runs.map(function (x) { return x.maxMulti || 0; })), elites: med(runs.map(function (x) { return x.elites || 0; }))
   };
   all[cls] = { summary: sum, runs: runs };
   console.log(C.classes[cls].name.padEnd(4), 'Lv5', sum.lv5, '· Lv10', sum.lv10, '· Lv15', sum.lv15, '· Lv20', sum.lv20, '· Lv25', sum.lv25, '분 · ' + MIN + '분 뒤 Lv', sum.finalLv, '· 쓰러짐', sum.deaths,
-    '\n     지역 첫 도착(분)', JSON.stringify(reg), '\n     보스', kill + '/' + seen, JSON.stringify(byType), '· 강화 무기+' + sum.enhW, '갑옷+' + sum.enhA, '· 쉼터 오가기', sum.shopWalkMin, '분');
+    '\n     지역 첫 도착(분)', JSON.stringify(reg), '\n     보스', kill + '/' + seen, JSON.stringify(byType), '· 강화 무기+' + sum.enhW, '갑옷+' + sum.enhA, '· 쉼터 오가기', sum.shopWalkMin, '분', '\n     1분당 처치', sum.kpm, '· 한 걸음(광역 한 방) 최대 처치', sum.maxMulti, '· 정예 처치', sum.elites);
 });
 console.log('\n저장/불러오기 왕복 (1분마다 JSON → validate → JSON 같음)', roundTrips + '번 같음 · ' + roundTripFail + '번 다름');
 var table = [0, 3].map(enhanceTable);
