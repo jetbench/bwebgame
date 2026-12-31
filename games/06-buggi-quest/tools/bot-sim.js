@@ -186,6 +186,66 @@ function enhanceTable(tier) {
   return rows;
 }
 
+// --dungeon N: 던전 클리어 시간·성공률 (직업 × 지역 6 × 시드 N, 그 지역 권장 레벨+2 · 일반 +4 무기·갑옷 + 일반 5칸 · 물약 10) + 도전 「모래시계 미궁」
+function dgInput(S, W, r, B) {
+  var inp = botInput(S, W, r, B), p = W.p, M = W.wd;   // 스킬·물약·한 방·피하기는 필드 봇 그대로, 걷기만 던전 길찾기
+  if (inp.dodge || p.dead > 0) return inp;
+  for (var i = 0; i < W.zones.length; i++) { var z = W.zones[i]; if ((z.k === 'slam' && z.t0 - z.t > 0.5 || z.k === 'efire') && K.dist(z.x, z.y, p.x, p.y) < z.r + 6) { var dx = p.x - z.x, dy = p.y - z.y, l = Math.sqrt(dx * dx + dy * dy) || 1; inp.mx = dx / l; inp.my = dy / l; return inp; } }
+  inp.mx = 0; inp.my = 0;
+  var near = K.nearestMob(W, p.x, p.y, 170), gx, gy;
+  if (near) { var d = K.dist(p.x, p.y, near.x, near.y); if (d <= C.autoAggro * 0.8) return inp; gx = near.x; gy = near.y; }
+  else { var g = K.nextGoal(S, W); if (g.x == null) return inp; gx = g.x; gy = g.y; }
+  var tx = Math.floor(gx / TS), ty = Math.floor(gy / TS), key = M.id + ':' + tx + ',' + ty;
+  B.dgF = B.dgF || {}; var Dd = B.dgF[key] || (B.dgF[key] = G.world.bfs(M, tx, ty));
+  var cx0 = Math.floor(p.x / TS), cy0 = Math.floor(p.y / TS), cols = M.cols, best = Dd[cy0 * cols + cx0], bx = cx0, by = cy0;
+  if (best <= 1) { var dd = K.dist(p.x, p.y, gx, gy) || 1; inp.mx = (gx - p.x) / dd; inp.my = (gy - p.y) / dd; return inp; }
+  [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
+    var nx = cx0 + q[0], ny = cy0 + q[1], j = ny * cols + nx; if (nx < 0 || ny < 0 || nx >= cols || ny >= M.rows) return;
+    if (q[0] && q[1] && (M.T[cy0 * cols + nx] >= 10 || M.T[ny * cols + cx0] >= 10)) return;
+    if (Dd[j] >= 0 && Dd[j] < best) { best = Dd[j]; bx = nx; by = ny; }
+  });
+  var vx = (bx + 0.5) * TS - p.x, vy = (by + 0.5) * TS - p.y, vl = Math.sqrt(vx * vx + vy * vy) || 1; inp.mx = vx / vl; inp.my = vy / vl;
+  return inp;
+}
+if (argv.indexOf('--dungeon') >= 0) {
+  var ND = parseInt(opt('--dungeon', '6'), 10) || 6, dgres = {};
+  function dgRun(cls, tier, sd, ch) {
+    var r = mkRng(sd * 97 + tier * 13 + (ch ? 5 : 0)), S = K.newChar(cls, 0), rg = C.regions[tier];
+    S.lv = Math.min(C.maxLv, rg.lv[0] + 2); K.unlocked(S).forEach(function (id) { var e = S.equip.indexOf(null); if (S.equip.indexOf(id) < 0 && e >= 0) S.equip[e] = id; });
+    // 그 지역에 막 온 보통 장비: 무기·갑옷 일반 +4, 나머지 6칸 일반 (반지·목걸이 없음)
+    S.gear.w = K.newItem(S, 'w', tier, 0, r); S.gear.w.enh = 4; S.gear.a = K.newItem(S, 'a', tier, 0, r); S.gear.a.enh = 4;
+    ['helm', 'cape', 'glove', 'boots', 'off'].forEach(function (k) { S.gear[k] = K.newItem(S, k, tier, 0, r); });
+    S.pots.hp = 10; S.pots.mp = 5;
+    var E = K.dgEntrances(), ei = E.findIndex(function (e) { return ch ? e.kind === 'ch' : e.kind === 'field' && e.ri === tier; });
+    S.pos = { x: E[ei].x, y: E[ei].y + 50 };
+    var W = K.newWorld(S, sd * 29 + tier), B = { lx: 0, ly: 0, stuck: 0, unstick: 0, fightT: 0, noFight: 0, k0: 0 }, res = null, t = 0;
+    if (ch && S.lv < C.dungeon.ch.minLv) S.lv = C.dungeon.ch.minLv;
+    if (!K.enterDungeon(S, W, ei)) return { win: false, t: 0, why: 'no' };
+    while (t < 600 && !res) {
+      K.step(S, W, DT, dgInput(S, W, r, B)); t += DT;
+      for (var e = 0; e < W.ev.length; e++) if (W.ev[e].k === 'dgEnd') res = W.ev[e];
+    }
+    return res ? { win: res.win, t: res.t, why: res.why } : { win: false, t: t, why: 'stuck' };
+  }
+  ['knight', 'mage', 'fairy'].forEach(function (cls) {
+    if (ONLY && ONLY !== cls) return;
+    var row = {};
+    for (var tier = 0; tier < C.regions.length; tier++) {
+      var wins = 0, ts = [], why = {};
+      for (var sd = 1; sd <= ND; sd++) { var q = dgRun(cls, tier, sd, false); if (q.win) { wins++; ts.push(q.t); } else why[q.why] = (why[q.why] || 0) + 1; }
+      row[C.regions[tier].id] = { win: Math.round(wins / ND * 100), medSec: med(ts) != null ? Math.round(med(ts)) : null, fail: why };
+    }
+    var cw = 0, cts = [], cwhy = {};
+    [1, 3, 5].forEach(function (tier) { for (var sd = 1; sd <= ND; sd++) { var q = dgRun(cls, tier, sd, true); if (q.win) { cw++; cts.push(q.t); } else cwhy[q.why] = (cwhy[q.why] || 0) + 1; } });
+    row.challenge = { win: Math.round(cw / (ND * 3) * 100), medSec: med(cts) != null ? Math.round(med(cts)) : null, fail: cwhy };
+    dgres[cls] = row;
+    console.log('던전', C.classes[cls].name, JSON.stringify(row));
+  });
+  var all = []; Object.keys(dgres).forEach(function (c) { C.regions.forEach(function (rg) { all.push(dgres[c][rg.id]); }); });
+  console.log('필드 던전 전체: 성공', Math.round(all.reduce(function (a, x) { return a + x.win; }, 0) / all.length) + '%', '· 클리어 시간 중앙', med(all.map(function (x) { return x.medSec; })) + '초');
+  if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify({ version: C.version, dungeon: dgres }, null, 1));
+  process.exit(0);
+}
 // --daily: 오늘의 보스 승률 (직업 × 레벨 5·12·20·28 × 변형 4 × 시드 8). 장비 = 그 레벨 지역 희귀 +5, 물약 10
 if (argv.indexOf('--daily') >= 0) {
   var dres = {};

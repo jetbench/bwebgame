@@ -30,10 +30,10 @@
   }
 
   // ---------- 월드 (한 번 만들어 같이 씀) ----------
-  var WD = null, SAFE = null, CHW = null;
+  var WD = null, SAFE = null, CHW = null, WORLD = null;   // WD = 지금 쓰는 지도 (던전 안이면 던전 지도), WORLD = 월드
   function worldData() {
-    if (WD) return WD;
-    WD = G.world.gen(C);
+    if (WORLD) return WORLD;
+    WD = WORLD = G.world.gen(C);
     var cols = WD.cols, rows = WD.rows, i, x, y;
     // 몬스터가 못 들어가는 곳: 마을 + 쉼터 둘레
     SAFE = new Uint8Array(cols * rows);
@@ -96,7 +96,7 @@
       pots: { hp: C.startPots.hp, mp: C.startPots.mp, hpL: C.startPots.hpL, haste: C.startPots.haste, brave: C.startPots.brave },
       scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele, morph: C.startScrolls.morph }, buff: { haste: 0, brave: 0, morph: 0 }, morphType: null, lastKill: null, autoAt: C.autoPotAt, autoPick: true,
       gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], picks: [], equip: [null, null, null, null], vars: {}, autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
-      stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
+      stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0, dgTry: 0, dgClear: 0, chBest: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
       lastSeen: now || 0, created: now || 0
     };
     S.gear.w = newItem(S, 'w', 0, 0);
@@ -532,6 +532,7 @@
     S.gold += gd; S.mats += mats; if (!o.child) S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
     W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, kx: o.kx || 0, ky: o.ky || 0 });
     if (arena) arenaEnd(S, W, true);
+    else if (o.dgBoss) { S.stats.bossKills++; W.ev.push({ k: 'bossDown', type: o.type, dg: true }); }
     else if (o.boss) { S.stats.bossKills++; W.boss.state = 'wait'; W.bossT[W.boss.region] = C.boss.every; W.ev.push({ k: 'bossDown', type: o.type });
       var nx = W.boss.region + 1;   // 그 지역 대장을 처음 잡으면 다음 지역 입구가 지도에서 밝게 열림 (문은 없음, 연출만)
       if (nx < C.regions.length && !(S.stats.opened & (1 << nx))) { S.stats.opened |= 1 << nx; var en = entrance(nx); if (en) revealAt(W, en.x, en.y, 7); W.ev.push({ k: 'open', r: nx, x: en && en.x, y: en && en.y }); } }
@@ -552,6 +553,7 @@
   function die(S, W) {
     var p = W.p; p.hp = 0; S.stats.deaths++; p.dead = C.respawn; W.ev.push({ k: 'dead' });
     if (W.arena) arenaEnd(S, W, false, 'dead');
+    if (W.dg) dgEnd(S, W, false, 'dead');
   }
 
   // ---------- 공격·스킬 ----------
@@ -728,7 +730,7 @@
   }
   function stonePx() { var s = C.daily.stone; return { x: (s[0] + 0.5) * TS, y: (s[1] + 0.5) * TS }; }
   function startDaily(S, W, info) {
-    if (W.arena || S.lv < C.daily.minLv || W.p.dead > 0) return false;
+    if (W.arena || W.dg || S.lv < C.daily.minLv || W.p.dead > 0) return false;
     var sp = stonePx();
     var b = spawnMob(W, info.boss, sp.x, sp.y - 70, dailyScale(S, info));
     b.arena = true; b.aggro = true; b.st = 'chase'; b.region = info.region;
@@ -776,6 +778,8 @@
   function readScroll(S, W, kind) {
     var p = W.p; if (!S.scrolls || !(S.scrolls[kind] > 0) || p.dead > 0) return false;
     if (W.arena) { W.ev.push({ k: 'noScroll' }); return false; }
+    if (W.dg && kind === 'home') { S.scrolls.home--; dgEnd(S, W, false, 'home'); return true; }
+    if (W.dg && kind === 'tele') { W.ev.push({ k: 'noScroll', why: 'dg' }); return false; }
     if (kind === 'morph') {
       var mt = S.lastKill, md = mt && C.mobs[mt];
       if (!md || md.boss || md.lv > S.lv) { W.ev.push({ k: 'noScroll', why: md ? 'morphLv' : 'morph', lv: md ? md.lv : 0 }); return false; }
@@ -873,7 +877,7 @@
     var ti = tileI(p.x, p.y), here = ti >= 0 ? WD.R[ti] : -1, rg = C.regions[here] || null, fx = rg ? rg.fx : null;
 
     // 지역이 바뀜 → 이름 팝업
-    if (here !== W.reg && here >= 0) {
+    if (here !== W.reg && here >= 0 && !W.dg) {
       var first = here < 6 && !(S.seen & (1 << here));
       if (here < 6) S.seen |= 1 << here;
       if (W.reg !== -2 || true) W.ev.push({ k: 'region', r: here, first: first, initial: W.reg === -2 });
@@ -958,16 +962,16 @@
       if (!want2 && S.autoPot && S.cls === 'mage' && p.mp < st.mp * 0.15 && S.pots.mp > 0) want2 = 'mp';
       if (want2 && p.potT <= 0 && p.dead <= 0) drink(S, W, want2, st);
     }
-    S.pos = { x: Math.round(p.x), y: Math.round(p.y) };
+    S.pos = W.dg ? { x: Math.round(W.dg.ret.x), y: Math.round(W.dg.ret.y) } : { x: Math.round(p.x), y: Math.round(p.y) };   // 던전 안이면 입구 앞으로 저장
     if (S.buff.haste > 0) S.buff.haste -= dt; if (S.buff.brave > 0) S.buff.brave -= dt;
     if (S.buff.morph > 0) { S.buff.morph -= dt; if (S.buff.morph <= 0) { S.buff.morph = 0; S.morphType = null; W.ev.push({ k: 'unmorph', x: p.x, y: p.y }); } }
     if (inp.scroll) readScroll(S, W, inp.scroll);
     updateDrops(S, W, dt); updateOrbs(S, W, dt, st);
 
     // 안개 걷기 (0.25초마다)
-    W.fogT -= dt; if (W.fogT <= 0) { W.fogT = 0.25; reveal(W, p.x, p.y); }
+    if (!W.dg) { W.fogT -= dt; if (W.fogT <= 0) { W.fogT = 0.25; reveal(W, p.x, p.y); } }
     // 청크 (0.5초마다)
-    W.ckT -= dt; if (W.ckT <= 0) { W.ckT = 0.5; updateChunks(W, 0.5); }
+    if (!W.dg) { W.ckT -= dt; if (W.ckT <= 0) { W.ckT = 0.5; updateChunks(W, 0.5); } }
 
     // 정령
     for (i = W.spirits.length - 1; i >= 0; i--) {
@@ -1123,6 +1127,7 @@
       else if (dist(p.x, p.y, sp0.x, sp0.y) > C.daily.leave) arenaEnd(S, W, false, 'left');
     }
     // 필드 보스 시계: 지금 서 있는 지역(마을·쉼터 밖)의 시계만 흐른다
+    if (W.dg) { dgStep(S, W, dt); return; }   // 던전 안: 필드 대장 시계 멈춤
     var B = W.boss;
     if (B.state === 'alive') {
       B.t -= dt;
@@ -1169,6 +1174,7 @@
   function nextGoal(S, W) {
     var p = W.p, ti = tileI(p.x, p.y), here = ti >= 0 ? WD.R[ti] : -1, br = bestRegion(S), Wd = worldData(), i, c;
     if (W.arena) return { id: 'arena', text: '오늘의 보스와 싸우는 중!' };
+    if (W.dg) return dgGoal(W);
     if (W.boss.state === 'alive') {
       for (i = 0; i < W.mobs.length; i++) if (W.mobs[i].id === W.boss.id) { var bm = W.mobs[i]; return { id: 'boss', text: '대장 「' + C.mobs[bm.type].name + '」 잡기! (재료 잔뜩)', x: bm.x, y: bm.y }; }
     }
@@ -1194,6 +1200,176 @@
     }
     return { id: 'hunt', text: 'Lv' + (S.lv + 1) + ' 까지 사냥 · ' + Math.floor(S.exp / C.expNeed(S.lv) * 100) + '%' };
   }
+  // ---------- 던전 (v0.3 4단계): 필드 입구 → 따로 만든 작은 지도로 바꿔 들어감 ----------
+  // 들어가면 WD(충돌·지형)를 던전 지도로 바꾸고, 나오면 월드로 되돌림. 월드 몬스터·전리품은 그대로 보관.
+  var DGE = null;
+  /** 던전 입구 목록 (지역마다 2곳 + 마을 서쪽 도전 던전 1곳). 시드가 같으면 늘 같은 자리 */
+  function dgEntrances() {
+    if (DGE) return DGE;
+    var Wd = worldData(), D = C.dungeon, cols = Wd.cols, rows = Wd.rows, out = [], i, x, y;
+    function open(ix, iy) { if (ix < 1 || iy < 1 || ix >= cols - 1 || iy >= rows - 1) return false; var j = iy * cols + ix; return Wd.T[j] < 10 && Wd.T[j] !== 3; }
+    function roomy(ix, iy) { for (var oy = -1; oy <= 1; oy++) for (var ox = -1; ox <= 1; ox++) if (!open(ix + ox, iy + oy)) return false; return true; }
+    for (var ri = 0; ri < C.regions.length; ri++) {
+      var cand = [], cp = Wd.camps[ri + 1];
+      for (i = 0; i < Wd.T.length; i++) {
+        if (Wd.R[i] !== ri || SAFE[i]) continue; x = i % cols; y = (i / cols) | 0;
+        if (Math.hypot(x - cp.x, y - cp.y) < D.minCampD || !roomy(x, y)) continue;
+        cand.push([G.world.hash(x, y, 77), x, y]);
+      }
+      cand.sort(function (a, b) { return a[0] - b[0]; });
+      var got = 0;
+      for (var k = 0; k < cand.length && got < D.perRegion; k++) {
+        var c = cand[k], far = out.every(function (e) { return Math.hypot(e.tx - c[1], e.ty - c[2]) >= D.gap; });
+        if (!far) continue;
+        out.push({ kind: 'field', ri: ri, tx: c[1], ty: c[2], x: (c[1] + 0.5) * TS, y: (c[2] + 0.5) * TS, name: D.names[ri] + (got ? ' 2' : '') });
+        got++;
+      }
+    }
+    // 도전 던전: 마을 서쪽 (마을 바닥, 오늘의 보스 돌 반대편)
+    var tw = C.town, best = null, bd = 1e9;
+    for (y = tw.y - tw.r; y <= tw.y + tw.r; y++) for (x = tw.x - tw.r; x <= tw.x; x++) {
+      i = y * cols + x; if (i < 0 || i >= Wd.T.length || Wd.R[i] !== Wd.TOWN || !roomy(x, y)) continue;
+      var dd = Math.hypot(x - (tw.x - 6), y - (tw.y - 1)); if (dd < bd) { bd = dd; best = [x, y]; }
+    }
+    if (best) out.push({ kind: 'ch', ri: -1, tx: best[0], ty: best[1], x: (best[0] + 0.5) * TS, y: (best[1] + 0.5) * TS, name: D.ch.name });
+    return (DGE = out);
+  }
+  function dgNear(W) {
+    if (W.dg || W.arena || W.p.dead > 0) return -1;
+    var E = dgEntrances();
+    for (var i = 0; i < E.length; i++) if (dist(W.p.x, W.p.y, E[i].x, E[i].y) < 64) return i;
+    return -1;
+  }
+  /** 쉬는 중이면 남은 초 (깨고 나오면 잠깐 닫힘) */
+  function dgRest(W, ei) { var r = W.dgRest && W.dgRest[ei]; return r && r > W.t ? r - W.t : 0; }
+  function dgTier(S, E) { return E.kind === 'ch' ? bestRegion(S) : E.ri; }
+  /** 던전 지도: 3×3 칸에 뱀 모양으로 방을 늘어놓고 가운데끼리 곧은 통로로 잇기 */
+  function genDungeon(seed, nRooms, ri) {
+    var D = C.dungeon, SL = D.slot, N = D.grid, cols = N * SL + 4, rows = N * SL + 4, T = new Uint8Array(cols * rows), R = new Uint8Array(cols * rows), i;
+    var r = seed >>> 0; function rnd() { r = (r + 0x6D2B79F5) | 0; var t = Math.imul(r ^ (r >>> 15), 1 | r); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+    for (i = 0; i < T.length; i++) { T[i] = 12; R[i] = ri; }
+    var order = [];
+    for (var gy = 0; gy < N; gy++) for (var gx0 = 0; gx0 < N; gx0++) order.push([gy % 2 ? N - 1 - gx0 : gx0, gy]);
+    var flip = rnd() < 0.5, swap = rnd() < 0.5, mir = rnd() < 0.5;
+    order = order.map(function (c) { var a = c[0], b = c[1]; if (swap) { var t = a; a = b; b = t; } if (flip) a = N - 1 - a; if (mir) b = N - 1 - b; return [a, b]; }).slice(0, nRooms);
+    function carve(x0, y0, x1, y1) { for (var yy = Math.max(2, y0); yy <= Math.min(rows - 3, y1); yy++) for (var xx = Math.max(2, x0); xx <= Math.min(cols - 3, x1); xx++) T[yy * cols + xx] = 0; }
+    var rooms = order.map(function (c) {
+      var w = D.room[0] + Math.floor(rnd() * (D.room[1] - D.room[0] + 1)), h = D.room[0] + Math.floor(rnd() * (D.room[1] - D.room[0] + 1));
+      var cx = 2 + c[0] * SL + (SL >> 1), cy = 2 + c[1] * SL + (SL >> 1), x0 = cx - (w >> 1), y0 = cy - (h >> 1);
+      carve(x0, y0, x0 + w - 1, y0 + h - 1);
+      return { tx0: x0, ty0: y0, w: w, h: h, cx: (cx + 0.5) * TS, cy: (cy + 0.5) * TS, tcx: cx, tcy: cy, x0: x0 * TS, y0: y0 * TS, x1: (x0 + w) * TS, y1: (y0 + h) * TS };
+    });
+    var hw = D.corr >> 1;
+    for (i = 1; i < rooms.length; i++) { var a = rooms[i - 1], b = rooms[i]; carve(Math.min(a.tcx, b.tcx) - hw, Math.min(a.tcy, b.tcy) - hw, Math.max(a.tcx, b.tcx) + hw, Math.max(a.tcy, b.tcy) + hw); }
+    // 바위 몇 개 (방 안 숨을 곳), 횃불 = 방 네 귀퉁이 벽
+    var torches = [];
+    rooms.forEach(function (rm, ri2) {
+      if (ri2 > 0 && rnd() < 0.7) { var bx = rm.tx0 + 2 + Math.floor(rnd() * (rm.w - 4)), by = rm.ty0 + 2 + Math.floor(rnd() * (rm.h - 4)); if (Math.abs(bx - rm.tcx) + Math.abs(by - rm.tcy) > 2) T[by * cols + bx] = 12; }
+      [[rm.x0 + 10, rm.y0 + 6], [rm.x1 - 10, rm.y0 + 6], [rm.x0 + 10, rm.y1 - 6], [rm.x1 - 10, rm.y1 - 6]].forEach(function (q, qi) { if ((qi + ri2) % 2 === 0 || ri2 === rooms.length - 1) torches.push({ x: q[0], y: q[1] }); });
+    });
+    for (i = 0; i < T.length; i++) { var x = i % cols, y = (i / cols) | 0; if (x < 2 || y < 2 || x >= cols - 2 || y >= rows - 2) T[i] = 13; }
+    var cs = WC.chunk, ccols = Math.ceil(cols / cs), crows = Math.ceil(rows / cs), CH = []; for (i = 0; i < ccols * crows; i++) CH.push([]);
+    return { id: 'dg' + seed, cols: cols, rows: rows, T: T, R: R, camps: [], chunk: cs, ccols: ccols, crows: crows, TOWN: 6, SAFE: new Uint8Array(cols * rows), CHW: CH, dungeon: true, rooms: rooms, torches: torches, ri: ri };
+  }
+  function useMap(m) { WD = m; SAFE = m.SAFE; CHW = m.CHW; }
+  /** 던전 들어가기. 돌려줌 true/false */
+  function enterDungeon(S, W, ei) {
+    var E = dgEntrances()[ei], D = C.dungeon; if (!E || W.dg || W.arena || W.p.dead > 0) return false;
+    if (E.kind === 'ch' && S.lv < D.ch.minLv) { W.ev.push({ k: 'dgNo', why: 'lv', lv: D.ch.minLv }); return false; }
+    if (dgRest(W, ei) > 0) { W.ev.push({ k: 'dgNo', why: 'rest', t: dgRest(W, ei) }); return false; }
+    var tier = dgTier(S, E), ch = E.kind === 'ch', seed = (W.rs ^ Math.imul(ei + 1, 2654435761) ^ (W.t * 1000 | 0)) >>> 0, map = genDungeon(seed, ch ? D.ch.rooms : D.rooms, tier), p = W.p;
+    W.dg = { kind: E.kind, ei: ei, tier: tier, name: E.name, t: 0, limit: ch ? D.ch.time : 0, map: map, state: 'run', ret: { x: E.x, y: E.y + 50 },
+      keep: { mobs: W.mobs, chunks: W.chunks, drops: W.drops, orbs: W.orbs, boss: W.boss.state === 'alive' ? W.boss.id : 0 }, bossId: 0, chest: null, exit: null, room: 0 };
+    useMap(map); W.wd = map; W.mobs = []; W.chunks = {}; W.drops = []; W.orbs = []; W.zones = []; W.shots = []; W.eshots = []; W.spirits = W.spirits.filter(function () { return true; });
+    if (W.boss.state === 'alive') { W.boss.state = 'wait'; W.bossT[W.boss.region] = C.boss.warn + 20; }
+    var rm0 = map.rooms[0]; p.x = rm0.cx; p.y = rm0.cy; p.vx = p.vy = 0; p.dash = null; p.inv = 1.2;
+    // 방마다 무리 (첫 방은 비움), 마지막 방 = 대장
+    var rg = C.regions[tier], pk0 = W.pkN;
+    map.rooms.forEach(function (rm, k) {
+      rm.pk = W.pkN++;
+      if (k === 0) return;
+      if (k === map.rooms.length - 1) {
+        var b = spawnMob(W, rg.boss, rm.cx, rm.cy - 20, { hp: D.boss.hp * (ch ? 1.3 : 1), atk: D.boss.atk, spd: 1 });
+        b.dgBoss = true; b.ck = -1; b.room = k; b.region = tier; W.dg.bossId = b.id; return;
+      }
+      var n = D.perRoom[0] + Math.floor(rng(W) * (D.perRoom[1] - D.perRoom[0] + 1)) + (ch ? 2 : 0), el = rng(W) < D.eliteP + (ch ? 0.3 : 0) ? Math.floor(rng(W) * n) : -1;
+      for (var j = 0; j < n; j++) {
+        var mx = rm.x0 + 30 + rng(W) * (rm.x1 - rm.x0 - 60), my = rm.y0 + 30 + rng(W) * (rm.y1 - rm.y0 - 60);
+        if (blockedAt(mx, my)) { mx = rm.cx; my = rm.cy; }
+        var type = rg.mobs[pickW(rng(W), [0.42, 0.33, 0.25])], m = j === el ? makeElite(W, type, mx, my, null, tier) : spawnMob(W, type, mx, my, null);
+        m.hp = m.max = Math.round(m.max * D.mob.hp); m.atk *= D.mob.atk;   // 던전 몬스터는 더 질김
+        m.ck = -1; m.pk = rm.pk; m.room = k; m.region = tier;
+      }
+    });
+    void pk0;
+    W.ev.push({ k: 'dgEnter', name: E.name, kind: E.kind, tier: tier, rooms: map.rooms.length, limit: W.dg.limit });
+    return true;
+  }
+  /** 던전 끝 (win: 출구로 나감 / 아니면 쓰러짐·시간·귀환) */
+  function dgEnd(S, W, win, why) {
+    var dg = W.dg; if (!dg) return;
+    var Wd = worldData(), p = W.p;
+    useMap(Wd); W.wd = Wd;
+    W.mobs = dg.keep.mobs.filter(function (o) { return o.hp > 0 && (!o.boss || !dg.keep.boss); }); W.chunks = dg.keep.chunks; W.drops = dg.keep.drops; W.orbs = dg.keep.orbs;
+    W.zones = []; W.shots = []; W.eshots = [];
+    p.x = dg.ret.x; p.y = dg.ret.y; p.vx = p.vy = 0; p.dash = null; p.inv = Math.max(p.inv, 1.5); W.ckT = 0;
+    S.stats.dgTry++;
+    if (win) { S.stats.dgClear++; if (dg.kind === 'ch' && (!S.stats.chBest || dg.t < S.stats.chBest)) S.stats.chBest = Math.round(dg.t * 10) / 10; }
+    W.dgRest = W.dgRest || {}; if (win) W.dgRest[dg.ei] = W.t + C.dungeon.rest;
+    W.dg = null; W.reg = -3;
+    W.ev.push({ k: 'dgEnd', win: !!win, why: why || (win ? 'win' : 'lose'), t: dg.t, name: dg.name, kind: dg.kind });
+  }
+  /** 상자 열기: 장비 n개 분수 + 골드·재료 (도전은 남은 시간만큼 더, 전설 확률 ↑) */
+  function dgChest(S, W) {
+    var dg = W.dg, D = C.dungeon, c = dg.chest; if (!c || c.open) return;
+    c.open = true;
+    var bonus = dg.kind === 'ch' ? Math.max(0, (dg.limit - dg.t) / dg.limit) : 0, gw = D.chest.grade.slice(); gw[3] += bonus * D.ch.legendBonus;
+    var n = D.chest.n + (dg.kind === 'ch' ? 2 : 0), DS = C.gear.dropSlot, sk = Object.keys(DS), it0 = [];
+    for (var i = 0; i < n; i++) {
+      var sl = sk[pickW(rng(W), sk.map(function (k) { return DS[k]; }))], it = newItem(S, sl, dg.tier, pickW(rng(W), gw), function () { return rng(W); });
+      dropAt(W, { x: c.x, y: c.y }, it, 1); it0.push(it.grade);
+    }
+    var g = Math.round(D.chest.gold * (dg.tier + 1) * (1 + bonus)), mt = D.chest.mats + (dg.kind === 'ch' ? 2 : 0);
+    S.gold += g; S.mats += mt;
+    dg.exit = { x: c.x, y: c.y + 70 };
+    W.ev.push({ k: 'dgChest', x: c.x, y: c.y, gold: g, mats: mt, grades: it0 });
+  }
+  function dgStep(S, W, dt) {
+    var dg = W.dg, p = W.p; if (!dg) return;
+    dg.t += dt;
+    if (dg.limit && dg.t >= dg.limit && dg.state !== 'done') { dgEnd(S, W, false, 'time'); return; }
+    // 지금 있는 방 = 가장 가까운 방 가운데
+    var rooms = dg.map.rooms, bi = 0, bd = 1e9;
+    rooms.forEach(function (rm, k) { var d = dist(p.x, p.y, rm.cx, rm.cy); if (d < bd) { bd = d; bi = k; } });
+    dg.room = bi;
+    // 방 정리 알림
+    rooms.forEach(function (rm, k) {
+      if (k === 0 || rm.clear) return;
+      var left = 0; for (var j = 0; j < W.mobs.length; j++) if (W.mobs[j].room === k && W.mobs[j].hp > 0) left++;
+      if (!left) { rm.clear = true; if (k < rooms.length - 1) W.ev.push({ k: 'dgRoom', i: k, n: rooms.length }); }
+    });
+    if (dg.state === 'run' && rooms[rooms.length - 1].clear) {
+      dg.state = 'chest'; var lr = rooms[rooms.length - 1]; dg.chest = { x: lr.cx, y: lr.cy, open: false };
+      W.ev.push({ k: 'dgBossDown', x: lr.cx, y: lr.cy });
+    }
+    if (dg.state === 'chest' && dg.chest && !dg.chest.open && dist(p.x, p.y, dg.chest.x, dg.chest.y) < 44) { dgChest(S, W); dg.state = 'exit'; }
+    if (dg.state === 'exit' && dg.exit && dist(p.x, p.y, dg.exit.x, dg.exit.y) < 34 && W.drops.length === 0) { dg.state = 'done'; dgEnd(S, W, true); }
+    else if (dg.state === 'exit' && dg.exit && dist(p.x, p.y, dg.exit.x, dg.exit.y) < 34) { dg.wait = (dg.wait || 0) + dt; if (dg.wait > 1.2) { dg.state = 'done'; dgEnd(S, W, true); } }
+  }
+  /** 던전 안 목표 (화면 한 줄 + 화살표) */
+  function dgGoal(W) {
+    var dg = W.dg, rooms = dg.map.rooms, tl = dg.limit ? ' · ⏳ ' + fmtT(Math.max(0, dg.limit - dg.t)) : ' · ' + fmtT(dg.t);
+    if (dg.state === 'chest') return { id: 'dgChest', text: '보상 상자 열기' + tl, x: dg.chest.x, y: dg.chest.y };
+    if (dg.state === 'exit') return { id: 'dgExit', text: '빛 나는 출구로 나가기' + tl, x: dg.exit.x, y: dg.exit.y };
+    for (var k = 1; k < rooms.length; k++) if (!rooms[k].clear) {
+      var tgt = null, bd = 1e9; W.mobs.forEach(function (o) { if (o.room === k && o.hp > 0) { var d = dist(o.x, o.y, W.p.x, W.p.y); if (d < bd) { bd = d; tgt = o; } } });
+      var far = k > dg.room + 0 && dg.room < k ? rooms[Math.min(k, dg.room + 1)] : null;
+      var to = far && dist(W.p.x, W.p.y, far.cx, far.cy) > 40 && dg.room < k ? far : tgt || rooms[k];
+      return { id: 'dg', text: dg.name + (k === rooms.length - 1 ? ' · 대장 방!' : ' · 방 ' + k + '/' + (rooms.length - 1)) + tl, x: to.cx != null ? to.cx : to.x, y: to.cy != null ? to.cy : to.y };
+    }
+    return { id: 'dg', text: dg.name + tl };
+  }
+  function fmtT(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function campNear(W) { var n = nearestCamp(W.p.x, W.p.y); return n.d < 80 ? n.i : -1; }
   function stoneNear(W) { var s = stonePx(); return dist(W.p.x, W.p.y, s.x, s.y) < 90; }
   function saveFog(S, W) { S.fog = fogSave(W.fog); }
@@ -1201,7 +1377,7 @@
   G.core = {
     MD: MD, ult: ult, dodge: dodge, drink: drink, readScroll: readScroll, bagWeight: bagWeight, weightCap: weightCap, slotKey: slotKey, unequip: unequip, worldData: worldData, tileI: tileI, regionAt: regionAt, blockedAt: blockedAt, campPx: campPx, nearestCamp: nearestCamp, campNear: campNear,
     stonePx: stonePx, stoneNear: stoneNear, nextGoal: nextGoal, entrance: entrance, startDaily: startDaily, dailyReward: dailyReward, fogDims: fogDims, saveFog: saveFog,
-    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, itemName: itemName, itemScore: itemScore,
+    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, dgEntrances: dgEntrances, dgNear: dgNear, dgRest: dgRest, dgTier: dgTier, enterDungeon: enterDungeon, dgEnd: dgEnd, genDungeon: genDungeon, fmtT: fmtT, itemName: itemName, itemScore: itemScore,
     slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     equip: equip, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance,
     bestRegion: bestRegion, addExp: addExp, offline: offline,

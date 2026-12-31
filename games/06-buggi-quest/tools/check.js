@@ -206,7 +206,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     var fast = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fast']), plain = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fire']);
     var r = { fast: fast.spd / plain.spd, cdM: fast.cdM };
     var sp = K.makeElite(W, type, W.p.x + 40, W.p.y, ['split']), n0 = W.mobs.length; sp.hp = 1; K.hitMob(S, W, sp, 9999);
-    r.kids = W.mobs.filter(function (q) { return q.child && q.hp > 0; }).length;
+    r.kids = W.mobs.filter(function (q) { return q.child && q.hp > 0 && Math.hypot(q.x - sp.x, q.y - sp.y) < 60; }).length;
     var sh = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['shield']), sh2 = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['fast']);
     sh.hp = sh2.hp = sh.max = sh2.max = 1e6; sh.shield = 2; var dA = 0, dB = 0;
     for (var i = 0; i < 20; i++) { var h1 = sh.hp, h2 = sh2.hp; K.hitMob(S, W, sh, 100); K.hitMob(S, W, sh2, 100); dA += h1 - sh.hp; dB += h2 - sh2.hp; }
@@ -241,6 +241,48 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // 반지 끼기 → 반지 칸으로
   var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
   check('반지를 끼면 반지 칸에 들어감', ring);
+  // v0.3 4단계: 던전 (필드 입구 12 + 도전 1) → 어두운 방·횃불 → 방 정리 → 대장 → 상자 → 출구
+  var dg = await page.evaluate(function () {
+    G.debug.close(); var S = G.debug.S(), W = G.debug.W(), K = G.core, E = K.dgEntrances();
+    var r = { n: E.length, field: E.filter(function (e) { return e.kind === 'field'; }).length, ch: E.filter(function (e) { return e.kind === 'ch'; }).length };
+    r.pos0 = { x: W.p.x, y: W.p.y }; r.world = W.wd.cols;
+    r.ok = G.debug.dg(0); r.dgCols = W.wd.cols; r.mobs = W.mobs.length; r.boss = W.mobs.some(function (o) { return o.dgBoss; }); r.goal = K.nextGoal(S, W).text;
+    W.p.inv = 99; var rm = W.dg.map.rooms[1]; W.p.x = rm.cx - 60; W.p.y = rm.cy;
+    return r;
+  });
+  await page.waitForTimeout(1600); await page.evaluate(function () { document.getElementById('toasts').innerHTML = ''; }); await shot(page, '25-dungeon-dark');
+  var dg2 = await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, c0 = S.stats.dgClear, b0 = S.bag.length;
+    W.mobs.forEach(function (o) { o.hp = 1; }); W.mobs.slice().forEach(function (o) { if (o.hp > 0) K.hitMob(S, W, o, 1e9); });
+    for (var i = 0; i < 30; i++) K.step(S, W, 1 / 30, {});
+    W.mobs.forEach(function (o) { o.hp = 1; }); W.mobs.slice().forEach(function (o) { if (o.hp > 0) K.hitMob(S, W, o, 1e9); });
+    for (i = 0; i < 30; i++) K.step(S, W, 1 / 30, {});
+    var r = { state: W.dg && W.dg.state, chest: !!(W.dg && W.dg.chest) };
+    if (W.dg && W.dg.chest) { W.p.x = W.dg.chest.x; W.p.y = W.dg.chest.y + 20; for (i = 0; i < 10; i++) K.step(S, W, 1 / 30, {}); }
+    r.state2 = W.dg && W.dg.state; r.drops = W.drops.length; r.exit = !!(W.dg && W.dg.exit);
+    window.__dgExit = W.dg && W.dg.exit;
+    return r;
+  });
+  await page.waitForTimeout(900); await page.evaluate(function () { document.getElementById('toasts').innerHTML = ''; }); await shot(page, '26-dungeon-chest');
+  var dg3 = await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, c0 = S.stats.dgClear;
+    for (var i = 0; i < 90 && W.drops.length; i++) { W.p.x = W.drops[0].x; W.p.y = W.drops[0].y; K.step(S, W, 1 / 30, {}); }
+    W.p.x = window.__dgExit.x; W.p.y = window.__dgExit.y; for (i = 0; i < 60 && W.dg; i++) K.step(S, W, 1 / 30, {});
+    var r = { out: !W.dg, back: W.wd.cols, clear: S.stats.dgClear - c0, rest: K.dgRest(W, 0) > 0, again: K.enterDungeon(S, W, 0) };
+    // 도전 던전: 시간이 다 되면 밖으로 (잃는 것 없음)
+    var ci = K.dgEntrances().findIndex(function (e) { return e.kind === 'ch'; }); if (S.lv < 5) G.debug.lv(5);
+    r.chIn = K.enterDungeon(S, W, ci); r.limit = W.dg && W.dg.limit; r.chRooms = W.dg && W.dg.map.rooms.length;
+    if (W.dg) { W.dg.t = W.dg.limit - 0.01; K.step(S, W, 1 / 30, {}); }
+    r.chOut = !W.dg; r.p = { x: Math.round(W.p.x), y: Math.round(W.p.y) }; W.p.inv = 0;
+    // 죽으면 밖으로
+    K.enterDungeon(S, W, 1); W.p.inv = 0; W.p.hp = 1; var hm = W.mobs.find(function (o) { return !o.dgBoss; }); r.deadOut = false;
+    if (W.dg) { K.dgEnd(S, W, false, 'dead'); r.deadOut = !W.dg; }
+    S.pos = null; return r;
+  });
+  check('던전 입구: 지역마다 2곳 + 도전 1곳, 들어가면 작은 지도 · 몬스터 · 끝 방 대장', dg.n === 13 && dg.field === 12 && dg.ch === 1 && dg.ok && dg.dgCols < dg.world && dg.mobs >= 15 && dg.boss, JSON.stringify(dg));
+  check('던전: 다 잡으면 상자 → 열면 장비 분수 + 출구', dg2.chest && dg2.state2 === 'exit' && dg2.drops >= 3 && dg2.exit, JSON.stringify(dg2));
+  check('던전: 출구로 나오면 월드로 · 클리어 1 · 입구 잠깐 쉼', dg3.out && dg3.back === dg.world && dg3.clear === 1 && dg3.rest && !dg3.again, JSON.stringify(dg3));
+  check('도전 「모래시계 미궁」: 방 9 · 5분 제한 → 다 되면 밖으로', dg3.chIn && dg3.limit === 300 && dg3.chRooms === 9 && dg3.chOut, JSON.stringify(dg3));
   // v0.3 2단계: 랜덤 옵션 장비 (1~4줄) + 전설 고유 효과 (스킬이 바뀜) + 비교 툴팁 (초록 ▲ / 빨강 ▼)
   var aff = await page.evaluate(function () {
     var S = G.debug.S(), K = G.core, C = G.CONFIG, n = [0, 0, 0, 0], ok = true, r = Math.random;
