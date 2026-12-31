@@ -135,7 +135,13 @@
     });
     // 스킬 장판: 불 장판(일렁이는 주황) · 칼날 폭풍(돌아가는 칼 3개) · 별빛 구슬(빛 공 + 꼬리)
     W.zones.forEach(function (z) {
-      if (z.k === 'burn') {
+      if (z.k === 'efire') {   // 정예 불씨 발자국 (빨강 테두리 = 적의 불)
+        var ef = Math.min(1, z.t / 0.6, (z.t0 - z.t) / 0.25);
+        ctx.globalAlpha = ef * (0.32 + Math.sin(W.t * 11 + z.x) * 0.08); ctx.fillStyle = '#E2483B'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = ef * 0.9; ctx.strokeStyle = '#FF7A3C'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#FFD36A'; for (var fi = 0; fi < 3; fi++) { var fa = W.t * 3 + fi * 2.1 + z.y; ctx.beginPath(); ctx.ellipse(z.x + Math.cos(fa) * z.r * 0.45, z.y + Math.sin(fa) * z.r * 0.2 - 4 - Math.abs(Math.sin(W.t * 8 + fi)) * 7, 2.5, 5.5, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = 1;
+      } else if (z.k === 'burn') {
         ctx.globalAlpha = 0.28 + Math.sin(W.t * 9 + z.x) * 0.08; ctx.fillStyle = '#FF8A3C'; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r * 0.5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 0.7; ctx.fillStyle = '#FFE38A'; for (var bi = 0; bi < 4; bi++) { var ba = W.t * 2 + bi * 1.6 + z.x; ctx.beginPath(); ctx.ellipse(z.x + Math.cos(ba) * z.r * 0.5, z.y + Math.sin(ba) * z.r * 0.25 - Math.abs(Math.sin(W.t * 7 + bi)) * 8, 3, 6, 0, 0, Math.PI * 2); ctx.fill(); }
         ctx.globalAlpha = 1;
@@ -217,6 +223,7 @@
       ctx.fillStyle = 'rgba(43,33,24,.2)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, d.r * 0.95, d.r * 0.32, 0, 0, Math.PI * 2); ctx.fill();
       ctx.save(); ctx.translate(o.x + wob, o.y - bob);
       if (o.face < 0) ctx.scale(-1, 1);   // 몬스터만 좌우 뒤집음 (버기는 뒤집지 않음)
+      if (o.sm) ctx.scale(o.sm, o.sm);
       if (o.elite) { ctx.scale(1.28, 1.28); ctx.globalAlpha = 0.55 + Math.sin(W.t * 6) * 0.2; ctx.drawImage(eliteGlow(o.type), -sp.ax - 4, -sp.ay - 4, sp.w + 8, sp.h + 8); ctx.globalAlpha = 1; }
       ctx.scale(pop, pop * sq);
       if (o.stun > 0) ctx.globalAlpha = 0.85;
@@ -227,7 +234,13 @@
       if (o.stun > 0) for (var s = 0; s < 3; s++) { var a = W.t * 4 + s * 2.1; A.el(ctx, o.x + Math.cos(a) * d.r * 0.7, o.y - d.r * 2 + Math.sin(a) * 3, 2.5, 2.5, '#FFE38A', 1); }
       if (o.slowT > 0) { ctx.strokeStyle = 'rgba(168,223,245,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, d.r, d.r * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); }
       if (!o.boss && o.hp < o.max) { var bw = d.r * 2; ctx.fillStyle = INK; ctx.fillRect(o.x - bw / 2 - 1, o.y + 4, bw + 2, 5); ctx.fillStyle = '#E25A4E'; ctx.fillRect(o.x - bw / 2, o.y + 5, bw * Math.max(0, o.hp / o.max), 3); }
-      if (o.elite) { ctx.textAlign = 'center'; outText('★ ' + o.ename, o.x, o.y - d.r * 2.7 - 6, 10, '#FF9AE0', 3); ctx.textAlign = 'left'; }
+      if (o.elite) {
+        ctx.textAlign = 'center'; outText('★ ' + o.ename, o.x, o.y - d.r * 2.7 - 6, 10, '#FF9AE0', 3);
+        if (o.tr) { var TR = C.feel.traits, tw = o.tr.length * 12; o.tr.forEach(function (k, ti2) { A.el(ctx, o.x - tw / 2 + 6 + ti2 * 12, o.y - d.r * 2.7 + 4, 4.5, 4.5, TR[k].col, 1.5); }); }
+        ctx.textAlign = 'left';
+        if (o.shield > 0) { var sa2 = Math.min(1, o.shield * 3); ctx.globalAlpha = 0.28 * sa2; ctx.fillStyle = '#D9C4FF'; ctx.beginPath(); ctx.arc(o.x, o.y - d.r, d.r * 1.9, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 0.85 * sa2; ctx.strokeStyle = '#B48CFF'; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 0.7 * sa2; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(o.x - d.r * 0.8, o.y - d.r * 2, d.r * 0.35, d.r * 0.2, -0.6, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+        if (o.cdM && (o.st === 'chase')) { ctx.strokeStyle = 'rgba(95,211,245,.8)'; ctx.lineWidth = 2; for (var li = 0; li < 3; li++) { var ly = o.y - d.r * (0.6 + li * 0.5); ctx.beginPath(); ctx.moveTo(o.x - o.face * (d.r + 4), ly); ctx.lineTo(o.x - o.face * (d.r + 14 + li * 3), ly); ctx.stroke(); } }
+      }
       if (o.lv - S.lv >= 4 && !o.boss) outText('Lv' + o.lv, o.x - 10, o.y + 18, 9, '#FF9A8A', 2.5);
     } else if (it.k === 'me') {
       var p = W.p, kind2 = S.cls;

@@ -27,21 +27,21 @@
       knight: {
         name: '기사', icon: '🛡', color: '#C9D3DE',
         desc: '가까이 붙어 싸워요. 튼튼하고, 돌진으로 몬스터를 끌어모아요.',
-        hp: [130, 19], mp: [30, 2], atk: [10, 3.3], def: [6, 1.5], spd: 125, range: 38, aspd: 0.5,
+        hp: [130, 19], mp: [30, 2], atk: [10.5, 3.7], def: [6, 1.5], spd: 125, range: 38, aspd: 0.5,
         hpRegen: 1.6, mpRegen: 1.2, evade: 0, proj: null, wMul: 1.15,
         base: 'dash', tree: [['whirl', 'wall'], ['quake', 'roar']]
       },
       mage: {
         name: '마법사', icon: '✨', color: '#B9A6F0',
         desc: '멀리서 여러 마리를 한 번에! 마나를 아껴 쓰고, 몸은 약해요.',
-        hp: [74, 11], mp: [90, 8], atk: [8.6, 1.9], def: [2, 0.6], spd: 120, range: 160, aspd: 0.6,
+        hp: [74, 11], mp: [90, 8], atk: [8.4, 1.8], def: [2, 0.6], spd: 120, range: 160, aspd: 0.6,
         hpRegen: 0.8, mpRegen: 3.2, evade: 0, wMul: 1.1, proj: { speed: 300, splash: 26, color: '#B9A6F0' },
         base: 'fireball', tree: [['frost', 'spring'], ['meteor', 'chain']]
       },
       fairy: {
         name: '요정', icon: '🍃', color: '#9BD86A',
         desc: '활을 빠르게 쏘고 잘 피해요. 숲의 정령을 불러 함께 싸워요.',
-        hp: [88, 11], mp: [55, 4], atk: [4.1, 0.94], def: [3, 0.9], spd: 138, range: 175, aspd: 0.4,
+        hp: [88, 11], mp: [55, 4], atk: [3.8, 0.86], def: [3, 0.9], spd: 138, range: 175, aspd: 0.4,
         hpRegen: 1.1, mpRegen: 2.0, evade: 0.15, wMul: 0.75, proj: { speed: 420, splash: 0, color: '#F2E28A' },
         base: 'spirit', tree: [['triple', 'windstep'], ['rain', 'bigspirit']]
       }
@@ -50,7 +50,7 @@
     // 스킬. mult = 공격력 배수, r = 범위, cd = 쿨타임(초), mp = 마나
     skills: {
       dash: { name: '돌진 베기', cd: 6, mp: 6, mult: 2.0, r: 52, dist: 120, taunt: 170, desc: '앞의 몬스터에게 돌진해 베고, 주변 몬스터를 끌어모아요' },
-      whirl: { name: '회전 베기', cd: 7, mp: 10, mult: 1.8, r: 80, desc: '빙글 돌며 둘레의 몬스터를 모두 베어요' },
+      whirl: { name: '회전 베기', cd: 6, mp: 10, mult: 2.1, r: 92, desc: '빙글 돌며 둘레의 몬스터를 모두 베어요' },
       wall: { name: '방패 벽', cd: 14, mp: 10, dur: 4, cut: 0.6, desc: '4초 동안 받는 피해 60% 감소' },
       quake: { name: '대지 내려찍기', cd: 12, mp: 16, mult: 2.8, r: 115, stun: 1.5, desc: '넓게 내려찍어 1.5초 기절' },
       roar: { name: '수호 함성', cd: 20, mp: 14, heal: 0.3, dur: 8, buff: 1.35, desc: '체력 30% 회복 + 8초 공격력 35% 상승' },
@@ -105,6 +105,7 @@
     upMult: 1.4, upCd: 0.85,       // 스킬 강화(15·20·25·30레벨 2택1): 위력 ×1.4, 쿨타임 ×0.85
 
     crit: 0.06, critMult: 1.7,
+    knightCleave: { r: 62, m: 0.85 },   // 기사 기본 공격: 옆 몬스터도 함께 베기 (v0.3 3단계: 40·70% → 62·85%)
     defK: 45,                      // 받는 피해 = 공격 × (1 − 방어/(방어+defK))
     pickR: 120,                     // 쓰러뜨린 자리에서 드랍 자동 줍기 (줍는 연출만, 규칙은 즉시)
     autoAggro: 150,                // 손을 떼면 이 거리 안 몬스터에게 스스로 다가가 공격
@@ -266,6 +267,14 @@
     feel: {
       pack: [3, 6], eliteAt: 0.14, elite: { hp: 4, atk: 1.5, spd: 1.08, exp: 4, gold: 4 },
       eliteWords: ['성난', '단단한', '번쩍이는', '커다란', '날쌘', '심술난'],
+      // v0.3 3단계 정예 특성 (하나씩, 동굴부터는 30% 로 둘). 이름 앞에 붙고 색 띠로 보임
+      traits: {
+        fast: { name: '날쌘', col: '#5FD3F5', spd: 1.55, cd: 0.55, desc: '빠르게 달려와 자주 때려요' },
+        split: { name: '갈라지는', col: '#7DD65A', n: 3, hp: 1.1, atk: 0.7, desc: '쓰러지면 작은 셋으로 갈라져요' },
+        fire: { name: '불씨 발자국', col: '#FF7A3C', every: 0.6, r: 30, t: 3.2, dmg: 0.3, desc: '지나간 자리에 불이 남아요 (밟으면 아파요)' },
+        shield: { name: '방울막', col: '#B48CFF', every: 6, dur: 2.4, cut: 0.8, desc: '가끔 방울막을 둘러 피해를 80% 막아요 — 막이 꺼질 때 때려요' }
+      },
+      trait2At: 3, trait2P: 0.3,
       eliteDrops: 2, eliteGrade: [0.45, 0.415, 0.125, 0.01],
       kb: 5, kbCrit: 11, kbSkill: 16, kbUlt: 34,
       orb: { hp: 0.1, mp: 0.1, mpMage: 0.18, heal: 0.05, mana: 0.08, r: 30, magnet: 120, life: 14 },
