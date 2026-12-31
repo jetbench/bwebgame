@@ -200,6 +200,38 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   check('몬스터가 무리(3마리 이상)로 나옴', feel.maxPack >= 3, '가장 큰 무리 ' + feel.maxPack);
   check('정예 처치 → 전리품 분수 (장비 2개 이상)', feel.fountain >= 2, feel.fountain + '개');
   await page.waitForTimeout(260); await shot(page, '23-loot-fountain'); await page.evaluate(function () { G.debug.S().autoPick = true; });
+  // v0.3 3단계: 정예 특성 4종 (날쌘 · 갈라지는 · 불씨 발자국 · 방울막)
+  var tr = await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, C = G.CONFIG, type = W.mobs.filter(function (q) { return !q.boss; })[0].type, d = C.mobs[type];
+    var fast = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fast']), plain = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fire']);
+    var r = { fast: fast.spd / plain.spd, cdM: fast.cdM };
+    var sp = K.makeElite(W, type, W.p.x + 40, W.p.y, ['split']), n0 = W.mobs.length; sp.hp = 1; K.hitMob(S, W, sp, 9999);
+    r.kids = W.mobs.filter(function (q) { return q.child && q.hp > 0; }).length;
+    var sh = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['shield']), sh2 = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['fast']);
+    sh.hp = sh2.hp = sh.max = sh2.max = 1e6; sh.shield = 2; var dA = 0, dB = 0;
+    for (var i = 0; i < 20; i++) { var h1 = sh.hp, h2 = sh2.hp; K.hitMob(S, W, sh, 100); K.hitMob(S, W, sh2, 100); dA += h1 - sh.hp; dB += h2 - sh2.hp; }
+    r.shieldCut = Math.round((1 - dA / dB) * 100);
+    // 불씨 발자국: 쫓아오는 동안 땅에 불
+    plain.x = W.p.x + 90; plain.y = W.p.y; plain.st = 'chase'; plain.aggro = true; plain.hp = plain.max = 1e6;
+    W.mobs = W.mobs.filter(function (q) { return q === plain || q === fast; }); fast.hp = 0;
+    window.__fire = plain;
+    var two = 0; for (var j = 0; j < 200; j++) { var e = K.makeElite(W, type, 0, 0, null, 4); if (e.tr.length === 2) two++; e.hp = 0; }
+    r.two = two;
+    return r;
+  });
+  await page.waitForTimeout(1500);
+  tr.fires = await page.evaluate(function () { return G.debug.W().zones.filter(function (z) { return z.k === 'efire'; }).length; });
+  check('정예 특성: 날쌘(빠르고 자주) · 갈라지는(작은 셋) · 방울막(피해 80% 막음) · 불씨 발자국(땅에 불)', tr.fast > 1.5 && tr.cdM < 1 && tr.kids === 3 && tr.shieldCut >= 75 && tr.fires >= 1, JSON.stringify(tr));
+  check('동굴부터 정예 특성 2개가 가끔 (30% 안팎)', tr.two > 30 && tr.two < 95, tr.two + '/200');
+  // 스샷: 특성 넷을 한 화면에
+  await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, p = W.p, type = window.__fire.type;
+    window.__pos = { x: p.x, y: p.y }; G.debug.region(1); W.mobs.length = 0; W.zones.length = 0; W.drops.length = 0; document.getElementById('toasts').innerHTML = ''; S.autoPick = false;
+    p.inv = 6; p.hp = 1e5;
+    [['fast'], ['split', 'fire'], ['shield'], ['fire']].forEach(function (t, i) { var m = K.makeElite(W, type, p.x - 120 + i * 80, p.y - 90 + (i % 2) * 40, t); m.hp = m.max = 1e6; m.aggro = true; m.st = 'chase'; m.spd *= 0.25; if (t[0] === 'shield') { m.shield = 5; m.shT = 9; } });
+  });
+  await page.waitForTimeout(2600); await page.evaluate(function () { document.getElementById('toasts').innerHTML = ''; }); await shot(page, '24-elite-traits');
+  await page.evaluate(function () { var W = G.debug.W(); G.debug.S().autoPick = true; W.p.x = window.__pos.x; W.p.y = window.__pos.y; W.ckT = 0; W.mobs.length = 0; W.zones.length = 0; W.p.inv = 0; var st = G.core.stats(G.debug.S()); W.p.hp = st.hp; });
   // 가방: 10칸 + 무게 + 20칸 + 물약·두루마리
   await page.evaluate(function () { var S = G.debug.S(); ['helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck', 'w', 'a'].forEach(function (sl, i) { S.bag.push({ slot: sl, tier: 1, grade: i % 3, enh: 0 }); }); G.debug.open('bag'); });
   await page.waitForTimeout(300);

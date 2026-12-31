@@ -403,14 +403,28 @@
         var mx = x, my = y;
         for (var t2 = 0; t2 < 5 && k; t2++) { var ax = x + (rng(W) - 0.5) * 110, ay = y + (rng(W) - 0.5) * 90; if (!blockedAt(ax, ay) && WD.R[tileI(ax, ay)] === WD.R[ti] && !SAFE[tileI(ax, ay)]) { mx = ax; my = ay; break; } }
         var type = rng(W) < 0.7 ? main : rg.mobs[pickW(rng(W), [0.42, 0.33, 0.25])];
-        var E = F.elite, m = spawnMob(W, type, mx, my, k === el ? { hp: E.hp, atk: E.atk, spd: E.spd } : null);
+        var m = k === el ? makeElite(W, type, mx, my, null, WD.R[ti]) : spawnMob(W, type, mx, my, null);
         m.ck = ci; m.pk = pk; made++;
-        if (k === el) { m.elite = true; m.ename = F.eliteWords[Math.floor(rng(W) * F.eliteWords.length)] + ' ' + MD(type).name; }
       }
       return made;
     }
     return 0;
   }
+  /** 정예 하나 (특성 tr: 없으면 무작위 1개, 동굴부터는 가끔 2개) */
+  function makeElite(W, type, x, y, tr, region) {
+    var F = C.feel, E = F.elite, TR = F.traits, keys = Object.keys(TR), m = spawnMob(W, type, x, y, { hp: E.hp, atk: E.atk, spd: E.spd });
+    if (!tr) {
+      tr = [keys[Math.floor(rng(W) * keys.length) % keys.length]];
+      if ((region | 0) >= F.trait2At && rng(W) < F.trait2P) { var k2 = keys.filter(function (k) { return k !== tr[0]; }); tr.push(k2[Math.floor(rng(W) * k2.length) % k2.length]); }
+    }
+    m.elite = true; m.tr = tr.slice();
+    if (tr.indexOf('fast') >= 0) { m.spd *= TR.fast.spd; m.cdM = TR.fast.cd; }
+    if (tr.indexOf('shield') >= 0) m.shT = TR.shield.every * (0.3 + rng(W) * 0.5);
+    if (tr.indexOf('fire') >= 0) m.fT = 0;
+    m.ename = tr.map(function (k) { return TR[k].name; }).join(' ') + ' ' + MD(type).name;
+    return m;
+  }
+  function hasTr(o, k) { return !!(o.tr && o.tr.indexOf(k) >= 0); }
   function packSize(W) { var P = C.feel.pack; return P[0] + Math.floor(rng(W) * (P[1] - P[0] + 1)); }
   function chunkOf(x, y) { var cs = WC.chunk * TS; return { cx: Math.floor(x / cs), cy: Math.floor(y / cs) }; }
   /** 버기 둘레 청크만 살린다: 들어온 청크는 몬스터를 채우고, 나간 청크의 몬스터는 치운다 */
@@ -454,6 +468,7 @@
     opt = opt || {};
     var crit = opt.crit || rng(W) < C.crit + (W.p.critX || 0);
     var v = raw * (1 - o.def / (o.def + C.defK)) * (0.9 + rng(W) * 0.2) * (crit ? C.critMult : 1);
+    if (o.shield > 0) v *= 1 - C.feel.traits.shield.cut;
     v = Math.max(1, Math.round(v));
     o.hp -= v; o.flash = 0.12; o.aggro = true;
     if (o.st === 'idle') { o.st = 'chase'; o.t = 0; }
@@ -475,9 +490,9 @@
     o.hp = 0;
     var diff = S.lv - d.lv - 2, f = diff > 0 ? Math.max(0.3, 1 - C.mobLvScale * diff) : 1;
     if (arena) f = 0;   // 오늘의 보스는 경험치 대신 정해진 하루 보상
-    var EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1) * (1 + (W.p.goldX || 0)));
+    var EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul * (o.child ? 0.3 : 1)), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1) * (1 + (W.p.goldX || 0)) * (o.child ? 0.3 : 1));
     var mats = 0, gear = null, tier = clamp(o.region >= 0 && o.region < C.regions.length ? o.region : 0, 0, C.regions.length - 1);
-    if (!arena) {
+    if (!arena && !o.child) {   // 갈라진 작은 것: 경험치·골드 30%, 전리품 없음
       var matP = 0.05 + 0.01 * tier;
       if (d.boss) mats = d.mats; else if (o.elite) mats = 1 + (rng(W) < 0.5 ? 1 : 0); else if (S.stats.kills === 0 || S.stats.dry >= C.matPity || rng(W) < matP) mats = 1;   // 첫 처치는 꼭 재료 1, 8마리 연속 없으면 다음은 꼭
       S.stats.dry = mats ? 0 : S.stats.dry + 1;
@@ -504,7 +519,17 @@
       }
       if (W.orbs.length > 30) W.orbs.splice(0, W.orbs.length - 30);
     }
-    S.gold += gd; S.mats += mats; S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
+    if (hasTr(o, 'split') && !o.child) {   // 갈라지는 정예: 작은 셋으로
+      var TS2 = C.feel.traits.split;
+      for (var si = 0; si < TS2.n; si++) {
+        var sa = si / TS2.n * Math.PI * 2, sx = o.x + Math.cos(sa) * 26, sy = o.y + Math.sin(sa) * 18;
+        if (blockedAt(sx, sy)) { sx = o.x; sy = o.y; }
+        var c2 = spawnMob(W, o.type, sx, sy, { hp: TS2.hp, atk: TS2.atk, spd: 1.15 });
+        c2.child = true; c2.aggro = true; c2.st = 'chase'; c2.ck = o.ck; c2.pk = o.pk; c2.region = o.region; c2.kx = Math.cos(sa) * 140; c2.ky = Math.sin(sa) * 90; c2.sm = 0.72;
+      }
+      W.ev.push({ k: 'split', x: o.x, y: o.y, type: o.type });
+    }
+    S.gold += gd; S.mats += mats; if (!o.child) S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
     W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, kx: o.kx || 0, ky: o.ky || 0 });
     if (arena) arenaEnd(S, W, true);
     else if (o.boss) { S.stats.bossKills++; W.boss.state = 'wait'; W.bossT[W.boss.region] = C.boss.every; W.ev.push({ k: 'bossDown', type: o.type });
@@ -541,7 +566,7 @@
     if (!cl.proj) {
       W.ev.push({ k: 'swing', x: p.x, y: p.y, tx: t.x, ty: t.y });
       hitMob(S, W, t, atk, { crit: crit });
-      mobsIn(W, t.x, t.y, 40).forEach(function (o) { if (o !== t) hitMob(S, W, o, atk * 0.7); });   // 기사: 옆 몬스터도 함께 베기
+      mobsIn(W, t.x, t.y, C.knightCleave.r).forEach(function (o) { if (o !== t) hitMob(S, W, o, atk * C.knightCleave.m); });   // 기사: 옆 몬스터도 함께 베기
     } else {
       W.ev.push({ k: 'shoot', x: p.x, y: p.y });
       shoot(W, p.x + p.face * 12, p.y - 22, t, atk, { spd: cl.proj.speed, splash: cl.proj.splash, color: cl.proj.color, kind: S.cls === 'mage' ? 'bolt' : 'arrow', crit: crit });
@@ -984,6 +1009,11 @@
       o = W.mobs[i]; if (!o || o.hp <= 0) continue;
       d = MD(o.type);
       o.flash -= dt;
+      if (o.tr) {   // 정예 특성 시계
+        if (o.shield > 0) o.shield -= dt;
+        if (o.shT != null && o.st !== 'idle') { o.shT -= dt; if (o.shT <= 0) { o.shT = C.feel.traits.shield.every; o.shield = C.feel.traits.shield.dur; W.ev.push({ k: 'eshield', x: o.x, y: o.y, r: MD(o.type).r }); } }
+        if (o.fT != null && o.st === 'chase' && alive) { o.fT -= dt; if (o.fT <= 0) { var TF = C.feel.traits.fire; o.fT = TF.every; W.zones.push({ k: 'efire', x: o.x, y: o.y, r: TF.r, t: TF.t, t0: TF.t, tick: 0.3, dmg: o.atk * TF.dmg }); if (W.zones.length > 60) { for (var zq = 0; zq < W.zones.length; zq++) if (W.zones[zq].k === 'efire') { W.zones.splice(zq, 1); break; } } } }
+      }
       if (o.kx || o.ky) { var kd = Math.pow(0.00002, dt); moveBody(o, o.kx * dt, o.ky * dt, d.r * 0.6, !o.arena); o.kx *= kd; o.ky *= kd; if (Math.abs(o.kx) + Math.abs(o.ky) < 4) o.kx = o.ky = 0; }
       if (o.stun > 0) { o.stun -= dt; continue; }
       var ms = o.spd * (o.slowT > 0 ? 1 - o.slow : 1); if (o.slowT > 0) o.slowT -= dt;
@@ -1017,7 +1047,7 @@
             W.eshots.push({ x: o.x, y: o.y - 10, vx: ax2 / al * d.shot, vy: ay2 / al * d.shot, dmg: o.atk, life: 2.2, kind: 'spark' });
           } else if (pd <= d.rng + d.r + 22) hurtMe(S, W, o.atk, o.boss ? C.boss.pierce : 0);
           W.ev.push({ k: 'mobAtk', x: o.x, y: o.y, id: o.id });
-          o.st = 'cool'; o.t = d.cd;
+          o.st = 'cool'; o.t = d.cd * (o.cdM || 1);
         }
       } else if (o.st === 'cool') { o.t -= dt; if (o.t <= 0) o.st = 'chase'; }
     }
@@ -1064,6 +1094,12 @@
           if (z.k === 'orb' && z.sk && z.sk.f.endBoom) { hitArea(S, W, z.x, z.y, z.r * 1.7, z.dmg * 4, { kb: C.feel.kbSkill }, { f: {} }); W.ev.push({ k: 'boom', x: z.x, y: z.y, r: z.r * 1.7, color: '#C9B5FF', big: true }); }
           W.zones.splice(i, 1);
         }
+        continue;
+      }
+      if (z.k === 'efire') {   // 정예 불씨 발자국: 밟고 있으면 0.5초마다 아픔
+        z.tick -= dt;
+        if (z.tick <= 0) { z.tick = 0.5; if (alive && dist(z.x, z.y, p.x, p.y) <= z.r) hurtMe(S, W, z.dmg); }
+        if (z.t <= 0) W.zones.splice(i, 1);
         continue;
       }
       if (z.k === 'rain') {
@@ -1165,7 +1201,7 @@
   G.core = {
     MD: MD, ult: ult, dodge: dodge, drink: drink, readScroll: readScroll, bagWeight: bagWeight, weightCap: weightCap, slotKey: slotKey, unequip: unequip, worldData: worldData, tileI: tileI, regionAt: regionAt, blockedAt: blockedAt, campPx: campPx, nearestCamp: nearestCamp, campNear: campNear,
     stonePx: stonePx, stoneNear: stoneNear, nextGoal: nextGoal, entrance: entrance, startDaily: startDaily, dailyReward: dailyReward, fogDims: fogDims, saveFog: saveFog,
-    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, itemName: itemName, itemScore: itemScore,
+    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, itemName: itemName, itemScore: itemScore,
     slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     equip: equip, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance,
     bestRegion: bestRegion, addExp: addExp, offline: offline,

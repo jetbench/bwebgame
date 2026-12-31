@@ -282,6 +282,8 @@
         case 'meteor': R.circle(e.x, e.y, (e.r || 60) * 1.1, '#FF9A5A', 0.9); break;
         case 'chain': R.fx.chains.push({ x: e.x, y: e.y, pts: e.pts, t: 0 }); break;
         case 'rainTick': R.burst(e.x, e.y - 30, '#F2E28A', 8, 60, 0.3); break;
+        case 'split': { var ds = C.mobs[e.type]; R.burst(e.x, e.y - ds.r, '#7DD65A', 18, 150, 0.5, 40); R.ring(e.x, e.y, 46, '#7DD65A', 0.4, 4); R.text(e.x, e.y - ds.r * 2.6 - 24, '갈라졌다!', '#7DD65A', 12, 0.9, 30); break; }
+        case 'eshield': R.ring(e.x, e.y - e.r, e.r * 2.2, '#B48CFF', 0.4, 4); break;
         case 'kill': {
           var d = C.mobs[e.type];
           R.corpse(e, d);   // 날아가며 터지는 몸 + 젤리 조각
