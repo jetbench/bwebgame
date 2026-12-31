@@ -265,6 +265,37 @@ if (argv.indexOf('--dungeon') >= 0) {
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify({ version: C.version, dungeon: dgres }, null, 1));
   process.exit(0);
 }
+// --tiers [시드 수=4]: 격리 경보 1~5 단계별 사냥 (직업 × 단계 × 시드). Lv 26 · 그 지역 희귀 +5 무기·갑옷 · 물약 30 · 사냥 4분
+//   잰 것: 분당 처치 · 분당 경험치 · 분당 골드 · 쓰러짐 · 화면(가로 1067×600 논리 화면) 안 몬스터 수 평균·최대
+if (argv.indexOf('--tiers') >= 0) {
+  var NT = parseInt(opt('--tiers', '4'), 10) || 4, tres = {};
+  ['knight', 'mage', 'fairy'].forEach(function (cls) {
+    tres[cls] = {};
+    for (var al = 1; al <= C.alert.length; al++) {
+      var acc0 = { kpm: 0, epm: 0, gpm: 0, deaths: 0, onAvg: 0, onMax: 0, chain: 0 };
+      for (var sd = 1; sd <= NT; sd++) {
+        var r = mkRng(sd * 613 + al * 41), S = K.newChar(cls, 0); S.lv = 26; S.alert = al;
+        var ri = 3; S.gear.w = { id: 1, slot: 'w', tier: ri, grade: 2, enh: 5, af: [] }; S.gear.a = { id: 2, slot: 'a', tier: ri, grade: 2, enh: 5, af: [] }; S.pots.hp = 30; S.pots.mp = 30; S.equip = [null, null, null, null]; G.core.unlocked(S).forEach(function (id, i) { if (i < 4) S.equip[i] = id; });
+        var sd0 = C.regions[ri].seed; S.pos = { x: sd0[0] * TS, y: sd0[1] * TS };
+        var W = K.newWorld(S, sd * 29 + al), B = { lx: 0, ly: 0, stuck: 0, unstick: 0, fightT: 0, noFight: 0, k0: 0 }, t = 0, e0 = 0, g0 = S.gold, k0 = S.stats.kills, on = 0, onN = 0, onMax = 0, ch = 0, expSum = 0;
+        while (t < 240) {
+          var inp = botInput(S, W, r, B); inp.mx = inp.mx || 0; inp.my = inp.my || 0;
+          var nm = K.nearestMob(W, W.p.x, W.p.y, 400); if (nm) inp.aim = { x: nm.x, y: nm.y };
+          if (cls === 'mage' && nm && Math.floor(t * 30) % 45 === 0) inp.dodge = true;   // 마법사: 무리 쪽으로 순간이동
+          K.step(S, W, DT, inp); t += DT;
+          W.ev.forEach(function (e) { if (e.k === 'kill') expSum += e.exp || 0; if (e.k === 'chainBoom') ch++; });
+          if (Math.floor(t * 30) % 15 === 0) { var c = 0; W.mobs.forEach(function (o) { if (o.hp > 0 && Math.abs(o.x - W.p.x) < 534 && Math.abs(o.y - W.p.y) < 300) c++; }); on += c; onN++; if (c > onMax) onMax = c; }
+        }
+        acc0.kpm += (S.stats.kills - k0) / 4; acc0.epm += expSum / 4; acc0.gpm += (S.gold - g0) / 4; acc0.deaths += S.stats.deaths; acc0.onAvg += on / Math.max(1, onN); acc0.onMax = Math.max(acc0.onMax, onMax); acc0.chain += ch / 4;
+      }
+      var o2 = {}; for (var k2 in acc0) o2[k2] = k2 === 'onMax' ? acc0[k2] : +(acc0[k2] / NT).toFixed(1);
+      tres[cls]['t' + al] = o2;
+    }
+    console.log('격리 경보', C.classes[cls].name, JSON.stringify(tres[cls]));
+  });
+  if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify({ version: C.version, tiers: tres }, null, 1));
+  process.exit(0);
+}
 // --daily: 오늘의 보스 승률 (직업 × 레벨 5·12·20·28 × 변형 4 × 시드 8). 장비 = 그 레벨 지역 희귀 +5, 물약 10
 if (argv.indexOf('--daily') >= 0) {
   var dres = {};

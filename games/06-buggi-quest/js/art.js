@@ -226,20 +226,40 @@
   var mobBaked = {}, MB = 3;
   function mobSprite(type) {
     if (mobBaked[type]) return mobBaked[type];
-    var d = C.mobs[type], r = d.r, w = Math.ceil(r * 3.6), h = Math.ceil(r * 3.0);
+    // v0.4: 다크 판타지 몬스터 (js/monsters.js). 보통 몹은 그림을 1.3배로 키워 위협감 (부딪힘 반지름 r 은 그대로)
+    var d = C.mobs[type], r = d.r, NEW = G.MONSTERS && G.MONSTERS.looks[d.look], vs = NEW ? (d.boss ? 1.05 : 1.3) : 1;
+    var w = Math.ceil(r * (NEW ? 4.4 : 3.6) * vs), h = Math.ceil(r * (NEW ? 3.6 : 3.0) * vs), ay = h - r * 0.25 * vs;
     var cv = document.createElement('canvas'); cv.width = w * MB; cv.height = h * MB;
-    var g = cv.getContext('2d'); g.scale(MB, MB); g.translate(w / 2, h - r * 0.25);
+    var g = cv.getContext('2d'); g.scale(MB, MB); g.translate(w / 2, ay); g.scale(vs, vs);
     g.lineJoin = 'round'; g.lineCap = 'round';
-    try { (LOOKS[d.look] || LOOKS.blob)(g, r, d.color, d); } catch (e) { el(g, 0, -r, r, r, d.color, 2); }
+    if (NEW) G.MONSTERS.eyes();
+    try { (NEW || LOOKS[d.look] || LOOKS.blob)(g, r, d.color, d); } catch (e) { el(g, 0, -r, r, r, d.color, 2); }
+    var eyesAt = NEW ? G.MONSTERS.eyes().map(function (q) { return [q[0] * vs, q[1] * vs, q[2] * vs]; }) : [];
+    var top = eyesAt.length ? Math.min.apply(null, eyesAt.map(function (q) { return q[1]; })) : -r * 2;
     grade(cv, C.mood && C.mood.mob);
-    mobBaked[type] = { cv: cv, w: w, h: h, ax: w / 2, ay: h - r * 0.25 };
+    // v0.4 빈 가장자리 잘라내기 (한 번만): 그릴 넓이가 줄어 몹 60마리에도 가벼움
+    var ax0 = w / 2, ay0 = ay;
+    try {
+      var id = g.getImageData(0, 0, cv.width, cv.height).data, x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+      for (var yy = 0; yy < cv.height; yy++) for (var xx = 0; xx < cv.width; xx++) if (id[(yy * cv.width + xx) * 4 + 3] > 6) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+      if (x1 >= x0) {
+        x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(cv.width - 1, x1 + 2); y1 = Math.min(cv.height - 1, y1 + 2);
+        var cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+        if (cw * ch < cv.width * cv.height * 0.92) { var c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch; c2.getContext('2d').drawImage(cv, -x0, -y0); cv = c2; ax0 -= x0 / MB; ay0 -= y0 / MB; w = cw / MB; h = ch / MB; }
+      }
+    } catch (e) { /* file:// 등에서 못 읽으면 그대로 */ }
+    mobBaked[type] = { cv: cv, w: w, h: h, ax: ax0, ay: ay0, eyes: eyesAt, vs: vs, top: Math.min(top - r * 0.6, -r * 2) };
     return mobBaked[type];
   }
 
   // ---------- 키 큰 것 (타일 11) ----------
   var TALL = {
-    tree: function (g, s) { poly(g, [[-5, 0], [-4, -22], [4, -22], [5, 0]], '#8E5A39', 2.5); [[-11, -30, 13], [10, -32, 12], [0, -44, 15], [0, -28, 12]].forEach(function (b) { el(g, b[0], b[1], b[2], b[2] * 0.9, s ? '#6FA557' : '#7DB662', 2.5); }); el(g, -6, -46, 6, 4, 'rgba(255,255,255,.3)'); },
-    pine: function (g) { poly(g, [[-4, 0], [-4, -10], [4, -10], [4, 0]], '#7A4E33', 2.5); poly(g, [[-18, -10], [0, -34], [18, -10]], '#3F7A45', 2.5); poly(g, [[-14, -24], [0, -50], [14, -24]], '#4E8C50', 2.5); },
+    tree: function (g, s) {   // v0.4: 뒤틀린 죽은 나무 (잎 대신 성긴 검푸른 잎 몇 덩이)
+      poly(g, [[-6, 0], [-3, -18], [-6, -30], [-1, -42], [2, -30], [5, -18], [7, 0]], '#3A2E28', 2.2);
+      [[-3, -24, -16, -36, -22, -34], [1, -30, 12, -44, 18, -42], [-1, -38, -8, -52], [2, -36, 6, -54, 10, -56], [4, -20, 14, -26]].forEach(function (b) { var pts = []; for (var i = 0; i < b.length; i += 2) pts.push([b[i], b[i + 1]]); line(g, pts, 4.2); line(g, pts, 2, '#3A2E28'); });
+      if (s) [[-16, -38, 7], [12, -46, 8], [4, -54, 6]].forEach(function (b) { el(g, b[0], b[1], b[2], b[2] * 0.7, '#2E3A30', 1.6); });
+    },
+    pine: function (g) { poly(g, [[-4, 0], [-4, -10], [4, -10], [4, 0]], '#3A2E28', 2.2); poly(g, [[-18, -10], [-8, -18], [0, -36], [8, -18], [18, -10]], '#1E3430', 2.2); poly(g, [[-14, -24], [-5, -32], [0, -52], [5, -32], [14, -24]], '#24403A', 2.2); line(g, [[0, -10], [0, -48]], 1.4, '#3A2E28'); },
     cactus: function (g) { LOOKS.cactus(g, 13, '#5FAF6A'); },
     crystal: function (g, s) { var c = s ? '#B79CFF' : '#9FE0F0'; poly(g, [[-12, 0], [-14, -22], [-6, -34], [-2, -4]], shade(c, -0.15), 2.5); poly(g, [[-4, 0], [0, -46], [8, -30], [8, 0]], c, 2.5); poly(g, [[6, 0], [14, -18], [18, 0]], shade(c, 0.25), 2.5); poly(g, [[-1, -6], [0, -40], [3, -10]], 'rgba(255,255,255,.55)'); },
     pillar: function (g) { poly(g, [[-13, 0], [-6, -40], [0, -48], [6, -40], [13, 0]], '#8C8497', 2.5); line(g, [[-4, -10], [-2, -34]], 3, 'rgba(255,255,255,.3)'); },
@@ -374,6 +394,14 @@
       case 'bones': line(g, [[x - 5, y], [x + 5, y - 2]], 2.2, '#F6EEDB'); break;
       case 'glint': poly(g, [[x, y - 7], [x + 2.5, y], [x, y + 2], [x - 2.5, y]], '#B79CFF', 1.2); break;
       case 'ember': el(g, x, y, 2.2, 2.2, '#F2A83E'); el(g, x, y, 4.5, 4.5, 'rgba(242,138,46,.2)'); break;
+      // v0.4 바닥 소품 (피 대신 검은 얼룩 · 뼈 · 버려진 무기 · 부서진 돌)
+      case 'skull': el(g, x, y - 2, 4, 3.6, '#BDB4A0', 1.2); el(g, x - 1.4, y - 2.2, 1, 1, '#141019'); el(g, x + 1.4, y - 2.2, 1, 1, '#141019'); g.fillStyle = '#9C9483'; g.fillRect(x - 2, y + 1, 4, 1.6); break;
+      case 'bonepile': line(g, [[x - 6, y + 1], [x + 4, y - 2]], 2.2, '#BDB4A0'); line(g, [[x - 3, y - 3], [x + 6, y + 1]], 2, '#A8A08C'); el(g, x + 6, y + 1, 1.5, 1.5, '#BDB4A0'); el(g, x - 6, y + 1, 1.5, 1.5, '#BDB4A0'); break;
+      case 'oldsword': line(g, [[x - 8, y + 2], [x + 6, y - 3]], 2.4, '#6E747C'); line(g, [[x - 7, y + 4], [x - 9, y]], 2.2, '#4A3A30'); line(g, [[x - 10, y + 3], [x - 5, y + 1]], 1.6, '#3A2E26'); break;
+      case 'rubble': poly(g, [[x - 6, y + 2], [x - 4, y - 3], [x + 1, y - 4], [x + 3, y + 1]], '#6A6470', 1); poly(g, [[x + 3, y + 3], [x + 5, y - 1], [x + 8, y + 2]], '#5A5460', 1); break;
+      case 'deadgrass': line(g, [[x - 3, y], [x - 6, y - 6]], 1.4, '#6E6A4E'); line(g, [[x, y], [x + 1, y - 8]], 1.4, '#7A7458'); line(g, [[x + 3, y], [x + 6, y - 5]], 1.4, '#5E5A42'); break;
+      case 'stain': el(g, x, y, 9, 4, 'rgba(14,10,18,.35)'); el(g, x + 5, y + 2, 4, 2, 'rgba(14,10,18,.3)'); break;
+      case 'pick': line(g, [[x - 6, y + 3], [x + 4, y - 4]], 1.8, '#4A3A30'); g.beginPath(); g.moveTo(x, y - 7); g.quadraticCurveTo(x + 4, y - 5, x + 8, y - 1); g.lineWidth = 2; g.strokeStyle = '#6E747C'; g.stroke(); break;
     }
   }
   function chunk(Wd, cx, cy, pre) {   // pre: 미리 그리기 (LRU 맨 앞에 두지 않아 보이는 청크가 먼저 밀려나지 않게)

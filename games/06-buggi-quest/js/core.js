@@ -97,6 +97,7 @@
       scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele, morph: C.startScrolls.morph, cap: C.startScrolls.cap }, buff: { haste: 0, brave: 0, morph: 0 }, morphType: null, lastKill: null, autoAt: C.autoPotAt, autoPick: true,
       gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], stash: [], codex: {}, docs: [], rp: 0, picks: [], equip: [null, null, null, null], vars: {}, autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
       stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0, dgTry: 0, dgClear: 0, chBest: 0, contained: 0, capTry: 0, capFail: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
+      alert: 1, sigils: 0, hideCommon: false,   // v0.4 격리 경보 단계 · 인장석 · 흔한 장비 숨김
       lastSeen: now || 0, created: now || 0
     };
     S.gear.w = newItem(S, 'w', 0, 0);
@@ -153,6 +154,7 @@
     S.seen = o.seen | 0; S.fog = typeof o.fog === 'string' ? o.fog : '';
     var st = o.stats || {};
     for (var k in S.stats) S.stats[k] = Math.max(0, +st[k] || 0);
+    S.sigils = clamp(o.sigils | 0, 0, 99999); S.hideCommon = o.hideCommon === true; S.alert = clamp(o.alert | 0 || 1, 1, alertMax(S));
     S.lastSeen = +o.lastSeen || 0;
     return S;
   }
@@ -223,7 +225,7 @@
   function stats(S) {
     var c = C.classes[S.cls], L = S.lv - 1, w = gearVal(S.gear.w, S.cls), x = { atk: 0, def: 0, hp: 0, mp: 0, spd: 0, aspd: 0, evade: 0 };
     C.gear.keys.forEach(function (k) { if (k === 'w') return; var v = gearVal(S.gear[k], S.cls); for (var q in x) x[q] += v[q]; });
-    var ax = { skDmg: 0, cdr: 0, crit: 0, hpReg: 0, gold: 0 }, CAP = C.gear.affixCap;
+    var ax = { skDmg: 0, cdr: 0, crit: 0, hpReg: 0, gold: 0, boomR: 0, chainN: 0, blinkCd: 0 }, CAP = C.gear.affixCap;
     C.gear.keys.forEach(function (k) { var a = affOf(S.gear[k]); for (var q in a) { if (x[q] != null) x[q] += a[q]; else ax[q] = (ax[q] || 0) + a[q]; } });
     for (var q2 in ax) if (CAP[q2] != null) ax[q2] = Math.min(ax[q2], CAP[q2]);
     var PK = perksOf(S); x.spd += PK.spd || 0; x.evade += PK.evade || 0; x.mp += PK.mp || 0; ['crit', 'skDmg', 'cdr', 'gold', 'hpReg'].forEach(function (q) { if (PK[q]) ax[q] += PK[q]; });   // 격리 기록 영구 능력
@@ -237,7 +239,7 @@
       atk: Math.round((c.atk[0] + c.atk[1] * L + w.atk * c.wMul + x.atk) * (mo ? C.buff.morphAtk : 1) * (1 + (PK.atkP || 0))), def: Math.round((c.def[0] + c.def[1] * L + x.def) * (1 + (PK.defP || 0))),
       spd: spd, range: c.range, aspd: c.aspd * Math.max(0.6, 1 - x.aspd) * (B.brave > 0 ? C.buff.brave : 1) * (B.haste > 0 ? C.buff.hasteA : 1) * (mo ? C.buff.morphA : 1), evade: Math.min(0.4, (c.evade || 0) + x.evade),
       hpRegen: c.hpRegen * (1 + L * 0.08) + ax.hpReg, mpRegen: c.mpRegen * (1 + L * 0.05),
-      skDmg: ax.skDmg, cdr: ax.cdr, crit: ax.crit, gold: ax.gold
+      skDmg: ax.skDmg, cdr: ax.cdr, crit: ax.crit, gold: ax.gold, boomR: ax.boomR, chainN: Math.round(ax.chainN), blinkCd: ax.blinkCd
     };
   }
   // ---------- v0.3 8단계: 격리 (이상체 기록 · 연구 · 영구 능력) ----------
@@ -437,6 +439,23 @@
     return { to: t, rate: E.rate[t], mats: E.mats[t], gold: E.gold[t] * (it.tier + 1), safe: E.rate[t] >= 100 };
   }
   /** 강화 한 번. r = 0..1 난수. 돌려줌 {ok, from, to} 또는 {err} */
+  /** 격리 경보: 레벨로 열린 가장 높은 단계 */
+  function alertMax(S) { var n = 1; C.alert.forEach(function (a, i) { if (S.lv >= a.lv) n = i + 1; }); return n; }
+  /** 단계 바꾸기: 들판의 무리를 새로 깔음 (대장·격리 중인 것은 그대로) */
+  function setAlert(S, W, n) {
+    n = clamp(n | 0, 1, alertMax(S)); if (n === S.alert) return false;
+    S.alert = n; W.al = C.alert[n - 1];
+    if (!W.dg) { W.mobs = W.mobs.filter(function (o) { return o.boss || o.subT > 0 || W.arena && W.arena.id === o.id; }); W.chunks = {}; W.ckT = 0; }
+    W.ev.push({ k: 'alert', n: n }); return true;
+  }
+  /** 인장석 1개로 장비 옵션 다시 굴리기 (등급·줄 수 그대로) */
+  function reroll(S, it, rf) {
+    if (!it || (S.sigils | 0) < C.sigil.rerollCost) return false;
+    S.sigils -= C.sigil.rerollCost;
+    var G2 = C.gear, keys = Object.keys(G2.affix), n = it.af.length || G2.lines[it.grade] || 1; it.af = [];
+    for (var i = 0; i < n && keys.length; i++) { var k = keys.splice(Math.floor(rf() * keys.length) % keys.length, 1)[0]; it.af.push([k, rollAff(G2.affix[k], it.tier, rf())]); }
+    return true;
+  }
   function enhance(S, slot, r) {
     var it = S.gear[slot]; if (!it) return { err: 'none' };
     var c = enhCost(it); if (!c) return { err: 'max' };
@@ -545,14 +564,14 @@
       var x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
       if (dist(x, y, W.p.x, W.p.y) < 260) continue;
       var rg = C.regions[WD.R[ti]]; if (!rg) continue;
-      var pk = W.pkN++, made = 0, F = C.feel, el = n >= 3 && rng(W) < F.eliteAt ? Math.floor(rng(W) * n) : -1;
+      var pk = W.pkN++, made = 0, F = C.feel, el = n >= 3 && rng(W) < F.eliteAt * (W.al ? W.al.elite : 1) ? Math.floor(rng(W) * n) : -1;
       var main = rg.mobs[pickW(rng(W), [0.42, 0.33, 0.25])];
       for (var k = 0; k < n; k++) {
         var mx = x, my = y;
         for (var t2 = 0; t2 < 5 && k; t2++) { var ax = x + (rng(W) - 0.5) * 110, ay = y + (rng(W) - 0.5) * 90; if (!blockedAt(ax, ay) && WD.R[tileI(ax, ay)] === WD.R[ti] && !SAFE[tileI(ax, ay)]) { mx = ax; my = ay; break; } }
         var type = rng(W) < 0.7 ? main : rg.mobs[pickW(rng(W), [0.42, 0.33, 0.25])];
         var m = k === el ? makeElite(W, type, mx, my, null, WD.R[ti]) : spawnMob(W, type, mx, my, null);
-        m.ck = ci; m.pk = pk; made++;
+        m.ck = ci; m.pk = pk; applyAlert(W, m); made++;
       }
       return made;
     }
@@ -573,7 +592,7 @@
     return m;
   }
   function hasTr(o, k) { return !!(o.tr && o.tr.indexOf(k) >= 0); }
-  function packSize(W) { var P = C.feel.pack; return P[0] + Math.floor(rng(W) * (P[1] - P[0] + 1)); }
+  function packSize(W) { var P = C.feel.pack, k = W.al ? W.al.pack : 1; return Math.round((P[0] + Math.floor(rng(W) * (P[1] - P[0] + 1))) * Math.sqrt(k)); }
   function chunkOf(x, y) { var cs = WC.chunk * TS; return { cx: Math.floor(x / cs), cy: Math.floor(y / cs) }; }
   /** 버기 둘레 청크만 살린다: 들어온 청크는 몬스터를 채우고, 나간 청크의 몬스터는 치운다 */
   function updateChunks(W, dt) {
@@ -583,7 +602,7 @@
       ci = cy * WD.ccols + cx; live[ci] = 1;
       var ch = W.chunks[ci];
       if (!ch) {
-        ch = W.chunks[ci] = { want: Math.round(WC.perChunk * CHW[ci].length / (WC.chunk * WC.chunk)), n: 0, q: [] };
+        ch = W.chunks[ci] = { want: Math.round(WC.perChunk * CHW[ci].length / (WC.chunk * WC.chunk) * (W.al ? W.al.pack : 1)), n: 0, q: [] };
         for (var g = 0; g < 6 && ch.n < ch.want; g++) ch.n += spawnInChunk(W, ci, Math.min(ch.want - ch.n, packSize(W)));
       }
       // 다시 나타나기: 다 된 자리가 생기면 비어 있는 만큼 무리로 한꺼번에
@@ -619,7 +638,7 @@
     if (o.shield > 0) v *= 1 - C.feel.traits.shield.cut;
     if (o.subT > 0 && W.capOn) v *= C.capture.subDmg;   // 무력화 중: 스치는 광역에 바로 쓰러지지 않게 (계속 때리면 결국 쓰러짐 = 전리품)
     v = Math.max(1, Math.round(v));
-    o.hp -= v; o.flash = 0.12; o.aggro = true;
+    o.hp -= v; o.flash = 0.12; o.aggro = true; if (!o.boss) o.stag = Math.max(o.stag || 0, crit || opt.big ? 0.22 : 0.12);   // v0.4 맞으면 잠깐 움찔 (걷기 멈춤)
     if (o.st === 'idle') { o.st = 'chase'; o.t = 0; }
     if (o.pk) W.pkA[o.pk] = W.t;   // 한 마리를 때리면 그 무리가 우르르 몰려옴
     // 넉백 (보스 제외, 정예는 조금): 버기 반대쪽으로 밀림
@@ -635,12 +654,24 @@
     else if (o.hp <= 0) killMob(S, W, o);
     return v;
   }
+  function chainStep(S, W, dt) {
+    var q = W.chainQ, now = [];
+    for (var i = q.length - 1; i >= 0; i--) { q[i].t -= dt; if (q[i].t <= 0) { now.push(q[i]); q.splice(i, 1); } }
+    now.forEach(function (b) {
+      var hit = mobsIn(W, b.x, b.y, b.r); W.chD = b.d;
+      W.ev.push({ k: 'chainBoom', x: b.x, y: b.y, r: b.r, d: b.d, n: hit.length });
+      hit.forEach(function (m) { if (m.hp > 0) hitMob(S, W, m, b.dmg, { kb: C.feel.kbSkill, chain: 1 }); });
+      W.chD = 0;
+    });
+  }
+  /** 경보 단계 적용 (필드·던전 무리) */
+  function applyAlert(W, m) { var A = W.al; if (!A || A.hp === 1 && A.atk === 1) { m.al = A; return; } m.hp = m.max = Math.round(m.max * A.hp); m.atk *= A.atk; m.al = A; }
   function killMob(S, W, o) {
     var d = MD(o.type), arena = W.arena && W.arena.id === o.id;
     o.hp = 0;
     var diff = S.lv - d.lv - 2, f = diff > 0 ? Math.max(0.3, 1 - C.mobLvScale * diff) : 1;
     if (arena) f = 0;   // 오늘의 보스는 경험치 대신 정해진 하루 보상
-    var EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul * (o.child ? 0.3 : 1)), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1) * (1 + (W.p.goldX || 0)) * (o.child ? 0.3 : 1));
+    var AR = o.al ? o.al.rew : 1, EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul * (o.child ? 0.3 : 1) * AR), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1) * (1 + (W.p.goldX || 0)) * (o.child ? 0.3 : 1) * AR);
     var mats = 0, gear = null, tier = clamp(o.region >= 0 && o.region < C.regions.length ? o.region : 0, 0, C.regions.length - 1);
     if (!arena && !o.child && !o.cont) {   // 갈라진 작은 것 · 격리한 것은 전리품 없음 (대신 기록 + 연구 보상): 경험치·골드 30%, 전리품 없음
       var matP = 0.05 + 0.01 * tier;
@@ -648,12 +679,13 @@
       S.stats.dry = mats ? 0 : S.stats.dry + 1;
       var gr = -1;
       if (d.boss) gr = pickW(rng(W), C.gear.bossGrade);
-      else if (rng(W) < C.gear.dropRate) gr = pickW(rng(W), C.gear.dropGrade);
+      else if (rng(W) < C.gear.dropRate * (1 + (AR - 1) * 0.6)) gr = pickW(rng(W), C.gear.dropGrade);
       if (gr >= 0) {
         var DS = C.gear.dropSlot, sk = Object.keys(DS), sl = sk[pickW(rng(W), sk.map(function (k) { return DS[k]; }))];
         if (d.boss && rng(W) < 0.5) sl = rng(W) < 0.5 ? 'w' : 'a';
         gear = newItem(S, sl, tier, gr, function () { return rng(W); });
-        dropAt(W, o, gear, d.boss ? 1 : 0);   // 땅에 떨어짐 (빛기둥) → 줍기
+        if (S.hideCommon && gr === 0 && !d.boss) { gd += sellPrice(gear); gear = null; }   // 줍기 거르기: 흔한 것은 바로 골드로
+        else dropAt(W, o, gear, d.boss ? 1 : 0);   // 땅에 떨어짐 (빛기둥) → 줍기
       }
       // 정예·대장: 전리품 분수 (몇 개가 튀어 올라 흩어짐)
       var extra = o.elite ? C.feel.eliteDrops : d.boss ? 2 : 0;
@@ -678,6 +710,14 @@
         c2.child = true; c2.aggro = true; c2.st = 'chase'; c2.ck = o.ck; c2.pk = o.pk; c2.region = o.region; c2.kx = Math.cos(sa) * 140; c2.ky = Math.sin(sa) * 90; c2.sm = 0.72;
       }
       W.ev.push({ k: 'split', x: o.x, y: o.y, type: o.type });
+    }
+    if (!arena && !o.child && !o.cont) {   // 인장석 (작은 재화)
+      var SG = C.sigil, sp0 = d.boss ? SG.boss : o.elite ? SG.elite : SG.mob * AR;
+      if (rng(W) < sp0) { S.sigils = (S.sigils || 0) + 1; W.ev.push({ k: 'sigil', x: o.x, y: o.y, n: S.sigils }); }
+    }
+    if (S.cls === 'mage' && !arena && !o.cont && W.p.atkNow) {   // 먹불 번짐 (연쇄 폭발)
+      var CB = C.chainBoom, dep = W.chD || 0, maxD = CB.depth + (W.p.chainN || 0);
+      if (dep < maxD) { W.chainQ = W.chainQ || []; if (W.chainQ.length < CB.maxQ) W.chainQ.push({ x: o.x, y: o.y, t: CB.delay, dmg: o.max * CB.hpPct * (o.boss ? 0.2 : 1) + W.p.atkNow * CB.atkMul, d: dep + 1, r: CB.r * (1 + (W.p.boomR || 0)) * (o.elite || o.boss ? 1.4 : 1) }); }
     }
     S.gold += gd; S.mats += mats; if (!o.child) S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
     W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, cont: !!o.cont, kx: o.kx || 0, ky: o.ky || 0 });
@@ -758,6 +798,8 @@
   function cast(S, W, si, st, free) {
     var sl = slots(S)[si]; if (!sl) return false;
     var p = W.p, sk = skillOf(sl.id, sl.v, sl.u), f = sk.f, mult = skillMult(sl) * (1 + (st.skDmg || 0)), atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
+    if (st.boomR && sk.r) sk.r *= 1 + st.boomR;   // 세팅 옵션: 광역 범위
+    if (st.chainN && sk.n && (sl.id === 'chain' || sl.id === 'triple')) sk.n += st.chainN;
     if (!free && (p.cd[si] > 0 || p.mp < sk.mp || p.dead > 0)) return false;
     // PC: 마우스 커서 쪽 몬스터를 겨냥 (커서 둘레 90 안 → 없으면 버기 둘레 280 안 가장 가까운 것)
     var aim = W.aim, tgt = null;
@@ -991,12 +1033,14 @@
   /** 이동기: 기사 돌진 · 마법사 반짝 걸음(순간이동) · 요정 구르기. 움직이는 방향(없으면 보는 쪽)으로 */
   function dodge(S, W, inp, st) {
     var p = W.p, D = C.dodge[S.cls]; if (p.dgCd > 0 || p.dead > 0 || p.dash) return false;
-    var mx = inp.mx || 0, my = inp.my || 0, ml = Math.sqrt(mx * mx + my * my);
+    if (D.mp && p.mp < D.mp) { W.ev.push({ k: 'noMp' }); return false; }
+    var mx = inp.mx || 0, my = inp.my || 0, ml = Math.sqrt(mx * mx + my * my), far = D.dist;
+    if (S.cls === 'mage' && inp.aim) { var ax0 = inp.aim.x - p.x, ay0 = inp.aim.y - p.y, al0 = Math.sqrt(ax0 * ax0 + ay0 * ay0); if (al0 > 12) { mx = ax0; my = ay0; ml = al0; far = Math.min(D.dist, al0); } }   // 마법사: 마우스 쪽으로
     if (ml < 0.2) { mx = p.face; my = 0; ml = 1; }
-    mx /= ml; my /= ml; p.dgCd = D.cd; p.inv = Math.max(p.inv, D.inv); if (Math.abs(mx) > 0.2) p.face = mx > 0 ? 1 : -1;
+    mx /= ml; my /= ml; p.dgCd = D.cd * (1 - (st.blinkCd || 0)); p.inv = Math.max(p.inv, D.inv); if (D.mp) p.mp -= D.mp; if (Math.abs(mx) > 0.2) p.face = mx > 0 ? 1 : -1;
     var x0 = p.x, y0 = p.y;
     if (S.cls === 'mage') {
-      for (var s = 0; s < 10; s++) moveBody(p, mx * D.dist / 10, my * D.dist / 10, 10);
+      for (var s = 0; s < 12; s++) moveBody(p, mx * far / 12, my * far / 12, 10);
       W.ev.push({ k: 'dodge', cls: S.cls, x: x0, y: y0, tx: p.x, ty: p.y });
     } else {
       p.dash = { dx: mx * D.dist, dy: my * D.dist, t: D.t, t0: D.t, dodge: true };
@@ -1030,7 +1074,9 @@
     W.ev.length = 0;
     W.t += dt; S.stats.playSec += dt;
     var p = W.p, st = stats(S), i, o, d;
-    p.critX = st.crit; p.goldX = st.gold; W.aim = inp.aim || null;
+    p.critX = st.crit; p.goldX = st.gold; W.aim = inp.aim || null; p.atkNow = st.atk; p.chainN = st.chainN || 0; p.boomR = st.boomR || 0;
+    W.al = C.alert[clamp((S.alert | 0) || 1, 1, C.alert.length) - 1];
+    if (W.chainQ && W.chainQ.length) chainStep(S, W, dt);
     var ti = tileI(p.x, p.y), here = ti >= 0 ? WD.R[ti] : -1, rg = C.regions[here] || null, fx = rg ? rg.fx : null;
 
     // 지역이 바뀜 → 이름 팝업
@@ -1202,6 +1248,7 @@
       } else if (o.st === 'chase') {
         var reach = d.rng + d.r + 10;
         if (SAFE[ti] && !o.arena) { o.st = 'idle'; o.aggro = false; o.t = 0; }
+        else if (o.stag > 0) { o.stag -= dt; }   // 움찔
         else if (pd > reach) {
           var ox0 = o.x, oy0 = o.y;
           moveBody(o, (p.x - o.x) / pd * ms * dt, (p.y - o.y) / pd * ms * dt, d.r * 0.6, safeMob); o.face = p.x > o.x ? 1 : -1;
@@ -1548,7 +1595,7 @@
     newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, dgEntrances: dgEntrances, dgNear: dgNear, dgRest: dgRest, dgTier: dgTier, enterDungeon: enterDungeon, dgEnd: dgEnd, genDungeon: genDungeon, fmtT: fmtT, itemName: itemName, itemScore: itemScore,
     slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     perksOf: perksOf, rankOf: rankOf, entOf: entOf, canCap: canCap, capChance: capChance, startCapture: startCapture, contain: contain, escapeMob: escapeMob, subdue: subdue, giveDoc: giveDoc,
-    equip: equip, bagFull: bagFull, bagMove: bagMove, equipTo: equipTo, unequipTo: unequipTo, swapRings: swapRings, stashPut: stashPut, stashTake: stashTake, stashMove: stashMove, dropItem: dropItem, sellBB: sellBB, buyBack: buyBack, salvageOf: salvageOf, bulk: bulk, sortBag: sortBag, toggleLock: toggleLock, upgradeGain: upgradeGain, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance,
+    equip: equip, bagFull: bagFull, bagMove: bagMove, equipTo: equipTo, unequipTo: unequipTo, swapRings: swapRings, stashPut: stashPut, stashTake: stashTake, stashMove: stashMove, dropItem: dropItem, sellBB: sellBB, buyBack: buyBack, salvageOf: salvageOf, bulk: bulk, sortBag: sortBag, toggleLock: toggleLock, upgradeGain: upgradeGain, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance, alertMax: alertMax, setAlert: setAlert, reroll: reroll,
     bestRegion: bestRegion, addExp: addExp, offline: offline,
     newWorld: newWorld, step: step, hitMob: hitMob, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist
   };

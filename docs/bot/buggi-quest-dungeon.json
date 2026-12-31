@@ -1,34 +1,34 @@
 {
- "version": "v0.3",
+ "version": "v0.4",
  "dungeon": {
   "knight": {
    "meadow": {
-    "win": 100,
-    "medSec": 70,
-    "fail": {}
-   },
-   "forest": {
     "win": 83,
-    "medSec": 94,
+    "medSec": 69,
     "fail": {
      "dead": 1
     }
    },
+   "forest": {
+    "win": 100,
+    "medSec": 97,
+    "fail": {}
+   },
    "desert": {
     "win": 100,
-    "medSec": 125,
+    "medSec": 120,
     "fail": {}
    },
    "cave": {
     "win": 100,
-    "medSec": 140,
+    "medSec": 123,
     "fail": {}
    },
    "ice": {
-    "win": 67,
-    "medSec": 136,
+    "win": 83,
+    "medSec": 139,
     "fail": {
-     "dead": 2
+     "dead": 1
     }
    },
    "volcano": {
@@ -39,97 +39,94 @@
     }
    },
    "challenge": {
-    "win": 100,
-    "medSec": 176,
-    "fail": {}
+    "win": 94,
+    "medSec": 169,
+    "fail": {
+     "dead": 1
+    }
    }
   },
   "mage": {
    "meadow": {
-    "win": 83,
-    "medSec": 81,
-    "fail": {
-     "dead": 1
-    }
+    "win": 100,
+    "medSec": 70,
+    "fail": {}
    },
    "forest": {
     "win": 100,
-    "medSec": 96,
+    "medSec": 72,
     "fail": {}
    },
    "desert": {
     "win": 100,
-    "medSec": 125,
+    "medSec": 107,
     "fail": {}
    },
    "cave": {
     "win": 100,
-    "medSec": 132,
+    "medSec": 113,
     "fail": {}
    },
    "ice": {
-    "win": 50,
-    "medSec": 140,
-    "fail": {
-     "dead": 3
-    }
+    "win": 100,
+    "medSec": 134,
+    "fail": {}
    },
    "volcano": {
-    "win": 67,
-    "medSec": 159,
+    "win": 83,
+    "medSec": 129,
     "fail": {
-     "dead": 2
+     "dead": 1
     }
    },
    "challenge": {
-    "win": 72,
-    "medSec": 168,
+    "win": 94,
+    "medSec": 162,
     "fail": {
-     "dead": 5
+     "dead": 1
     }
    }
   },
   "fairy": {
    "meadow": {
-    "win": 67,
-    "medSec": 86,
+    "win": 83,
+    "medSec": 91,
     "fail": {
-     "dead": 2
+     "dead": 1
     }
    },
    "forest": {
     "win": 100,
-    "medSec": 132,
+    "medSec": 143,
     "fail": {}
    },
    "desert": {
     "win": 100,
-    "medSec": 181,
+    "medSec": 170,
     "fail": {}
    },
    "cave": {
     "win": 100,
-    "medSec": 189,
+    "medSec": 202,
     "fail": {}
    },
    "ice": {
-    "win": 50,
-    "medSec": 182,
+    "win": 83,
+    "medSec": 165,
     "fail": {
-     "dead": 3
+     "dead": 1
     }
    },
    "volcano": {
     "win": 100,
-    "medSec": 180,
+    "medSec": 172,
     "fail": {}
    },
    "challenge": {
-    "win": 78,
-    "medSec": 250,
+    "win": 94,
+    "medSec": 256,
     "fail": {
-     "time": 3,
-     "dead": 1
+     "time": 1
     }
    }
   }
