@@ -80,7 +80,7 @@
     var S = {
       v: 1, cls: cls, lv: 1, exp: 0, gold: 0, mats: 0,
       pots: { hp: C.startPots.hp, mp: C.startPots.mp, hpL: C.startPots.hpL, haste: C.startPots.haste, brave: C.startPots.brave },
-      scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele }, buff: { haste: 0, brave: 0 }, autoAt: C.autoPotAt, autoPick: true,
+      scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele, morph: C.startScrolls.morph }, buff: { haste: 0, brave: 0, morph: 0 }, morphType: null, lastKill: null, autoAt: C.autoPotAt, autoPick: true,
       gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], picks: [], autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
       stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
       lastSeen: now || 0, created: now || 0
@@ -109,7 +109,9 @@
     S.lv = clamp(o.lv | 0, 1, C.maxLv); S.exp = Math.max(0, +o.exp || 0); S.gold = Math.max(0, o.gold | 0); S.mats = Math.max(0, o.mats | 0);
     if (o.pots) C.potKeys.forEach(function (k) { if (o.pots[k] != null) S.pots[k] = Math.max(0, o.pots[k] | 0); });
     if (o.scrolls) C.scrollKeys.forEach(function (k) { if (o.scrolls[k] != null) S.scrolls[k] = Math.max(0, o.scrolls[k] | 0); });
-    if (o.buff) { S.buff.haste = clamp(+o.buff.haste || 0, 0, 600); S.buff.brave = clamp(+o.buff.brave || 0, 0, 600); }
+    if (o.buff) { S.buff.haste = clamp(+o.buff.haste || 0, 0, 600); S.buff.brave = clamp(+o.buff.brave || 0, 0, 600); S.buff.morph = clamp(+o.buff.morph || 0, 0, 600); }
+    S.morphType = typeof o.morphType === 'string' && C.mobs[o.morphType] && !C.mobs[o.morphType].boss ? o.morphType : null; if (!S.morphType) S.buff.morph = 0;
+    S.lastKill = typeof o.lastKill === 'string' && C.mobs[o.lastKill] && !C.mobs[o.lastKill].boss ? o.lastKill : null;
     if (C.autoAtOpts.indexOf(+o.autoAt) >= 0) S.autoAt = +o.autoAt;
     S.autoPick = o.autoPick !== false;
     if (o.gear) C.gear.keys.forEach(function (k) { var it = validItem(o.gear[k]); if (it && slotKeyOk(k, it.slot)) S.gear[k] = it; });
@@ -176,11 +178,13 @@
     C.gear.keys.forEach(function (k) { if (k === 'w') return; var v = gearVal(S.gear[k], S.cls); for (var q in x) x[q] += v[q]; });
     var spd = c.spd + x.spd, B = S.buff || {};
     if (B.haste > 0) spd *= C.buff.haste;
+    var mo = B.morph > 0 && S.morphType;   // 흉내(변신): 걷기·공격·공속 조금 ↑
+    if (mo) spd *= C.buff.morphSpd;
     if (bagWeight(S) > weightCap(S)) spd *= C.weight.heavy;
     return {
       hp: Math.round(c.hp[0] + c.hp[1] * L + x.hp), mp: Math.round(c.mp[0] + c.mp[1] * L + x.mp),
-      atk: Math.round(c.atk[0] + c.atk[1] * L + w.atk * c.wMul + x.atk), def: Math.round(c.def[0] + c.def[1] * L + x.def),
-      spd: spd, range: c.range, aspd: c.aspd * Math.max(0.6, 1 - x.aspd) * (B.brave > 0 ? C.buff.brave : 1) * (B.haste > 0 ? C.buff.hasteA : 1), evade: Math.min(0.4, (c.evade || 0) + x.evade),
+      atk: Math.round((c.atk[0] + c.atk[1] * L + w.atk * c.wMul + x.atk) * (mo ? C.buff.morphAtk : 1)), def: Math.round(c.def[0] + c.def[1] * L + x.def),
+      spd: spd, range: c.range, aspd: c.aspd * Math.max(0.6, 1 - x.aspd) * (B.brave > 0 ? C.buff.brave : 1) * (B.haste > 0 ? C.buff.hasteA : 1) * (mo ? C.buff.morphA : 1), evade: Math.min(0.4, (c.evade || 0) + x.evade),
       hpRegen: c.hpRegen * (1 + L * 0.08), mpRegen: c.mpRegen * (1 + L * 0.05)
     };
   }
@@ -446,7 +450,7 @@
       }
       if (W.orbs.length > 30) W.orbs.splice(0, W.orbs.length - 30);
     }
-    S.gold += gd; S.mats += mats; S.stats.kills++;
+    S.gold += gd; S.mats += mats; S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
     W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, kx: o.kx || 0, ky: o.ky || 0 });
     if (arena) arenaEnd(S, W, true);
     else if (o.boss) { S.stats.bossKills++; W.boss.state = 'wait'; W.bossT[W.boss.region] = C.boss.every; W.ev.push({ k: 'bossDown', type: o.type });
@@ -640,6 +644,13 @@
   function readScroll(S, W, kind) {
     var p = W.p; if (!S.scrolls || !(S.scrolls[kind] > 0) || p.dead > 0) return false;
     if (W.arena) { W.ev.push({ k: 'noScroll' }); return false; }
+    if (kind === 'morph') {
+      var mt = S.lastKill, md = mt && C.mobs[mt];
+      if (!md || md.boss || md.lv > S.lv) { W.ev.push({ k: 'noScroll', why: md ? 'morphLv' : 'morph', lv: md ? md.lv : 0 }); return false; }
+      S.scrolls.morph--; S.morphType = mt; S.buff.morph = C.shop.morph.dur;
+      W.ev.push({ k: 'morph', type: mt, x: p.x, y: p.y });
+      return true;
+    }
     var x = p.x, y = p.y;
     if (kind === 'home') { var tc = campPx(worldData().camps[0]); x = tc.x; y = tc.y + 40; }
     else {
@@ -815,6 +826,7 @@
     }
     S.pos = { x: Math.round(p.x), y: Math.round(p.y) };
     if (S.buff.haste > 0) S.buff.haste -= dt; if (S.buff.brave > 0) S.buff.brave -= dt;
+    if (S.buff.morph > 0) { S.buff.morph -= dt; if (S.buff.morph <= 0) { S.buff.morph = 0; S.morphType = null; W.ev.push({ k: 'unmorph', x: p.x, y: p.y }); } }
     if (inp.scroll) readScroll(S, W, inp.scroll);
     updateDrops(S, W, dt); updateOrbs(S, W, dt, st);
 

@@ -183,12 +183,13 @@
       haste: { kind: 'buff', name: '바람 물약', icon: '🍃', dur: 180, base: 30, perLv: 3, desc: '3분 동안 걷기 +45% · 공격 조금 빠르게' },
       brave: { kind: 'buff', name: '용기 물약', icon: '🔥', dur: 180, base: 40, perLv: 4, desc: '3분 동안 공격 속도 +25%' },
       home: { kind: 'scroll', name: '귀환 두루마리', icon: '🏡', base: 25, perLv: 1, desc: '읽으면 버기네 마을로 (오늘의 보스 중엔 못 씀)' },
-      tele: { kind: 'scroll', name: '바람길 두루마리', icon: '🌀', base: 12, perLv: 1, desc: '같은 지역 아무 데로 순간 이동' }
+      tele: { kind: 'scroll', name: '바람길 두루마리', icon: '🌀', base: 12, perLv: 1, desc: '같은 지역 아무 데로 순간 이동' },
+      morph: { kind: 'scroll', name: '흉내 두루마리', icon: '🎭', base: 45, perLv: 3, minLv: 6, dur: 300, desc: '마지막에 잡은 몬스터 모습으로 5분 (내 레벨 이하 몬스터만) · 걷기 +25%·공격 +15%·공속 +10%' }
     },
-    potKeys: ['hp', 'hpL', 'mp', 'haste', 'brave'], scrollKeys: ['home', 'tele'],
+    potKeys: ['hp', 'hpL', 'mp', 'haste', 'brave'], scrollKeys: ['home', 'tele', 'morph'],
     potCd: 1.0, autoPotAt: 0.35, autoAtOpts: [0.3, 0.5, 0.7],
-    buff: { haste: 1.45, hasteA: 0.85, brave: 0.75 },   // 바람: 걷기 ×1.45 + 공격 간격 ×0.85, 용기: 공격 간격 ×0.75
-    startPots: { hp: 5, mp: 3, hpL: 0, haste: 1, brave: 1 }, startScrolls: { home: 1, tele: 1 },
+    buff: { haste: 1.45, hasteA: 0.85, brave: 0.75, morphSpd: 1.25, morphAtk: 1.15, morphA: 0.9 },   // 바람: 걷기 ×1.45 + 공격 간격 ×0.85, 용기: 공격 간격 ×0.75
+    startPots: { hp: 5, mp: 3, hpL: 0, haste: 1, brave: 1 }, startScrolls: { home: 1, tele: 1, morph: 0 },
     // 가방 무게: 가방 장비 + 물약 + 두루마리. 한도를 넘으면 걷기 ×0.8
     weight: { item: { w: 6, a: 8, helm: 3, cape: 2, glove: 1.5, boots: 2, off: 4, ring: 0.3, neck: 0.3 }, pot: 0.5, scroll: 0.2, cap0: 50, capLv: 2, heavy: 0.8 },
     // 땅에 떨어진 장비: 등급 색 빛기둥. 자동 줍기 켬 = 230 안이면 0.5초 뒤 날아옴, 끔 = 닿아야 주움. 3분 뒤 사라짐

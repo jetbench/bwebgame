@@ -158,7 +158,7 @@
     var ef = S.lv >= C.maxLv ? 100 : S.exp / need * 100; $('hExp').style.width = ef + '%'; $('hExpT').textContent = S.lv >= C.maxLv ? '최고 레벨!' : 'EXP ' + ef.toFixed(1) + '%  (' + Math.floor(S.exp) + ' / ' + need + ')';
     $('pHpN').textContent = S.pots.hp + S.pots.hpL; $('pMpN').textContent = S.pots.mp; $('pHp').classList.toggle('auto', S.autoPot);
     $('pBufN').textContent = S.pots.haste + S.pots.brave;
-    var bt0 = Math.max(S.buff.haste, S.buff.brave); $('pBufT').textContent = bt0 > 0 ? (S.buff.haste > 0 ? '🍃' : '') + (S.buff.brave > 0 ? '🔥' : '') + Math.ceil(bt0 / 60) + '분' : '';
+    var bt0 = Math.max(S.buff.haste, S.buff.brave, S.buff.morph); $('pBufT').textContent = bt0 > 0 ? (S.buff.haste > 0 ? '🍃' : '') + (S.buff.brave > 0 ? '🔥' : '') + (S.buff.morph > 0 ? '🎭' : '') + Math.ceil(bt0 / 60) + '분' : '';
     atkRef = st.atk;
     hudCd($('skU'), p.ultCd, C.ult[S.cls].cd); $('skU').classList.toggle('ready', p.ultCd <= 0);
     hudCd($('skD'), p.dgCd, C.dodge[S.cls].cd);
@@ -226,7 +226,7 @@
     if (k === 'escape') { if (modalOpen) { if (modalKind !== 'pick') closeModal(); } else openPause(); }
     if (modalOpen) return;
     if (k === '1' || k === 'j') qSkill = 0; if (k === '2' || k === 'k') qSkill = 1; if (k === '3' || k === 'l') qSkill = 2;
-    if (k === 'q') qPot = 'hp'; if (k === 'e') qPot = 'mp'; if (k === 'g') qPot = 'buff'; if (k === 'r') qUlt = true; if (k === 'shift' || k === 'x') qDodge = true; if (k === 'h') qScroll = 'home'; if (k === 't') qScroll = 'tele';
+    if (k === 'q') qPot = 'hp'; if (k === 'e') qPot = 'mp'; if (k === 'g') qPot = 'buff'; if (k === 'r') qUlt = true; if (k === 'shift' || k === 'x') qDodge = true; if (k === 'h') qScroll = 'home'; if (k === 't') qScroll = 'tele'; if (k === 'v') qScroll = 'morph';
     if (k === 'm') { AU.toggleMute(); toast(AU.isMuted() ? '소리 끔' : '소리 켬', 'm'); }
     if (k === 'b') openBag(); if (k === 'n') openMap();
     if (k === 'f' || k === ' ') { var a = $('bAct'); if (!a.classList.contains('hidden')) a.click(); }
@@ -302,7 +302,9 @@
         case 'land': if (e.grade >= 1) R.ring(e.x, e.y, 26, C.gear.grades[e.grade].color, 0.4, 3); break;
         case 'scroll': R.ring(e.x, e.y - 20, 50, '#9FE7FF', 0.5, 4); R.burst(e.x, e.y - 20, '#9FE7FF', 16, 140, 0.6); R.resetCam(); R.ring(e.tx, e.ty - 20, 60, '#9FE7FF', 0.6, 4); R.burst(e.tx, e.ty - 20, '#FFF7E6', 18, 120, 0.7); AU.region();
           toast(C.shop[e.kind].icon + ' ' + C.shop[e.kind].name + '!', 'scr'); break;
-        case 'noScroll': toast(e.why === 'town' ? '마을에선 바람길이 안 열려요' : '오늘의 보스와 싸우는 중엔 못 써요', 'nsc'); break;
+        case 'noScroll': toast(e.why === 'town' ? '마을에선 바람길이 안 열려요' : e.why === 'morph' ? '먼저 몬스터를 하나 잡아야 흉내 낼 수 있어요' : e.why === 'morphLv' ? '마지막에 잡은 몬스터가 Lv' + e.lv + ' 이라 아직 못 흉내 내요' : '오늘의 보스와 싸우는 중엔 못 써요', 'nsc'); break;
+        case 'morph': R.burst(e.x, e.y - 24, '#FF9AE0', 24, 160, 0.6); R.ring(e.x, e.y - 20, 50, '#FF9AE0', 0.5, 4); R.circle(e.x, e.y, 44, '#FF9AE0', 0.7); AU.lvup(); toast('🎭 ' + C.mobs[e.type].name + ' 흉내 5분! 걷기·공격이 빨라져요', 'mor', 2600); break;
+        case 'unmorph': R.burst(e.x, e.y - 24, '#FFF7E6', 14, 120, 0.5); toast('🎭 흉내가 풀렸어요', 'mor'); break;
         case 'dead': AU.dead(); break;
         case 'respawn': toast('🏕 ' + esc(W.wd.camps[e.camp].name) + '에서 다시 일어났어요', 'resp'); break;
         case 'bossWarn': R.banner('⚠ 30초 뒤 ' + C.mobs[e.type].name + '이(가) 나타나요!', '#FFE38A', 4); AU.horn(); break;

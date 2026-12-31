@@ -215,6 +215,7 @@
       if (p.wall > 0) { ctx.strokeStyle = 'rgba(233,185,73,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 30, 0, Math.PI * 2); ctx.stroke(); }
       if (p.roar > 0) { ctx.fillStyle = 'rgba(226,90,78,.15)'; ctx.beginPath(); ctx.arc(p.x, p.y - 20, 28, 0, Math.PI * 2); ctx.fill(); }
       var al = p.dead > 0 ? 0.45 : p.inv > 0 && p.hurtT <= 0 && Math.floor(W.t * 14) % 2 ? 0.6 : 1, HA = C.heroAnim[kind2];
+      if (S.morphType && S.buff.morph > 0) { drawMorph(S, W, p, al); return; }
       // 직업 캐릭터 (js/heroes.js): 대기·걷기·공격·시전·맞음·레벨업 모션이 직업마다 다름
       G.heroes.draw(ctx, kind2, p.x, p.y, {
         t: W.t, walk: p.moving && p.dead <= 0, face: p.face,
@@ -252,13 +253,23 @@
     }
   }
 
+  // 흉내(변신): 잡았던 몬스터 그림 + 분홍 빛 테두리 + 머리 위 직업 표시 (공격 때 앞으로 튀어나옴)
+  function drawMorph(S, W, p, al) {
+    var d = C.mobs[S.morphType], sp = A.mobSprite(S.morphType), atk = p.atkA > 0 ? 1 - p.atkA / p.atkDur : -1;
+    var hop = p.moving ? Math.abs(Math.sin(W.t * 12)) * 4 : Math.abs(Math.sin(W.t * 3)) * 1.5, lunge = atk >= 0 ? Math.sin(atk * Math.PI) * 10 : 0, sq = atk >= 0 ? 1 - Math.sin(atk * Math.PI) * 0.12 : 1;
+    ctx.fillStyle = 'rgba(43,33,24,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, d.r * 1.3, d.r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(p.x + p.face * lunge, p.y - hop); if (p.face < 0) ctx.scale(-1, 1); ctx.scale(1.35 / sq, 1.35 * sq); ctx.globalAlpha = al;
+    ctx.globalAlpha = al * (0.5 + Math.sin(W.t * 5) * 0.15); ctx.drawImage(eliteGlow(S.morphType, '#7CFFB2'), -sp.ax - 4, -sp.ay - 4, sp.w + 8, sp.h + 8); ctx.globalAlpha = al;
+    ctx.drawImage(sp.cv, -sp.ax, -sp.ay, sp.w, sp.h); ctx.restore(); ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; outText('나 🎭 ' + Math.ceil(S.buff.morph / 60) + '분', p.x, p.y - d.r * 3 - 8, 11, '#B8FFD0', 3); ctx.textAlign = 'left';
+  }
   var glowC = {};
-  function eliteGlow(type) {   // 정예 테두리 빛: 몬스터 그림 모양 그대로 분홍빛으로 (한 번만 만들어 둠)
-    if (glowC[type]) return glowC[type];
+  function eliteGlow(type, col) {   // 정예 테두리 빛: 몬스터 그림 모양 그대로 분홍빛으로 (흉내 낸 나는 초록빛, 한 번만 만들어 둠)
+    col = col || '#FF7AD9'; var key = type + col; if (glowC[key]) return glowC[key];
     var sp = A.mobSprite(type), c = document.createElement('canvas'); c.width = sp.cv.width + 16; c.height = sp.cv.height + 16; var g = c.getContext('2d');
     for (var a = 0; a < 8; a++) g.drawImage(sp.cv, 8 + Math.cos(a / 8 * Math.PI * 2) * 6, 8 + Math.sin(a / 8 * Math.PI * 2) * 6);
-    g.globalCompositeOperation = 'source-in'; g.fillStyle = '#FF7AD9'; g.fillRect(0, 0, c.width, c.height);
-    return (glowC[type] = c);
+    g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
+    return (glowC[key] = c);
   }
   var pillarC = {};
   function pillarImg(col) {   // 등급 색 빛기둥 그라디언트는 한 번만 만들어 둠

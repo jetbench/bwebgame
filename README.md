@@ -46,9 +46,9 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - 설계: `docs/block-jigsaw.md`(GDD 5번 요약), 해답 검증: `node games/05-block-jigsaw/tools/verify.js`, 봇: `node games/05-block-jigsaw/tools/bot-sim.js --runs 60 --json docs/bot/jigsaw-bot.json`, 실제 입력 확인: `node games/05-block-jigsaw/tools/play-check.js --shots docs/jigsaw-shots`.
 
 ## 06 · 버기 모험단: 레벨업
-기사·마법사·요정(버기 가족 느낌의 오리지널 캐릭터)으로 하나로 이어진 큰 세계(마을 + 초원·숲·사막·동굴·얼음·화산, 순간이동·로딩 없음)를 걸으며 사냥 → 레벨업 → 장비 +10 강화하는 탑뷰 RPG. 손 떼면 자동 공격, 스킬 2~3개 + 긴 쿨 한 방 + 이동기, 5레벨마다 스킬 2택1. 몬스터가 무리로 몰려오고 정예가 섞임, 한 방에 우르르 쓰러지는 손맛(넉백·조각·짧은 타격 정지·연속 처치). 물약 5종·두루마리 2종, 장비 10칸·가방 20칸(무게), 땅에 떨어진 장비 빛기둥·자동 줍기. 강화는 +3 까지 실패 없음·그 뒤 실패해도 한 단계만(사라짐 없음), 확률 공개, 재료는 사냥에서만. 지역 대장, 매일 「오늘의 보스」, 쉬는 동안 보상(최대 2시간), 공유 카드. 유료 요소 없음.
+기사·마법사·요정(버기 가족 느낌의 오리지널 캐릭터)으로 하나로 이어진 큰 세계(마을 + 초원·숲·사막·동굴·얼음·화산, 순간이동·로딩 없음)를 걸으며 사냥 → 레벨업 → 장비 +10 강화하는 탑뷰 RPG. 손 떼면 자동 공격, 스킬 2~3개 + 긴 쿨 한 방 + 이동기, 5레벨마다 스킬 2택1. 몬스터가 무리로 몰려오고 정예가 섞임, 한 방에 우르르 쓰러지는 손맛(넉백·조각·짧은 타격 정지·연속 처치). 물약 5종·두루마리 3종(귀환·바람길·흉내 변신), 장비 10칸·가방 20칸(무게), 땅에 떨어진 장비 빛기둥·자동 줍기. 강화는 +3 까지 실패 없음·그 뒤 실패해도 한 단계만(사라짐 없음), 확률 공개, 재료는 사냥에서만. 지역 대장, 매일 「오늘의 보스」, 쉬는 동안 보상(최대 2시간), 공유 카드. 유료 요소 없음.
 
-- **조작**: 끌기 = 걷기(가상 조이스틱), 손 떼면 자동 공격, 오른쪽 아래 원 = 스킬, 분홍 원 = 한 방, 왼쪽 하늘색 원 = 이동기. PC: WASD/클릭 이동, 1·2·3 또는 J·K·L 스킬, R 한 방, X/Shift 이동기, Q 딸기 물약, E 하늘 물약, G 바람·용기 물약, H 귀환 두루마리, T 바람길 두루마리, N 지도, B 가방, M 소리, F/Space 쉼터·도전의 돌, Esc 일시정지.
+- **조작**: 끌기 = 걷기(가상 조이스틱), 손 떼면 자동 공격, 오른쪽 아래 원 = 스킬, 분홍 원 = 한 방, 왼쪽 하늘색 원 = 이동기. PC: WASD/클릭 이동, 1·2·3 또는 J·K·L 스킬, R 한 방, X/Shift 이동기, Q 딸기 물약, E 하늘 물약, G 바람·용기 물약, H 귀환 두루마리, T 바람길 두루마리, V 흉내 두루마리, N 지도, B 가방, M 소리, F/Space 쉼터·도전의 돌, Esc 일시정지.
 - 설계: `docs/buggi-quest-design.md`. 월드 BFS 검사: `node games/06-buggi-quest/tools/world-check.js`, 봇: `node games/06-buggi-quest/tools/bot-sim.js 3 --min 100 --json docs/bot/buggi-quest.json` (`--first10 40` 처음 10분, `--enhcheck` 강화 확률 1만 회, `--daily` 오늘의 보스), 브라우저 확인: `node games/06-buggi-quest/tools/check.js --shots docs/buggi-quest-shots`.
 
 ## 실행

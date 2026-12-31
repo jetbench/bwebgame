@@ -200,7 +200,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.evaluate(function () { var S = G.debug.S(); ['helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck', 'w', 'a'].forEach(function (sl, i) { S.bag.push({ slot: sl, tier: 1, grade: i % 3, enh: 0 }); }); G.debug.open('bag'); });
   await page.waitForTimeout(300);
   var bagUi = await page.evaluate(function () { var m = document.getElementById('modal'); return { eq: m.querySelectorAll('.eqg .cell').length, cells: m.querySelectorAll('.grid .cell').length, w: !!m.querySelector('.wbar'), use: m.querySelectorAll('[data-use]').length, undef: /undefined/.test(m.textContent) }; });
-  check('가방: 장비 10칸 · 가방 20칸 · 무게 막대 · 물약 5+두루마리 2', bagUi.eq === 10 && bagUi.cells === 20 && bagUi.w && bagUi.use === 7 && !bagUi.undef, JSON.stringify(bagUi));
+  check('가방: 장비 10칸 · 가방 20칸 · 무게 막대 · 물약 5+두루마리 3', bagUi.eq === 10 && bagUi.cells === 20 && bagUi.w && bagUi.use === 8 && !bagUi.undef, JSON.stringify(bagUi));
   await shot(page, '19-bag');
   // 반지 끼기 → 반지 칸으로
   var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
@@ -208,6 +208,21 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // 바람길 두루마리: 같은 지역 안 다른 곳으로
   var tele = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), W = G.debug.W(); S.scrolls.tele = 1; var a = { x: W.p.x, y: W.p.y, r: G.core.regionAt(W.p.x, W.p.y) }; G.core.readScroll(S, W, 'tele'); return { d: Math.hypot(W.p.x - a.x, W.p.y - a.y), same: G.core.regionAt(W.p.x, W.p.y) === a.r, left: S.scrolls.tele }; });
   check('바람길 두루마리: 같은 지역 다른 곳 · 1장 씀', tele.d > 50 && tele.same && tele.left === 0, JSON.stringify(tele));
+  // 흉내(변신) 두루마리: 마지막에 잡은 몬스터로 5분, 내 레벨보다 높은 몬스터는 안 됨, 걷기 ↑
+  var morph = await page.evaluate(function () {
+    var S = G.debug.S(), W = G.debug.W(), K = G.core, sp0 = K.stats(S).spd;
+    S.scrolls.morph = 2; S.lastKill = 'embergiant' in G.CONFIG.mobs ? 'sala' : S.lastKill;   // 화산 몬스터 (레벨이 높음) → 거절
+    var no = K.readScroll(S, W, 'morph');
+    S.lastKill = 'acorn'; var ok = K.readScroll(S, W, 'morph');
+    return { no: no, ok: ok, type: S.morphType, t: S.buff.morph, left: S.scrolls.morph, faster: K.stats(S).spd > sp0 * 1.2 };
+  });
+  check('흉내 두루마리: 높은 레벨 몬스터 거절 · 잡은 몬스터로 5분 · 걷기 +25%', !morph.no && morph.ok && morph.type === 'acorn' && morph.t === 300 && morph.left === 1 && morph.faster, JSON.stringify(morph));
+  await page.evaluate(function () { G.debug.region(0); }); await page.waitForTimeout(900);
+  for (var ms = 0; ms < 4; ms++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(350); }
+  await page.evaluate(function () { G.debug.S().autoPick = false; document.getElementById('toasts').innerHTML = ''; }); await page.waitForTimeout(150);
+  await shot(page, '24-morph'); await page.evaluate(function () { G.debug.S().autoPick = true; });
+  var mSave = await page.evaluate(function () { var o = JSON.parse(JSON.stringify(G.debug.S())); o.morphType = 'acornking'; return G.core.validate(o).morphType; });
+  check('저장 검사: 대장 모습 흉내는 지움', mSave === null, String(mSave));
   // ---- 회의 #15 ⑦ 저장 복원: 탭 숨김 · 새로고침 · 게임랜드 버튼 뒤 레벨·장비·위치 ----
   await page.evaluate(function () { var S = G.debug.S(); S.gear.w.enh = 4; S.gear.a.enh = 2; G.debug.tp(77, 121); });   // 걸을 수 있는 초원 칸
   await page.waitForTimeout(400);
