@@ -62,6 +62,7 @@
       shake: 'buggi3_shake',        // 'on' | 'off' (없으면 prefers-reduced-motion 따름)
       onboard: 'buggi3_onboard',
       run: 'buggi3_run',            // 진행 중인 판 (이어하기)
+      dailyRun: 'buggi3_daily_run', // 오늘의 지층 공식(첫) 판 이어하기 (v0.2.2). 같은 KST 날만 이어짐, 날이 바뀐 뒤 열면 귀환 못 함 0점으로 적고 지움
       daily: 'buggi3_daily'         // 오늘의 지층: { date, plays, best: {score, depth, sets, gems, ok} } (v0.2) · v0.2.1: best = 그날 첫 판(연습 판은 안 적음). 허브가 읽기만 함
     },
 

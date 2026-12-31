@@ -52,11 +52,16 @@
     getDaily: function (date) {
       try {
         var o = JSON.parse(rawGet(K.daily) || 'null');
-        if (o && o.date === date) return { date: date, best: Math.max(0, Math.floor(Number(o.best)) || 0), tries: Math.max(0, Math.floor(Number(o.tries)) || 0) };
+        if (o && o.date === date) {
+          var best = Math.max(0, Math.floor(Number(o.best)) || 0);
+          // done = 끝난 판 수 (v0.2.1). 옛 기록(done 없음)은 best > 0 이면 끝난 판 1로 본다
+          var done = o.done == null ? (best > 0 ? 1 : 0) : Math.max(0, Math.floor(Number(o.done)) || 0);
+          return { date: date, best: best, tries: Math.max(0, Math.floor(Number(o.tries)) || 0), done: done };
+        }
       } catch (e) { /* 깨진 값 → 새 날 */ }
-      return { date: date, best: 0, tries: 0 };
+      return { date: date, best: 0, tries: 0, done: 0 };
     },
-    setDaily: function (o) { try { return rawSet(K.daily, JSON.stringify({ date: o.date, best: o.best | 0, tries: o.tries | 0 })); } catch (e) { return false; } },
+    setDaily: function (o) { try { return rawSet(K.daily, JSON.stringify({ date: o.date, best: o.best | 0, tries: o.tries | 0, done: o.done | 0 })); } catch (e) { return false; } },
     getFlag: function (k) { return rawGet(K[k]) === '1'; },
     setFlag: function (k, v) { return rawSet(K[k], v ? '1' : '0'); }
   };

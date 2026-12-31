@@ -386,7 +386,8 @@
     // 오늘의 지층 (v0.2): 하루 한 지층, 모두 같은 조건(강화 없음)
     // v0.2.1: 하루 첫 판만 오늘 기록, 같은 날 다시 하기는 연습
     var dr = S.dailyRec, best = dr && dr.best, ny = G.daily.isNewYear(dr && dr.date);
-    var dsub = best ? '오늘 기록 ' + (best.ok === false ? '귀환 못 함' : best.score + '점 · ' + best.depth + 'm') + ' · 다시 하면 연습'
+    var ds = S.dailySaved && dr && S.dailySaved.daily === dr.date && !best ? S.dailySaved : null;   // v0.2.2: 끊긴 공식 판
+    var dsub = ds ? '오늘 기록 판 이어하기 · ' + ds.py + 'm · 보석 ' + ds.bag.length : best ? '오늘 기록 ' + (best.ok === false ? '귀환 못 함' : best.score + '점 · ' + best.depth + 'm') + ' · 다시 하면 연습'
       : (dr && dr.plays ? '오늘 도전함 · 다시 하면 연습' : '하루 첫 판이 오늘 기록 · 모두 같은 조건');
     button(S, 'daily', 30, 334, 300, 58, ny ? '☀ 새해 첫 지층' : '☀ 오늘의 지층', { fill: P.gold, size: 20, sub: dsub, subColor: P.deep });
     // 아래 판

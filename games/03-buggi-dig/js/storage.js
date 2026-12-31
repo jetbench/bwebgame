@@ -70,6 +70,12 @@
     },
     setRun: function (run) { try { return rawSet(K.run, JSON.stringify(run)); } catch (e) { return false; } },
     clearRun: function () { rawDel(K.run); },
+    /** 오늘의 지층 공식 판 이어하기 (일반 이어하기와 따로) */
+    getDailyRun: function () {
+      try { var o = G.core.validate(JSON.parse(rawGet(K.dailyRun) || 'null')); return o && typeof o.daily === 'string' && !o.practice ? o : null; } catch (e) { return null; }
+    },
+    setDailyRun: function (run) { try { return rawSet(K.dailyRun, JSON.stringify(run)); } catch (e) { return false; } },
+    clearDailyRun: function () { rawDel(K.dailyRun); },
     /** 오늘의 지층 기록 (그날 것만 돌려줌, 날이 바뀌면 빈 기록) */
     getDaily: function (date) {
       try {
