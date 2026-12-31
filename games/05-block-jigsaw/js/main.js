@@ -99,10 +99,11 @@
     for (var i = 0; i < S.run.place.length; i++) if (!S.run.place[i] && !(S.drag && S.drag.i === i)) out.push(i);
     return out;
   }
-  var T = C.tray, SLOT_W = T.w / T.cols, SLOT_H = 86, PER = T.cols * T.rows;
+  var T = C.tray, SLOT_W = T.w / T.cols, SLOT_H = (T.h - 16) / T.rows, PER = T.cols * T.rows;
   function pages() { return Math.max(1, Math.ceil(trayList().length / PER)); }
   function slotRect(k) { var col = k % T.cols, row = Math.floor(k / T.cols); return { x: T.x + col * SLOT_W, y: T.y + 8 + row * SLOT_H, w: SLOT_W, h: SLOT_H }; }
-  function miniSize(cells) { var b = K.bbox(cells); return Math.min(T.mini, Math.floor(62 / Math.max(b.w, b.h))); }
+  /** 트레이 미니 칸: 판 칸 × 0.72 (슬롯에 안 들어가면 그만큼만 — 긴 막대) */
+  function miniSize(cells) { var b = K.bbox(cells); return Math.max(8, Math.min(Math.round(L().cs * T.miniK), Math.floor((SLOT_W - T.pad) / b.w), Math.floor((SLOT_H - T.pad) / b.h))); }
   function trayHit(x, y) {
     var list = trayList(), p = Math.min(S.trayPage, pages() - 1);
     for (var k = 0; k < PER; k++) {
@@ -423,7 +424,7 @@
   function drawPlay(dt) {
     var run = S.run, pz = K.puzzle(run), l = L(), B = C.board, P = C.pictures[run.pid], D = C.diffs[P.diff];
     // 상단
-    if (run.done) homeBtn(); else btn('pause', 12, 12, 44, 44, 'Ⅱ', { size: 18 });
+    if (run.done) homeBtn(); else drawPauseBtn();
     R.text(run.daily ? '☀ 오늘의 그림' + (run.practice ? ' (연습)' : '') : D.name + ' · ' + (S.dex[run.pid] ? P.name : '새 그림'), 180, 26, 15, U.cream, 'center', 900, 4);
     var over = run.t > D.target;
     R.text(mmss(run.t), 348, 26, 18, over ? '#f2d6a2' : U.gold, 'right', 900, 4);
@@ -493,8 +494,8 @@
     }
     // 첫 판 안내
     if (S.onboard && !run.done && K.placedCount(run) === 0 && !d && !S.paused) {
-      R.rr(c, 30, 336, 300, 44, 14); c.fillStyle = 'rgba(255,246,229,0.95)'; c.fill(); c.lineWidth = 2; c.strokeStyle = U.ink; c.stroke();
-      R.text('조각을 끌어 틀에 넣어요 · 톡 누르면 돌아가요', 180, 358, 13, U.ink, 'center', 900);
+      R.rr(c, 30, T.y - 58, 300, 44, 14); c.fillStyle = 'rgba(255,246,229,0.95)'; c.fill(); c.lineWidth = 2; c.strokeStyle = U.ink; c.stroke();
+      R.text('조각을 끌어 틀에 넣어요 · 톡 누르면 돌아가요', 180, T.y - 36, 13, U.ink, 'center', 900);
       var list = trayList();
       if (list.length) {
         var r0 = slotRect(0), k2 = (S.time % 1.6) / 1.6, hx = r0.x + r0.w / 2 + 6, hy = r0.y + r0.h / 2 - k2 * 150;
@@ -537,14 +538,30 @@
     }
     if (!list.length && !S.drag) R.text('조각을 다 꺼냈어요', 180, T.y + T.h / 2, 14, 'rgba(242,214,162,0.7)', 'center', 800);
     // 아래 줄: 쪽 넘기기 + 힌트
-    var by = 588;
+    var by = T.barY;
     if (np > 1) {
       btn('prev', 12, by, 52, 44, '‹', { size: 22, dim: S.trayPage === 0 });
       R.text((S.trayPage + 1) + ' / ' + np, 94, by + 22, 15, U.cream, 'center', 900);
       btn('next', 124, by, 52, 44, '›', { size: 22, dim: S.trayPage >= np - 1 });
     } else R.text('남은 조각 ' + list.length, 20, by + 22, 13, 'rgba(242,214,162,0.8)', 'left', 800);
     var used = run.hintUsed;
-    btn('hint', 236, by, 112, 44, used ? '힌트 0' : '💡 힌트 1', { size: 15, fill: used ? '#d9c6a8' : '#fff7a8', dim: used });
+    if (!used) btn('hint', 236, by, 112, 44, '💡 힌트 1', { size: 15, fill: '#fff7a8' });
+    else {
+      // 다 쓴 힌트: 흐리게 말고 크림 바탕 + 잉크 글자(대비 17:1) + 갈색 점선 테두리 (회의 #16)
+      btn('hint', 236, by, 112, 44, '', { noDraw: true });
+      R.rr(c, 236, by, 112, 44, 14); c.fillStyle = '#fff6e5'; c.fill();
+      c.save(); c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = '#7a5a40'; c.stroke(); c.restore();
+      R.text('힌트 다 씀', 292, by + 23, 15, '#10151c', 'center', 900);
+    }
+  }
+
+  /** 일시정지: 44px 원 (#fff6e5, 테두리 #10151c 2px, 막대 두 개) */
+  function drawPauseBtn() {
+    var b = btn('pause', 12, 12, 44, 44, '', { noDraw: true }), dy = S.press === 'pause' ? 2 : 0, cx = 34, cy = 34;
+    b.round = true;
+    c.beginPath(); c.arc(cx, cy + 3, 22, 0, Math.PI * 2); c.fillStyle = U.ink; c.fill();
+    c.beginPath(); c.arc(cx, cy + dy, 21, 0, Math.PI * 2); c.fillStyle = '#fff6e5'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#10151c'; c.stroke();
+    c.fillStyle = '#10151c'; R.rr(c, cx - 8, cy - 8 + dy, 5, 16, 2); c.fill(); R.rr(c, cx + 3, cy - 8 + dy, 5, 16, 2); c.fill();
   }
 
   function drawResult(t) {
@@ -704,7 +721,8 @@
         }
         return done;
       },
-      layout: function () { return L(); }, slotRect: slotRect, trayList: trayList
+      layout: function () { return L(); }, slotRect: slotRect, trayList: trayList,
+      tray: function () { return { per: PER, rect: [T.x, T.y, T.w, T.h], pages: pages(), mini: miniSize }; }
     };
   }
 
