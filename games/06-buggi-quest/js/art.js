@@ -16,14 +16,38 @@
     return 'rgb(' + m(r) + ',' + m(gg) + ',' + m(b) + ')';
   }
   function eyes(g, x, y, s, angry) {
+    var M = C.mood;
+    if (M && M.on) {   // 어두운 분위기: 텅 빈 눈구멍 + 안쪽의 희미한 빛 (오리지널, 핏빛 없음)
+      [x - s, x + s].forEach(function (ex, k) {
+        el(g, ex, y, s * 0.62, s * 0.7, '#0E0B14');
+        g.save(); g.globalAlpha = 0.55; el(g, ex, y + s * 0.05, s * 0.5, s * 0.5, M.eyeGlow); g.restore();
+        el(g, ex + (k ? -1 : 1) * s * 0.08, y + s * 0.08, s * 0.17, s * 0.2, M.eye);
+      });
+      if (angry) { line(g, [[x - s * 1.7, y - s * 1.05], [x - s * 0.35, y - s * 0.5]], s * 0.32); line(g, [[x + s * 1.7, y - s * 1.05], [x + s * 0.35, y - s * 0.5]], s * 0.32); }
+      return;
+    }
     el(g, x - s, y, s * 0.42, s * 0.5, INK); el(g, x + s, y, s * 0.42, s * 0.5, INK);
     el(g, x - s - s * 0.12, y - s * 0.18, s * 0.14, s * 0.14, '#fff'); el(g, x + s - s * 0.12, y - s * 0.18, s * 0.14, s * 0.14, '#fff');
     if (angry) { line(g, [[x - s * 1.6, y - s * 0.95], [x - s * 0.4, y - s * 0.55]], s * 0.3); line(g, [[x + s * 1.6, y - s * 0.95], [x + s * 0.4, y - s * 0.55]], s * 0.3); }
   }
-  function blush(g, x, y, s) { el(g, x - s * 2, y + s * 0.8, s * 0.6, s * 0.35, 'rgba(232,110,110,.45)'); el(g, x + s * 2, y + s * 0.8, s * 0.6, s * 0.35, 'rgba(232,110,110,.45)'); }
+  function blush(g, x, y, s) { if (C.mood && C.mood.on) return; el(g, x - s * 2, y + s * 0.8, s * 0.6, s * 0.35, 'rgba(232,110,110,.45)'); el(g, x + s * 2, y + s * 0.8, s * 0.6, s * 0.35, 'rgba(232,110,110,.45)'); }
   function crown(g, x, y, w) {
     poly(g, [[x - w, y], [x - w, y - w * 0.9], [x - w * 0.5, y - w * 0.45], [x, y - w * 1.1], [x + w * 0.5, y - w * 0.45], [x + w, y - w * 0.9], [x + w, y]], P.gold, w * 0.14);
     el(g, x, y - w * 0.4, w * 0.16, w * 0.16, '#E2483B');
+  }
+
+  // 어두운 분위기 색 보정: 채도 빼기 · 대비 · 곱하기 (구울 때 한 번만, 픽셀 직접)
+  function grade(cv, q, opaque) {   // GPU 합성으로 (픽셀 읽기 없이: 읽으면 캔버스가 CPU 로 내려가 느려짐)
+    if (!q || !C.mood || !C.mood.on) return cv;
+    var g = cv.getContext('2d'), keep = null;
+    if (!opaque) { keep = document.createElement('canvas'); keep.width = cv.width; keep.height = cv.height; keep.getContext('2d').drawImage(cv, 0, 0); }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'saturation'; g.globalAlpha = 1 - q.sat; g.fillStyle = '#808080'; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(' + Math.round(q.mul[0] * 255) + ',' + Math.round(q.mul[1] * 255) + ',' + Math.round(q.mul[2] * 255) + ')'; g.fillRect(0, 0, cv.width, cv.height);
+    if (q.con > 1) { g.globalCompositeOperation = 'soft-light'; g.globalAlpha = Math.min(1, (q.con - 1) * 4); g.fillStyle = '#404040'; g.fillRect(0, 0, cv.width, cv.height); }
+    if (keep) { g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(keep, 0, 0); }
+    g.restore();
+    return cv;
   }
 
   // ---------- 몬스터 (몸 가운데 0, −r, 발 = y 0) ----------
@@ -207,6 +231,7 @@
     var g = cv.getContext('2d'); g.scale(MB, MB); g.translate(w / 2, h - r * 0.25);
     g.lineJoin = 'round'; g.lineCap = 'round';
     try { (LOOKS[d.look] || LOOKS.blob)(g, r, d.color, d); } catch (e) { el(g, 0, -r, r, r, d.color, 2); }
+    grade(cv, C.mood && C.mood.mob);
     mobBaked[type] = { cv: cv, w: w, h: h, ax: w / 2, ay: h - r * 0.25 };
     return mobBaked[type];
   }
@@ -228,6 +253,7 @@
     var w = 48, h = 60, cv = document.createElement('canvas'); cv.width = w * MB; cv.height = h * MB;
     var g = cv.getContext('2d'); g.scale(MB, MB); g.translate(w / 2, h - 4); g.lineJoin = 'round'; g.lineCap = 'round';
     (TALL[kind] || TALL.tree)(g, v);
+    grade(cv, C.mood && C.mood.tall);
     tallBaked[key] = { cv: cv, w: w, h: h, ax: w / 2, ay: h - 4 };
     return tallBaked[key];
   }
@@ -316,6 +342,16 @@
     // 6) 종이 결
     g.fillStyle = 'rgba(255,247,230,.10)';
     for (var k = 0; k < 90; k++) { g.fillRect(cx * px + H(cx * 7 + k, cy, 20) * px, cy * px + H(cx, cy * 7 + k, 21) * px, 2, 2); }
+    if (C.mood && C.mood.on) {   // 오염 얼룩: 땅에 번진 검은 먹 자국 (청크마다 고정 무늬)
+      for (k = 0; k < 7; k++) {
+        var sx0 = cx * px + H(cx * 13 + k, cy, 30) * px, sy0 = cy * px + H(cx, cy * 13 + k, 31) * px, sr = 14 + H(cx + k, cy - k, 32) * 30;
+        var sg = g.createRadialGradient(sx0, sy0, 0, sx0, sy0, sr); sg.addColorStop(0, 'rgba(20,14,28,.32)'); sg.addColorStop(1, 'rgba(20,14,28,0)');
+        g.fillStyle = sg; g.beginPath(); g.ellipse(sx0, sy0, sr, sr * 0.6, 0, 0, Math.PI * 2); g.fill();
+      }
+      grade(cv, C.mood.ground, true);
+      g.globalCompositeOperation = 'source-over';
+      blobs(3, 0.78, 0.7, function () { return '#FF6A22'; }, function (x, y) { g.fillStyle = 'rgba(255,214,120,.85)'; g.beginPath(); g.arc((x + 0.5) * TS + (H(x, y, 6) - 0.5) * 10, (y + 0.5) * TS + (H(x, y, 7) - 0.5) * 10, 6, 0, Math.PI * 2); g.fill(); });   // 용암은 빛이라 색을 빼지 않음
+    }
     return cv;
   }
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
