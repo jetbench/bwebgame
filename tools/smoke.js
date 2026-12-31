@@ -1,4 +1,4 @@
-/* 스모크: 375×667 헤드리스 Chromium 으로 허브 + 5게임을 file:// 로 열어 콘솔 에러 0 확인 (회의 #12).
+/* 스모크: 375×667 헤드리스 Chromium 으로 허브 + 게임들을 file:// 로 열어 콘솔 에러 0 확인 (회의 #12).
  * 실행: node tools/smoke.js [--url https://jetbench.github.io/bwebgame/] [--shots docs/sprint12-shots]
  * 준비: playwright-core (npm i playwright-core, 아무 폴더나 → PW_CORE=그 폴더/node_modules/playwright-core) +
  *       Chromium (CHROME=실행 파일 경로, 없으면 %LOCALAPPDATA%/ms-playwright/chromium-NNNN/chrome-win64/chrome.exe 를 찾음).
@@ -31,7 +31,8 @@ var PAGES = [
   ['03-buggi-dig', 'games/03-buggi-dig/index.html'],
   ['04-star-voyage', 'games/04-star-voyage/index.html'],
   ['05-block-jigsaw', 'games/05-block-jigsaw/index.html'],
-  ['06-buggi-quest', 'games/06-buggi-quest/index.html']
+  ['06-buggi-quest', 'games/06-buggi-quest/index.html'],
+  ['07-buggi-chalk', 'games/07-buggi-chalk/index.html']
 ];
 (async function () {
   var pw = loadPw();

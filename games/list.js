@@ -82,5 +82,19 @@ window.BUGGI_GAMES = [
     preview: 'buggi-quest',
     thumb: 'games/06-buggi-quest/assets/thumb.svg',
     daily: '오늘의 보스'
+  },
+  {
+    no: 7,
+    status: 'live',
+    title: '버기 분필길 수비대',
+    titleEn: 'Buggi Chalk Guard',
+    desc: '손가락으로 분필 길을 그으면 낙서 몹이 그 길로만 와요! 길 옆에 별 스티커를 붙여 버기 집을 지키고, 1턴 전에 예고된 비가 지울 곳을 피해 다시 그어요. 빨강·파랑 크레용이 겹치면 보라. 매일 모두 같은 「오늘의 비 예보」.',
+    tags: ['길 긋기 디펜스', '비 예보', '크레용', '오늘의 비 예보'],
+    version: 'v0.1',
+    playtime: '한 판 약 2분',
+    href: 'games/07-buggi-chalk/index.html',
+    preview: 'buggi-chalk',
+    thumb: 'games/07-buggi-chalk/assets/thumb.svg',
+    daily: '오늘의 비 예보'
   }
 ];

@@ -1,0 +1,38 @@
+/* 7번 소리: 공용 엔진 ../../shared/audio.js (BuggiAudio) 위에 분필·비·포탑 소리만 정의. 공용 파일을 못 읽으면 소리 없이 동작. */
+(function () {
+  'use strict';
+  var G = window.G, C = G.CONFIG;
+  var A = window.BuggiAudio ? window.BuggiAudio.create({ volume: C.masterVolume, muted: G.storage.getMute(), onMute: G.storage.setMute }) : null;
+  function nop() { }
+  function p(fn) { return A ? A.play(fn) : nop; }
+  var lastScratch = 0;
+  var scratch = p(function (tone, noise) { noise(0.07, 0.07 + Math.random() * 0.04, 2400 + Math.random() * 1800, 2.5); });
+  G.audio = {
+    unlock: function () { if (A) A.unlock(); },
+    isMuted: function () { return A ? A.isMuted() : true; },
+    toggleMute: function () { return A ? A.toggleMute() : true; },
+    /** 분필 긁는 소리 (그리는 동안 70ms 마다) */
+    scratch: function () { var t = Date.now(); if (t - lastScratch < 70) return; lastScratch = t; scratch(); },
+    /** 비 예고: 먼 천둥 + 가랑비 */
+    forecast: p(function (tone, noise) {
+      noise(0.9, 0.22, 160, 0.7); tone('sine', 70, 48, 0.8, 0.08, 0.05);
+      for (var i = 0; i < 6; i++) noise(0.05, 0.05, 5200 + i * 300, 3, 0.35 + i * 0.09);
+    }),
+    /** 비 내림: 가랑비 쏴아 */
+    rain: p(function (tone, noise) { noise(1.2, 0.12, 4200, 0.8); for (var i = 0; i < 10; i++) noise(0.04, 0.06, 6000, 4, i * 0.1); }),
+    /** 빨강 × 파랑 섞임 「퐁」: 2음 화음 */
+    mix: p(function (tone) { tone('triangle', 523.25, 523.25, 0.35, 0.1); tone('triangle', 659.25, 659.25, 0.35, 0.08); tone('sine', 1046.5, 1046.5, 0.15, 0.04, 0.02); }),
+    shot: p(function (tone, noise, kind) { if (kind === 'big') { tone('sine', 300, 180, 0.12, 0.06); } else tone('triangle', 1300, 1000, 0.04, 0.025); }),
+    boom: p(function (tone, noise) { noise(0.12, 0.12, 900, 1.5); }),
+    kill: p(function (tone, noise) { noise(0.05, 0.1, 3000, 2); tone('triangle', 880, 1320, 0.08, 0.06); }),
+    hit: p(function (tone, noise) { noise(0.2, 0.22, 400, 1); tone('square', 180, 110, 0.18, 0.05); }),
+    place: p(function (tone, noise) { noise(0.04, 0.12, 1800, 3); tone('triangle', 660, 990, 0.08, 0.07); }),
+    go: p(function (tone) { tone('triangle', 587.33, 587.33, 0.1, 0.08); tone('triangle', 880, 880, 0.14, 0.08, 0.1); }),
+    wave: p(function (tone) { [523.25, 659.25, 783.99].forEach(function (f, i) { tone('triangle', f, f, 0.14, 0.07, i * 0.07); }); }),
+    bad: p(function (tone) { tone('square', 220, 200, 0.05, 0.03); tone('square', 200, 180, 0.05, 0.03, 0.06); }),
+    undo: p(function (tone, noise) { noise(0.08, 0.1, 1200, 2); tone('triangle', 600, 400, 0.08, 0.06); }),
+    win: p(function (tone) { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.4, 0.1, i * 0.1); }); }),
+    lose: p(function (tone) { [392, 349.23, 293.66].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.08, i * 0.16); }); }),
+    click: p(function (tone) { tone('triangle', 660, 880, 0.06, 0.1); })
+  };
+})();
