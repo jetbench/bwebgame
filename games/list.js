@@ -54,5 +54,19 @@ window.BUGGI_GAMES = [
     href: 'games/04-star-voyage/index.html',
     preview: 'star-voyage',
     thumb: 'games/04-star-voyage/assets/thumb.svg'
+  },
+  {
+    no: 5,
+    status: 'live',
+    title: '버기 블록 직소',
+    titleEn: 'Buggi Block Jigsaw',
+    desc: '나무 조각을 끌고 톡 눌러 돌려 그림 틀을 빈틈없이 채우면 버기·표하슬핑 그림이 짠! 별 3개(완성·힌트 없이·목표 시간), 도감 12장, 매일 바뀌는 「오늘의 그림」.',
+    tags: ['블록 직소', '그림 퍼즐', '도감 12장', '오늘의 그림'],
+    version: 'v0.1',
+    playtime: '한 판 약 1~5분',
+    href: 'games/05-block-jigsaw/index.html',
+    preview: 'block-jigsaw',
+    thumb: 'games/05-block-jigsaw/assets/thumb.svg',
+    daily: '오늘의 그림'
   }
 ];

@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-31T11:07:35.108Z",
+  "seeds": 300,
+  "days": 365,
+  "puzzles": 3977,
+  "errors": 0,
+  "pictures": [
+    {
+      "id": "star",
+      "name": "반짝 별",
+      "diff": "쉬움",
+      "grid": "7x7",
+      "cells": 25,
+      "basePieces": 8,
+      "piecesMin": 7,
+      "piecesMed": 8,
+      "piecesMax": 10
+    },
+    {
+      "id": "cloud",
+      "name": "뭉게구름",
+      "diff": "쉬움",
+      "grid": "7x7",
+      "cells": 30,
+      "basePieces": 9,
+      "piecesMin": 8,
+      "piecesMed": 10,
+      "piecesMax": 12
+    },
+    {
+      "id": "heart",
+      "name": "빨간 하트",
+      "diff": "쉬움",
+      "grid": "7x7",
+      "cells": 34,
+      "basePieces": 11,
+      "piecesMin": 9,
+      "piecesMed": 11,
+      "piecesMax": 13
+    },
+    {
+      "id": "buggi-face",
+      "name": "버기 얼굴",
+      "diff": "쉬움",
+      "grid": "7x7",
+      "cells": 40,
+      "basePieces": 12,
+      "piecesMin": 11,
+      "piecesMed": 13,
+      "piecesMax": 15
+    },
+    {
+      "id": "rocket",
+      "name": "버기 로켓",
+      "diff": "보통",
+      "grid": "8x8",
+      "cells": 44,
+      "basePieces": 14,
+      "piecesMin": 11,
+      "piecesMed": 13,
+      "piecesMax": 15
+    },
+    {
+      "id": "surf",
+      "name": "서핑보드",
+      "diff": "보통",
+      "grid": "8x8",
+      "cells": 38,
+      "basePieces": 10,
+      "piecesMin": 9,
+      "piecesMed": 11,
+      "piecesMax": 13
+    },
+    {
+      "id": "pyo",
+      "name": "표하슬핑",
+      "diff": "보통",
+      "grid": "8x8",
+      "cells": 40,
+      "basePieces": 11,
+      "piecesMin": 10,
+      "piecesMed": 11,
+      "piecesMax": 13
+    },
+    {
+      "id": "buka",
+      "name": "노란 버카",
+      "diff": "보통",
+      "grid": "8x8",
+      "cells": 50,
+      "basePieces": 15,
+      "piecesMin": 12,
+      "piecesMed": 14,
+      "piecesMax": 16
+    },
+    {
+      "id": "buggi",
+      "name": "버기",
+      "diff": "어려움",
+      "grid": "10x10",
+      "cells": 76,
+      "basePieces": 19,
+      "piecesMin": 18,
+      "piecesMed": 20,
+      "piecesMax": 23
+    },
+    {
+      "id": "yellow-buggi",
+      "name": "노란 버기",
+      "diff": "어려움",
+      "grid": "9x9",
+      "cells": 66,
+      "basePieces": 17,
+      "piecesMin": 15,
+      "piecesMed": 18,
+      "piecesMax": 20
+    },
+    {
+      "id": "cake",
+      "name": "생일 케이크",
+      "diff": "어려움",
+      "grid": "10x10",
+      "cells": 54,
+      "basePieces": 15,
+      "piecesMin": 12,
+      "piecesMed": 14,
+      "piecesMax": 17
+    },
+    {
+      "id": "pyo-party",
+      "name": "고깔 쓴 표하슬핑",
+      "diff": "어려움",
+      "grid": "10x10",
+      "cells": 62,
+      "basePieces": 17,
+      "piecesMin": 14,
+      "piecesMed": 17,
+      "piecesMax": 19
+    }
+  ],
+  "dailyPictureCounts": {
+    "0": 26,
+    "1": 32,
+    "2": 32,
+    "3": 28,
+    "4": 28,
+    "5": 30,
+    "6": 31,
+    "7": 35,
+    "8": 38,
+    "9": 29,
+    "10": 31,
+    "11": 25
+  }
+}
