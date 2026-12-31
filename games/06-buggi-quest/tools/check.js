@@ -179,10 +179,11 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   var kw = await page.evaluate(function () { return G.debug.W().p.cd.map(function (v) { return v > 0 ? 1 : 0; }).join(''); });
   check('오른클릭 = 1번 칸 스킬, W = 2번 칸 스킬', rc[0] === '1' && kw[1] === '1', rc + ' → ' + kw);
   await page.keyboard.down('Tab'); await page.waitForTimeout(250); await shot(page, '16b-tab-map'); await page.keyboard.up('Tab');
-  await page.keyboard.press('i'); await page.waitForTimeout(150); var mI = await page.evaluate(function () { return G.debug.modal(); });
-  await page.keyboard.press('i'); await page.waitForTimeout(150); await page.keyboard.press('c'); await page.waitForTimeout(150); var mC = await page.evaluate(function () { return G.debug.modal(); });
+  await page.keyboard.press('i'); await page.waitForTimeout(150); var mI = await page.evaluate(function () { return G.debug.inv().side().R; });
+  await page.keyboard.press('i'); await page.waitForTimeout(150); await page.keyboard.press('c'); await page.waitForTimeout(150); var mC = await page.evaluate(function () { return G.debug.inv().side().L; });
   await shot(page, '16c-char'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
-  check('I = 가방, C = 캐릭터 창, Esc 닫기', mI === 'bag' && mC === 'char', mI + ' ' + mC);
+  var mE = await page.evaluate(function () { return G.debug.inv().isOpen() || !!G.debug.modal(); });
+  check('I = 장비·가방, C = 캐릭터 창 (화면 옆에 붙음), Esc 닫기', mI === 'bag' && mC === 'char' && !mE, mI + ' ' + mC + ' ' + mE);
   // ---- 손맛·속도감·가방 (12/31 주인 요청) ----
   var hudOv = await page.evaluate(function () {
     function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
@@ -225,7 +226,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     var sizes = Object.keys(packs).map(function (k) { return packs[k]; });
     // 정예 하나를 잡으면 전리품 분수 (장비 2개 이상이 튀어 오름)
     var o = W.mobs.filter(function (q) { return q.hp > 0 && !q.boss; })[0], d0 = W.drops.length;
-    S.autoPick = false; o.x = W.p.x + 60; o.y = W.p.y - 20; o.elite = true; o.ename = '테스트'; o.hp = 1; G.core.hitMob(S, W, o, 9999);
+    S.autoPick = false; W.capOn = false; o.x = W.p.x + 60; o.y = W.p.y - 20; o.elite = true; o.ename = '테스트'; o.hp = 1; G.core.hitMob(S, W, o, 9999);
     return { el: el, maxPack: Math.max.apply(null, sizes.concat([0])), fountain: W.drops.length - d0, combo: document.getElementById('combo').dataset.n };
   });
   check('몬스터가 무리(3마리 이상)로 나옴', feel.maxPack >= 3, '가장 큰 무리 ' + feel.maxPack);
@@ -236,7 +237,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     var S = G.debug.S(), W = G.debug.W(), K = G.core, C = G.CONFIG, type = W.mobs.filter(function (q) { return !q.boss; })[0].type, d = C.mobs[type];
     var fast = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fast']), plain = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fire']);
     var r = { fast: fast.spd / plain.spd, cdM: fast.cdM };
-    var sp = K.makeElite(W, type, W.p.x + 40, W.p.y, ['split']), n0 = W.mobs.length; sp.hp = 1; K.hitMob(S, W, sp, 9999);
+    var sp = K.makeElite(W, type, W.p.x + 40, W.p.y, ['split']), n0 = W.mobs.length; sp.hp = 1; W.capOn = false; K.hitMob(S, W, sp, 9999);
     r.kids = W.mobs.slice(n0).filter(function (q) { return q.child && q.hp > 0; }).length;
     var sh = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['shield']), sh2 = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['fast']);
     sh.hp = sh2.hp = sh.max = sh2.max = 1e6; sh.shield = 2; var dA = 0, dB = 0;
@@ -263,11 +264,11 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   });
   await page.waitForTimeout(2600); await page.evaluate(function () { document.getElementById('toasts').innerHTML = ''; }); await shot(page, '24-elite-traits');
   await page.evaluate(function () { var W = G.debug.W(); G.debug.S().autoPick = true; W.p.x = window.__pos.x; W.p.y = window.__pos.y; W.ckT = 0; W.mobs.length = 0; W.zones.length = 0; W.p.inv = 0; var st = G.core.stats(G.debug.S()); W.p.hp = st.hp; });
-  // 가방: 10칸 + 무게 + 20칸 + 물약·두루마리
+  // 가방 (v0.3 7단계): 몸 칸 10 (페이퍼돌) + 가방 40칸(10×4) · 탭 2개 (장비 / 재료·두루마리) · 무게 없음
   await page.evaluate(function () { var S = G.debug.S(); ['helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck', 'w', 'a'].forEach(function (sl, i) { S.bag.push({ slot: sl, tier: 1, grade: i % 3, enh: 0 }); }); G.debug.open('bag'); });
   await page.waitForTimeout(300);
-  var bagUi = await page.evaluate(function () { var m = document.getElementById('modal'); return { eq: m.querySelectorAll('.eqg .cell').length, cells: m.querySelectorAll('.grid .cell').length, w: !!m.querySelector('.wbar'), use: m.querySelectorAll('[data-use]').length, undef: /undefined/.test(m.textContent) }; });
-  check('가방: 장비 10칸 · 가방 20칸 (무게 없음) · 물약 5+두루마리 3', bagUi.eq === 10 && bagUi.cells === 20 && !bagUi.w && bagUi.use === 8 && !bagUi.undef, JSON.stringify(bagUi));
+  var bagUi = await page.evaluate(function () { var m = document.getElementById('dockR'); var r = { eq: m.querySelectorAll('.doll .c.ds').length, cells: m.querySelectorAll('.bgrid .c').length, w: !!m.querySelector('.wbar'), undef: /undefined|NaN/.test(m.textContent) }; m.querySelector('[data-tab=mat]').click(); r.use = m.querySelectorAll('[data-use]').length; m.querySelector('[data-tab=eq]').click(); return r; });
+  check('가방: 몸 칸 10 · 가방 40칸 (무게 없음) · 재료 탭에 물약 5+두루마리 4 (봉인 장치 포함)', bagUi.eq === 10 && bagUi.cells === 40 && !bagUi.w && bagUi.use === 9 && !bagUi.undef, JSON.stringify(bagUi));
   await shot(page, '19-bag');
   // 반지 끼기 → 반지 칸으로
   var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
@@ -330,10 +331,155 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   });
   check('랜덤 옵션: 일반 1 · 희귀 2 · 영웅 3 · 전설 3+고유 = 1~4줄', aff.ok && aff.n.join() === '1,2,3,4', JSON.stringify(aff.n));
   check('전설 고유 효과가 스킬을 바꿈 · 저장해도 남음 · 이상한 옵션은 버림', aff.changed && aff.kept && aff.clean, JSON.stringify(aff));
-  await page.click('#modal [data-bi="0"]'); await page.waitForTimeout(150);
-  var tip = await page.evaluate(function () { var m = document.getElementById('modal'), c = m.querySelector('.cmp'); if (c) c.scrollIntoView({ block: 'center' }); return { cmp: !!c, rows: c ? c.querySelectorAll('div').length : 0, up: c ? c.querySelectorAll('.upg').length : 0, dn: c ? c.querySelectorAll('.dn').length : 0, af: m.querySelectorAll('.item i.af').length, uq: !!m.querySelector('.item i.uq'), col: c && c.querySelector('.upg em') ? getComputedStyle(c.querySelector('.upg em')).color : '', undef: /undefined|NaN/.test(m.textContent) }; });
-  check('비교 툴팁: 능력별 초록 ▲ / 빨강 ▼ · 옵션 줄 · 고유 효과 줄', tip.cmp && tip.rows >= 3 && tip.up >= 1 && tip.af >= 4 && tip.uq && /35, 147, 74/.test(tip.col) && !tip.undef, JSON.stringify(tip));
+  await page.waitForTimeout(200); var tb = await (await page.$('#dockR [data-src="bag:0"]')).boundingBox(); await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2); await page.waitForTimeout(200);
+  var tip = await page.evaluate(function () { var m = document.getElementById('itip'), c = m.querySelector('.tcard'); return { vis: !m.classList.contains('hidden'), cards: m.querySelectorAll('.tcard').length, rows: c ? c.querySelectorAll('.r').length : 0, up: c ? c.querySelectorAll('.r.up').length : 0, dn: c ? c.querySelectorAll('.r.dn').length : 0, uq: !!(c && c.querySelector('.tu')), col: c && c.querySelector('.r.up em') ? getComputedStyle(c.querySelector('.r.up em')).color : '', undef: /undefined|NaN/.test(m.textContent) }; });
+  check('비교 툴팁: 착용 중 장비와 나란히 (2장) · 능력별 초록 ▲ / 빨강 ▼ · 고유 효과 줄', tip.vis && tip.cards === 2 && tip.rows >= 3 && tip.up >= 1 && tip.uq && /95, 209, 111/.test(tip.col) && !tip.undef, JSON.stringify(tip));
   await shot(page, '20-gear-tooltip');
+  // ===== v0.3 7단계 (1/1 인터페이스 회의): 페이퍼돌 · 착용 외형 · 40칸 · 끌어 놓기 · 잠금 · 일괄 · 버리기 · 팔기/되사기 · 창고 · 일시정지 · 저장 =====
+  async function center(sel) { var el = await page.$(sel); if (!el) return null; var b = await el.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, b: b }; }
+  async function dragTo(a, b) { await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(a.x + 10, a.y + 6, { steps: 3 }); await page.mouse.move(b.x, b.y, { steps: 8 }); await page.waitForTimeout(60); await page.mouse.up(); await page.waitForTimeout(150); }
+  await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), K = G.core, r = Math.random; S.bag = []; S.stash = []; ['helm', 'cape', 'neck', 'glove', 'boots', 'off', 'ringL', 'ringR'].forEach(function (k) { S.gear[k] = null; }); S.bag.push(K.newItem(S, 'helm', 3, 1, r)); S.bag.push(K.newItem(S, 'boots', 1, 0, r)); S.bag.push(K.newItem(S, 'glove', 1, 2, r)); S.gold = 0; G.debug.open('bag'); });
+  await page.waitForTimeout(250);
+  // 페이퍼돌: 투구는 머리 위 · 신발은 발 밑 · 무기는 오른쪽 세로로 긴 칸 · 보조는 왼쪽
+  var doll = await page.evaluate(function () { var d = document.querySelector('#dockR .doll').getBoundingClientRect(), o = {}; Array.prototype.forEach.call(document.querySelectorAll('#dockR .doll [data-dz]'), function (c) { var b = c.getBoundingClientRect(); o[c.dataset.dz.slice(3)] = { x: (b.left + b.width / 2 - d.left) / d.width, y: (b.top + b.height / 2 - d.top) / d.height, tall: b.height > b.width * 1.5 }; }); return o; });
+  check('페이퍼돌: 투구 머리 위 · 신발 발 밑 · 갑옷 몸 옆 · 무기 오른손 옆(세로 긴 칸) · 보조 왼손 옆', doll.helm.y < 0.15 && doll.boots.y > 0.85 && doll.a.y > doll.neck.y && doll.w.x > 0.7 && doll.w.tall && doll.off.x < 0.3 && Math.abs(doll.helm.x - 0.5) < 0.1, JSON.stringify(doll));
+  // 끌어 놓기: 가방 투구 → 투구 칸 (끼기)
+  var pos7 = await page.evaluate(function () { var W = G.debug.W(); return { x: W.p.x, y: W.p.y }; });
+  var a0 = await center('#dockR [data-src="bag:0"]'), hz = await center('#dockR [data-dz="eq:helm"]');
+  await dragTo(a0, hz);
+  var dd1 = await page.evaluate(function () { var S = G.debug.S(); return { helm: !!S.gear.helm, bag: S.bag.length }; });
+  // 몸 칸 → 가방 빈 칸 (빼기)
+  var hz2 = await center('#dockR [data-src="eq:helm"]'), e9 = await center('#dockR [data-dz="bag:9"]');
+  await dragTo(hz2, e9);
+  var dd2 = await page.evaluate(function () { var S = G.debug.S(); return { helm: !!S.gear.helm, last: S.bag[S.bag.length - 1].slot, bag: S.bag.length }; });
+  // 가방 안에서 바꾸기 (0 ↔ 1)
+  var b0 = await center('#dockR [data-src="bag:0"]'), b1 = await center('#dockR [data-src="bag:1"]'), s0 = await page.evaluate(function () { return G.debug.S().bag.map(function (i) { return i.slot; }).join(); });
+  await dragTo(b0, b1);
+  var s1 = await page.evaluate(function () { return G.debug.S().bag.map(function (i) { return i.slot; }).join(); });
+  // 오른클릭 = 바로 끼기
+  var gl = await center('#dockR [data-src="bag:' + s1.split(',').indexOf('glove') + '"]'); await page.mouse.click(gl.x, gl.y, { button: 'right' }); await page.waitForTimeout(150);
+  var rcE = await page.evaluate(function () { return !!G.debug.S().gear.glove; });
+  check('끌어 놓기: 가방 → 몸 칸 끼기 · 몸 칸 → 가방 빼기 · 가방 칸끼리 바꾸기 · 오른클릭 끼기', dd1.helm && dd1.bag === 2 && !dd2.helm && dd2.last === 'helm' && s0 !== s1 && s1.split(',')[0] === s0.split(',')[1] && rcE, JSON.stringify([dd1, dd2, s0, s1, rcE]));
+  // 잠금(Ctrl+클릭) → 일괄 판매에서 빠짐 · 정렬
+  await page.evaluate(function () { var S = G.debug.S(), K = G.core, r = Math.random; S.bag = []; for (var i = 0; i < 6; i++) S.bag.push(K.newItem(S, ['w', 'a', 'boots'][i % 3], 1, 0, r)); S.bag.push(K.newItem(S, 'neck', 2, 2, r)); S.bag.push(K.newItem(S, 'ring', 2, 3, r)); G.debug.inv().refresh(); });
+  await page.waitForTimeout(150);
+  var lc = await center('#dockR [data-src="bag:0"]'); await page.keyboard.down('Control'); await page.mouse.click(lc.x, lc.y); await page.keyboard.up('Control'); await page.waitForTimeout(120);
+  var bulk = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(), K = G.core, lk = !!S.bag[0].lk, id = S.bag[0].id, r = K.bulk(S, W, 0, 'sell'); var left = S.bag.map(function (i) { return i.grade; }).join(); var mats0 = S.mats, s2 = K.bulk(S, null, 3, 'salvage'); return { lk: lk, sold: r.n, gold: r.gold > 0, left: left, keep: S.bag.length === 1 && S.bag[0].id === id, salv: s2.mats, mats: S.mats - mats0 }; });
+  check('잠금(Ctrl+클릭): 일괄 판매·분해에서 빠짐 · 일괄 분해 = 영웅 💎1 · 전설 💎3', bulk.lk && bulk.sold === 5 && bulk.gold && bulk.keep && bulk.salv === 4 && bulk.mats === 4, JSON.stringify(bulk));
+  var srt = await page.evaluate(function () { var S = G.debug.S(), K = G.core, r = Math.random; S.bag = [K.newItem(S, 'boots', 1, 0, r), K.newItem(S, 'w', 1, 0, r), K.newItem(S, 'a', 1, 2, r), K.newItem(S, 'w', 1, 2, r)]; K.sortBag(S); return S.bag.map(function (i) { return i.slot + i.grade; }).join(); });
+  check('정렬: 부위 순서 → 등급 높은 것 먼저', srt === 'w2,w0,a2,boots0', srt);
+  // ▲ 는 정말 더 좋을 때만
+  var upk = await page.evaluate(function () { var S = G.debug.S(), K = G.core, r = function () { return 0.5; }; S.gear.w = K.newItem(S, 'w', 3, 2, r); var weak = K.newItem(S, 'w', 0, 0, r), strong = K.newItem(S, 'w', 5, 3, r); return { weak: G.inv.isUp(weak), strong: G.inv.isUp(strong) }; });
+  check('개선 ▲ 표시: 약한 무기엔 없음 · 센 무기엔 있음', !upk.weak && upk.strong, JSON.stringify(upk));
+  // 땅에 버리기 (창 밖으로 끌기): 일반은 바로, 희귀 이상은 확인 창 · 다시 주울 수 있음
+  await page.evaluate(function () { var S = G.debug.S(), K = G.core, r = Math.random; S.bag = [K.newItem(S, 'boots', 1, 0, r), K.newItem(S, 'neck', 1, 2, r)]; G.debug.inv().refresh(); });
+  await page.waitForTimeout(150);
+  var mid = await page.evaluate(function () { var l = document.getElementById('dockL').getBoundingClientRect(), rr = document.getElementById('dockR').getBoundingClientRect(); return { x: ((document.getElementById('dockL').classList.contains('hidden') ? 0 : l.right) + rr.left) / 2, y: window.innerHeight * 0.4 }; });
+  var dz0 = await center('#dockR [data-src="bag:0"]'); await dragTo(dz0, mid);
+  var gd1 = await page.evaluate(function () { var W = G.debug.W(); return { drops: W.drops.filter(function (d) { return d.man; }).length, bag: G.debug.S().bag.length, modal: G.debug.modal() }; });
+  var dz1 = await center('#dockR [data-src="bag:0"]'); await dragTo(dz1, mid);
+  var gd2 = await page.evaluate(function () { return { modal: G.debug.modal(), txt: (document.getElementById('sheet').textContent || '').slice(0, 40) }; });
+  await page.click('#sheet [data-a=yes]').catch(function () {}); await page.waitForTimeout(150);
+  var gd3 = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(), K = G.core; G.debug.close(); var d = W.drops.filter(function (q) { return q.man; }); for (var i = 0; i < 30; i++) K.step(S, W, G.CONFIG.step, { mx: 1, my: 0 }); for (i = 0; i < 30; i++) K.step(S, W, G.CONFIG.step, { mx: -1, my: 0 }); var p = W.p; d.forEach(function (q) { q.x = p.x; q.y = p.y; }); K.step(S, W, G.CONFIG.step, { mx: 0, my: 0 }); return { man: d.length, back: S.bag.length }; });
+  check('버리기: 창 밖(땅)으로 끌면 발밑에 떨어짐 · 희귀 이상은 확인 창 · 다시 주울 수 있음', gd1.drops === 1 && gd1.bag === 1 && !gd1.modal && gd2.modal === 'confirm' && gd3.man === 2 && gd3.back === 2, JSON.stringify([gd1, gd2, gd3]));
+  // 쉼터: 상점 칸으로 끌어 팔기(값 미리 보기) · 되사기 · 창고
+  await page.evaluate(function () { G.debug.camp(0); var S = G.debug.S(), K = G.core, r = Math.random; S.bag = [K.newItem(S, 'boots', 2, 1, r), K.newItem(S, 'neck', 2, 0, r), K.newItem(S, 'glove', 2, 0, r)]; S.stash = []; S.gold = 0; G.debug.open('stash'); });
+  await page.waitForTimeout(250);
+  var sb = await center('#dockR [data-src="bag:0"]'), sz = await center('#dockR .sellz');
+  await page.mouse.move(sb.x, sb.y); await page.mouse.down(); await page.mouse.move(sb.x + 8, sb.y + 8, { steps: 2 }); await page.mouse.move(sz.x, sz.y, { steps: 8 }); await page.waitForTimeout(80);
+  var pv = await page.evaluate(function () { return { z: document.querySelector('#dockR .sellz').textContent, tip: !document.getElementById('itip').classList.contains('hidden') }; });
+  await page.mouse.up(); await page.waitForTimeout(150);
+  var sold = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); return { gold: S.gold, bb: (W.buyback || []).length, bag: S.bag.length }; });
+  var bbc = await center('#dockR [data-bb="0"]'); await page.mouse.click(bbc.x, bbc.y); await page.waitForTimeout(150);
+  var bought = await page.evaluate(function () { var S = G.debug.S(); return { gold: S.gold, bag: S.bag.length }; });
+  check('상점 칸으로 끌기 = 팔기 (끄는 동안 값 미리 보기 + 툴팁 유지) · 되사기', /🪙 \+\d+ 에 팔기/.test(pv.z) && pv.tip && sold.gold > 0 && sold.bb >= 1 && sold.bag === 2 && bought.gold === 0 && bought.bag === 3, JSON.stringify([pv, sold, bought]));
+  var st0 = await center('#dockR [data-src="bag:0"]'), stz = await center('#dockL [data-dz="stash:0"]'); await dragTo(st0, stz);
+  var stI = await center('#dockL [data-src="stash:0"]'); await page.mouse.click(stI.x, stI.y, { button: 'right' }); await page.waitForTimeout(120);
+  var st1 = await center('#dockR [data-src="bag:0"]'); await page.mouse.click(st1.x, st1.y, { button: 'right' }); await page.waitForTimeout(120);
+  var stash = await page.evaluate(function () { var S = G.debug.S(); return { stash: S.stash.length, bag: S.bag.length, cells: document.querySelectorAll('#dockL .sgrid .c').length }; });
+  check('쉼터 창고 80칸: 가방 → 창고 끌기 · 오른클릭으로 오가기', stash.cells === 80 && stash.stash === 1 && stash.bag === 2, JSON.stringify(stash));
+  await shot(page, '31-stash');
+  // 저장: 잠금·창고가 남음 · 옛 저장(창고·잠금 없음)도 그대로 읽힘 (판 v1, 백업으로 밀려나지 않음)
+  var sv = await page.evaluate(function () { var S = G.debug.S(), K = G.core; S.bag[0].lk = 1; var o = JSON.parse(JSON.stringify(S)), back = K.validate(o); var old = JSON.parse(JSON.stringify(S)); delete old.stash; old.bag.forEach(function (i) { delete i.lk; }); old.bag = []; for (var q = 0; q < 25; q++) old.bag.push(JSON.parse(JSON.stringify(K.newItem(S, 'boots', 1, 0, Math.random)))); var ob = K.validate(old);
+    var key = G.CONFIG.keys.save, prev = localStorage.getItem(key), bak = localStorage.getItem(G.CONFIG.keys.saveBak); localStorage.setItem(key, JSON.stringify(old)); var got = G.storage.getSave(), bak2 = localStorage.getItem(G.CONFIG.keys.saveBak); localStorage.setItem(key, prev);
+    return { lk: !!back.bag[0].lk, stash: back.stash.length, v: back.v, old: !!ob && ob.stash.length === 0 && ob.bag.length === 25, load: !!got, bak: bak === bak2 }; });
+  check('저장: 잠금·창고 남음 · 옛 저장(20칸·창고 없음)도 그대로 읽힘 · 백업으로 안 밀림 (v1 유지)', sv.lk && sv.stash === 1 && sv.v === 1 && sv.old && sv.load && sv.bak, JSON.stringify(sv));
+  // 창이 열리면 일시정지: 체력 1 + 몬스터 옆에서 가방을 열고 툴팁을 봐도 안 죽음
+  var ps = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), W = G.debug.W(), K = G.core; G.debug.region(1); var type = G.CONFIG.regions[1].mobs[0], m = K.makeElite(W, type, W.p.x + 20, W.p.y, []); m.aggro = true; m.st = 'chase'; W.p.hp = 1; W.p.inv = 0; S.pots.hp = 0; S.autoPot = false; G.debug.open('bag'); return { t: W.t }; });
+  var hv = await center('#dockR .doll [data-src]'); if (hv) await page.mouse.move(hv.x, hv.y);
+  await page.waitForTimeout(2500);
+  var ps2 = await page.evaluate(function () { var W = G.debug.W(); return { t: W.t, hp: W.p.hp, dead: W.p.dead > 0 }; });
+  check('창(I)이 열리면 게임이 멈춤 — 체력 1로 툴팁을 봐도 안 맞음', ps2.t === ps.t && ps2.hp === 1 && !ps2.dead, JSON.stringify([ps, ps2]));
+  await page.evaluate(function () { G.debug.close(); var W = G.debug.W(), S = G.debug.S(); W.mobs.length = 0; W.p.hp = G.core.stats(S).hp; S.pots.hp = 5; S.autoPot = true; });
+  await page.evaluate(function (q) { var W = G.debug.W(); W.p.x = q.x; W.p.y = q.y; W.ckT = 0; }, pos7);
+  // 착용 외형: 무기·갑옷·투구·망토를 끼면 캐릭터 그림이 바뀜 (3직업)
+  var looks = await page.evaluate(function () {
+    var K = G.core, out = {}, r = function () { return 0.5; };
+    ['knight', 'mage', 'fairy'].forEach(function (cls) {
+      var S = K.newChar(cls, 1), base = { w: S.gear.w, a: S.gear.a }, full = { w: K.newItem(S, 'w', 5, 3, r), a: K.newItem(S, 'a', 5, 3, r), helm: K.newItem(S, 'helm', 4, 2, r), cape: K.newItem(S, 'cape', 3, 2, r) };
+      function snap(gear) { var c = document.createElement('canvas'); c.width = 120; c.height = 140; var g = c.getContext('2d'); G.heroes.draw(g, cls, 60, 130, { t: 0.3, gear: gear }, 1.4); var d = g.getImageData(0, 0, 120, 140).data, h = 0; for (var i = 0; i < d.length; i += 4) h = (h * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7 + d[i + 3]) | 0; return h; }
+      var hb = snap(base), hw = snap({ w: full.w, a: base.a }), ha = snap({ w: base.w, a: full.a }), hh = snap({ w: base.w, a: base.a, helm: full.helm }), hc = snap({ w: base.w, a: base.a, cape: full.cape });
+      out[cls] = [hw !== hb, ha !== hb, hh !== hb, hc !== hb].map(Number).join('');
+    });
+    return out;
+  });
+  check('착용 외형: 무기·갑옷·투구·망토가 그림에 보임 (기사·마법사·요정)', looks.knight === '1111' && looks.mage === '1111' && looks.fairy === '1111', JSON.stringify(looks));
+  // ---- 단계 8 격리: 정예·대장을 HP 15% 아래로 → 무력화 → 봉인 장치(X)로 격리 = 기록·연구·효과·문서 (전리품 없음) / 실패 → 탈출 ----
+  var cap = await page.evaluate(function () {
+    G.debug.close(); var S = G.debug.S(), W = G.debug.W(), K = G.core, C = G.CONFIG, LO = G.LORE, CP = C.capture, out = {};
+    var bak = { base: CP.base, maxP: CP.maxP }, codex0 = JSON.stringify(S.codex), docs0 = S.docs.slice(), rp0 = S.rp, sc0 = S.scrolls.cap;
+    function run(sec, inp) { var ev = W.ev.slice(); W.ev.length = 0; for (var i = 0; i < sec * 30; i++) { W.p.inv = 1; W.p.hp = 9999; K.step(S, W, C.step, inp || { mx: 0, my: 0 }); ev = ev.concat(W.ev); W.ev.length = 0; } return ev; }
+    function mk() { W.mobs.length = 0; W.ev.length = 0; var type = C.regions[0].mobs[0], m = K.makeElite(W, type, W.p.x + 30, W.p.y, [], 0); m.atk = 0; return m; }
+    function kinds(ev) { return ev.map(function (e) { return e.k; }).filter(function (k) { return /subdue|contain|escape|capStart|capStop|doc|kill|loot/.test(k); }).join(','); }
+    G.debug.region(0); S.codex = {}; S.docs = []; S.rp = 0; S.scrolls.cap = 3; W.drops.length = 0;
+    var hp0 = K.stats(S).hp;
+    // ① 무력화: 체력 15% 밑으로
+    var m = mk(); W.capOn = true; K.hitMob(S, W, m, 1e6, { crit: false });
+    out.sub = m.subT > 0 && m.hp > 0; out.code = LO.byType[m.type].code;
+    // ② 격리 성공 (확률 100%로 고정)
+    CP.base = 5; CP.maxP = 1; var d0 = W.drops.length;
+    K.startCapture(S, W); var ev = run(CP.chan + 0.3);
+    out.ok = kinds(ev); out.gone = W.mobs.indexOf(m) < 0 || m.hp <= 0; out.noLoot = W.drops.length === d0;
+    out.codex = S.codex[out.code] === 1; out.rp = S.rp; out.doc = S.docs.length; out.left = S.scrolls.cap;
+    out.perk = K.stats(S).hp > hp0;
+    // ③ 실패 → 탈출 (체력 40%, 더 사나움)
+    CP.base = -5; CP.maxP = 1; var m2 = mk(); W.capOn = true; K.hitMob(S, W, m2, 1e6, { crit: false }); var atk0 = m2.atk = 10;
+    K.startCapture(S, W); ev = run(CP.chan + 0.3);
+    out.fail = kinds(ev); out.esc = m2.enr === 1 && m2.atk > atk0 && ev.some(function (e) { return e.k === 'escape' && e.why === 'fail'; });   // (탈출 뒤 다시 몰아붙이면 또 무력화될 수 있음)
+    // ④ 움직이면 끊김
+    CP.base = 5; var m3 = mk(); W.capOn = true; K.hitMob(S, W, m3, 1e6, { crit: false }); K.startCapture(S, W); ev = run(0.4, { mx: 1, my: 0 });
+    out.move = kinds(ev) + '|' + !!W.p.cap + '|' + (m3.subT > 0);
+    // ⑤ 시간 초과 → 탈출
+    m3.subT = 0.1; ev = run(0.3); out.time = kinds(ev);
+    // ⑥ 장치가 없으면 무력화 없이 그냥 쓰러짐 = 전리품 (처치 경로)
+    S.scrolls.cap = 0; var m4 = mk(); run(0.05); var dk = W.drops.length; out.capOff = W.capOn; K.hitMob(S, W, m4, 1e6, { crit: false });
+    out.kill = m4.hp <= 0 && !(m4.subT > 0) && W.drops.length > dk;
+    // ⑦ 저장 왕복
+    var back = K.validate(JSON.parse(JSON.stringify(S))); out.save = back.codex[out.code] === 1 && back.rp === S.rp && back.docs.length === S.docs.length;
+    out.rank = K.rankOf({ rp: 40 }).name; out.ents = LO.entities.length; out.codes = LO.entities.map(function (e) { return e.code; }).join(',').slice(0, 17);
+    out.docsN = LO.docs.length;
+    // 화면용: 기록 몇 개 채워 둠
+    S.codex = JSON.parse(codex0); S.docs = docs0; S.rp = rp0; S.scrolls.cap = sc0;
+    ['B-001', 'B-002', 'B-003', 'B-004', 'B-007'].forEach(function (c) { S.codex[c] = S.codex[c] || 1; }); S.rp = Math.max(S.rp, 14); if (S.docs.indexOf('D-01') < 0) S.docs.push('D-01', 'D-02', 'D-04');
+    CP.base = bak.base; CP.maxP = bak.maxP; W.mobs.length = 0; W.drops.length = 0; W.p.cap = null;
+    return out;
+  });
+  check('격리 ① 정예 HP 15% 밑 = 무력화 (쓰러지지 않음)', cap.sub, JSON.stringify(cap));
+  check('격리 ② 봉인 장치 → 기록·연구·첫 효과·문서 · 전리품 없음 · 장치 1개 씀', /capStart/.test(cap.ok) && /contain/.test(cap.ok) && cap.gone && cap.noLoot && cap.codex && cap.rp > 0 && cap.doc === 1 && cap.left === 2, cap.ok);
+  check('격리 ③ 실패 = 탈출 (체력 40% · 더 사나움)', /escape/.test(cap.fail) && cap.esc, cap.fail);
+  check('격리 ④ 움직이면 끊김 · ⑤ 시간 초과 = 탈출', /capStop/.test(cap.move) && /\|false\|true/.test(cap.move) && /escape/.test(cap.time), cap.move + ' / ' + cap.time);
+  check('격리 ⑥ 장치 없으면 그냥 처치 = 전리품', cap.capOff === false && cap.kill, JSON.stringify([cap.capOff, cap.kill]));
+  check('격리 ⑦ 저장 왕복 · 계급 · 코드 B-001.. · 이상체 18 · 문서 18', cap.save && cap.rank === '선임 기록원' && cap.codes === 'B-001,B-002,B-003' && cap.ents === 18 && cap.docsN === 18, JSON.stringify([cap.save, cap.rank, cap.codes, cap.ents, cap.docsN]));
+  // 화면: 무력화된 정예 + 격리 중 고리 / 도감 J
+  await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(), K = G.core, C = G.CONFIG; S.scrolls.cap = Math.max(2, S.scrolls.cap); W.capOn = true; var m = K.makeElite(W, G.LORE.entities[1].mob, W.p.x + 60, W.p.y - 10, [], 0); m.atk = 0; K.hitMob(S, W, m, 1e6, { crit: false }); K.startCapture(S, W); if (W.p.cap) { W.p.cap.t0 = 60; W.p.cap.t = 33; } m.subT = m.subT0 = 60; m.subT -= 21; W.p.inv = 5; });
+  await page.waitForTimeout(500); await page.evaluate(function () { var W = G.debug.W(), S = G.debug.S(), m = W.mobs.filter(function (o) { return o.subT > 0; })[0]; if (m) { m.x = W.p.x + 85; m.y = W.p.y - 6; m.kx = m.ky = 0; if (!W.p.cap) G.core.startCapture(S, W); if (W.p.cap) { W.p.cap.t0 = 60; W.p.cap.t = 33; } } document.getElementById('toasts').innerHTML = ''; }); await shot(page, '33-capture');
+  var cdx = await page.evaluate(function () { var W = G.debug.W(); W.p.cap = null; W.mobs.length = 0; G.debug.open('codex'); var r = document.getElementById('sheet'); return { n: r.querySelectorAll('.ce').length, lk: r.querySelectorAll('.ce.lk').length, scp: /SCP|Safe|Euclid|Keter|재단/i.test(r.textContent) }; });
+  check('격리 기록 창(J): 18칸 · 못 본 건 ??? · 다른 작품 용어 없음', cdx.n === 18 && cdx.lk > 0 && cdx.lk < 18 && !cdx.scp, JSON.stringify(cdx));
+  await shot(page, '34-codex');
+  await page.evaluate(function () { G.debug.close(); G.debug.open('codex', 'res'); }); await page.waitForTimeout(150); await shot(page, '35-codex-research');
+  var hasX = await page.evaluate(function () { G.debug.close(); return !!document.getElementById('pCap') && !!document.getElementById('bCodex'); });
+  check('HUD: 봉인 장치(X) · 격리 기록(J) 버튼', hasX, '');
+  await page.evaluate(function (q) { var W = G.debug.W(); W.p.x = q.x; W.p.y = q.y; W.ckT = 0; }, pos7);
   // 바람길 두루마리: 같은 지역 안 다른 곳으로
   var tele = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), W = G.debug.W(); S.scrolls.tele = 1; var a = { x: W.p.x, y: W.p.y, r: G.core.regionAt(W.p.x, W.p.y) }; G.core.readScroll(S, W, 'tele'); return { d: Math.hypot(W.p.x - a.x, W.p.y - a.y), same: G.core.regionAt(W.p.x, W.p.y) === a.r, left: S.scrolls.tele }; });
   check('바람길 두루마리: 같은 지역 다른 곳 · 1장 씀', tele.d > 50 && tele.same && tele.left === 0, JSON.stringify(tele));
@@ -420,6 +566,15 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   var big = await page.evaluate(function () { var b = document.querySelector('.belt').getBoundingClientRect(), c = document.getElementById('game'); return { cw: c.clientWidth, ch: c.clientHeight, beltB: Math.round(innerHeight - b.bottom), beltC: Math.round((b.left + b.right) / 2 - innerWidth / 2), sw: document.documentElement.scrollWidth }; });
   check('1920×1080: 캔버스 꽉 · 스킬 바 아래 가운데 · 가로 넘침 없음', big.cw === 1920 && big.ch === 1080 && Math.abs(big.beltC) <= 2 && big.beltB >= 0 && big.sw <= 1921, JSON.stringify(big));
   await shot(page, '17-1920x1080');
+  // 1920×1080: 캐릭터(C) + 장비·가방(I) 둘 다 열어도 가운데 전투 화면이 보임 · 다크 UI · 가방 꽉 찬 상태
+  await page.evaluate(function () { var S = G.debug.S(), K = G.core, r = Math.random; G.debug.lv(14); S.bag = []; for (var i = 0; i < 40; i++) S.bag.push(K.newItem(S, ['w', 'a', 'helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck'][i % 9], i % 6, [0, 0, 0, 1, 1, 2, 3][i % 7], r)); ['helm', 'cape', 'neck', 'glove', 'boots', 'off', 'ringL', 'ringR'].forEach(function (k, j) { S.gear[k] = K.newItem(S, k.indexOf('ring') === 0 ? 'ring' : k, 3, 1 + j % 3, r); }); S.gear.w = K.newItem(S, 'w', 4, 3, r); S.gear.a = K.newItem(S, 'a', 4, 2, r); G.debug.open('bag'); G.debug.open('char'); });
+  await page.waitForTimeout(400);
+  var dk = await page.evaluate(function () { var l = document.getElementById('dockL').getBoundingClientRect(), r = document.getElementById('dockR').getBoundingClientRect(), cs = getComputedStyle(document.getElementById('dockR')); return { gap: Math.round(r.left - l.right), lB: Math.round(l.bottom), rB: Math.round(r.bottom), H: innerHeight, bg: cs.backgroundColor, full: document.querySelectorAll('#dockR .bgrid .c[data-src]').length, cells: Math.round(document.querySelector('#dockR .bgrid .c').getBoundingClientRect().width) }; });
+  check('1920×1080: C + I 함께 열어도 가운데 전투 화면 600px 이상 보임 · 어두운 강철 판 · 칸 44px 이상', dk.gap >= 600 && dk.rB <= dk.H && /rgb\(21, 24, 27\)/.test(dk.bg) && dk.full === 40 && dk.cells >= 44, JSON.stringify(dk));
+  await shot(page, '28-inv-1920');
+  await page.evaluate(function () { G.debug.close(); G.debug.open('char'); }); await page.waitForTimeout(250); await shot(page, '29-char-1920');
+  await page.evaluate(function () { G.debug.close(); G.debug.open('bag'); }); await page.waitForTimeout(250); await shot(page, '30-bag-full');
+  await page.evaluate(function () { G.debug.close(); G.debug.region(1); }); await page.waitForTimeout(1800); await shot(page, '32-field-dark-1920');
   var mctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), mp2 = await mctx.newPage();
   await mp2.goto(GAME, { waitUntil: 'load' }); await mp2.waitForTimeout(500);
   var pcOnly = await mp2.evaluate(function () { var e = document.getElementById('pcOnly'); return !e.classList.contains('hidden') && /PC에서 플레이/.test(e.textContent); });

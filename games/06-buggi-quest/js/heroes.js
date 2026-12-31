@@ -30,7 +30,7 @@
   function sparkle(g, x, y, r, col) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r * 0.3, y - r * 0.3); g.lineTo(x + r, y); g.lineTo(x + r * 0.3, y + r * 0.3); g.lineTo(x, y + r); g.lineTo(x - r * 0.3, y + r * 0.3); g.lineTo(x - r, y); g.lineTo(x - r * 0.3, y - r * 0.3); g.closePath(); fill(g, col || '#FFF6C8'); stroke(g, 1.2); }
 
   // ================= 기사 =================
-  var STEEL = '#C3CDD8', STEEL_D = '#8E9BAA', STEEL_L = '#E8EEF3', TABARD = '#2F7D5B';
+  var STEEL = '#C3CDD8', STEEL_D = '#8E9BAA', STEEL_L = '#E8EEF3', TABARD = '#2F7D5B', BLADE = 31, EDGE = null, HELM = null, SHIELD = '#B9653A';
   function knight(g, st) {
     var t = st.t, ph = t * 7.5, w = st.walk;
     var stepK = Math.abs(Math.sin(ph));                       // 0 = 발 디딤
@@ -64,6 +64,10 @@
     g.save(); g.translate(0, -70); g.rotate(plume);
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-12, -8, -16, 4); g.quadraticCurveTo(-8, -1, 0, 4); g.closePath(); fill(g, '#3FBF6E'); stroke(g, 1.8);
     g.restore();
+    if (HELM) {   // 투구 장비: 단계가 오르면 뿔 → 큰 뿔, 등급색 볏
+      if (HELM.t >= 2) { poly(g, [[-11, -68], [-20 - HELM.t, -80 - HELM.t * 1.5], [-8, -72]], STEEL_L, 1.8); poly(g, [[11, -68], [20 + HELM.t, -80 - HELM.t * 1.5], [8, -72]], STEEL_L, 1.8); }
+      poly(g, [[-3, -72], [0, -80 - HELM.g * 2], [3, -72]], HELM.c, 1.6);
+    }
     poly(g, [[-12, -54], [-13, -66], [-7, -72], [7, -72], [13, -66], [12, -54]], STEEL);
     g.beginPath(); g.rect(-8, -66, 16, 9); fill(g, GREEN); stroke(g, 1.8);
     eyes(g, 0, -61.5, 3.6, 1.6, hurtK > 0.3);
@@ -71,7 +75,7 @@
     g.restore();
     // 방패 (몸 앞 왼쪽). 맞으면 앞으로 들어 막음
     g.save(); g.translate(-17 - hurtK * 4, -36 - hurtK * 6 - breath * 0.6); g.rotate(-0.08 - hurtK * 0.25);
-    poly(g, [[-8, -12], [8, -12], [8, 2], [0, 13], [-8, 2]], '#B9653A');
+    poly(g, [[-8, -12], [8, -12], [8, 2], [0, 13], [-8, 2]], SHIELD);
     poly(g, [[-4.5, -8], [4.5, -8], [4.5, 1], [0, 7], [-4.5, 1]], SCARF, 1.4);
     g.restore();
     // 칼 팔: 어깨(15,−46)에서 각도 a. 쉴 땐 아래로, 공격 = 뒤 위에서 앞 아래로 크게 휘두름, 레벨업 = 하늘로
@@ -88,7 +92,8 @@
     var hx = shx + Math.cos(a) * 11, hy = shy + Math.sin(a) * 11;
     line(g, [[shx, shy], [hx, hy]], 6.5); line(g, [[shx, shy], [hx, hy]], 3.8, STEEL);
     g.save(); g.translate(hx, hy); g.rotate(a);
-    poly(g, [[2, -2.6], [31, -2.2], [36, 0], [31, 2.2], [2, 2.6]], STEEL_L, 1.8);    // 칼날
+    poly(g, [[2, -2.6 - (BLADE - 31) * 0.05], [BLADE, -2.2 - (BLADE - 31) * 0.06], [BLADE + 5, 0], [BLADE, 2.2 + (BLADE - 31) * 0.06], [2, 2.6 + (BLADE - 31) * 0.05]], STEEL_L, 1.8);    // 칼날 (무기 단계 = 길이)
+    if (EDGE) { g.save(); g.globalAlpha *= 0.85; line(g, [[4, 0], [BLADE + 2, 0]], 1.6, EDGE); g.restore(); }
     line(g, [[0, -6], [0, 6]], 3.2, '#B9653A');                                 // 날밑
     line(g, [[-5, 0], [0, 0]], 3.2, '#6B4A3E');
     g.restore();
@@ -97,7 +102,7 @@
   }
 
   // ================= 마법사 =================
-  var ROBE = '#5C55B8', ROBE_D = '#433C93', TRIM = '#E9B949', HAT = '#4B4398';
+  var ROBE = '#5C55B8', ROBE_D = '#433C93', TRIM = '#E9B949', HAT = '#4B4398', ORB = '#B79CFF', HATG = null;
   function magicCircle(g, k, t) {   // 발밑 마법진 (시전 중)
     var a = Math.sin(Math.min(1, k) * Math.PI);
     g.save(); g.globalAlpha *= 0.9 * a; g.scale(1, 0.36);
@@ -149,7 +154,8 @@
     g.quadraticCurveTo(6 + tip * 0.6, -20, 9, 0); g.closePath(); fill(g, HAT); stroke(g);
     line(g, [[-8, -3], [8, -3]], 2.6, TRIM);
     ell(g, 0, 0, 17, 4.2, HAT, 2.2);
-    sparkle(g, -1, -12, 2.6, '#FFE38A');
+    sparkle(g, -1, -12, 2.6, HATG || '#FFE38A');
+    if (HATG) line(g, [[-8, -6], [8, -6]], 1.6, HATG);
     g.restore();
     // 지팡이 + 빛 구슬 (앞 손). 공격·시전 = 앞으로 기울여 내밈, 레벨업 = 위로
     var sa = -0.08 + (castK >= 0 ? Math.sin(Math.min(1, castK) * Math.PI) * 0.55 : 0) - lvK * 0.1;
@@ -161,14 +167,14 @@
     var glow = 0.55 + 0.25 * Math.sin(t * 5.3) + 0.12 * Math.sin(t * 13.1) + (castK >= 0 ? Math.sin(Math.min(1, castK) * Math.PI) * 0.6 : 0) + lvK * 0.7;
     var gR = 14 + glow * 6, ga = g.globalAlpha; g.globalAlpha = ga * Math.min(1, 0.55 * glow);   // 빛 일렁임 (구운 빛 그림을 크기·밝기만 바꿔 그림)
     g.drawImage(glowImg(), -gR, -31 - gR, gR * 2, gR * 2); g.globalAlpha = ga;
-    ell(g, 0, -31, 4.6, 4.6, '#B79CFF', 1.8); dot(g, -1.4, -32.4, 1.4, '#FFFFFF');
+    ell(g, 0, -31, 4.6, 4.6, ORB, 1.8); dot(g, -1.4, -32.4, 1.4, '#FFFFFF');
     g.restore();
     if (lvK > 0.5) { sparkle(g, hx - 12, hy - 52, 4); sparkle(g, hx + 10, hy - 44, 3); }
     g.restore();
   }
 
   // ================= 요정 =================
-  var LEAF = '#6FCF6A', LEAF_D = '#3E9A4B', WING = 'rgba(226,255,240,.72)', BOW = '#B9653A';
+  var LEAF = '#6FCF6A', LEAF_D = '#3E9A4B', WING = 'rgba(226,255,240,.72)', BOW = '#B9653A', CIRC = null;
   function fairy(g, st) {
     var t = st.t, w = st.walk;
     var hurtK = st.hurt >= 0 ? Math.sin(st.hurt * Math.PI) : 0, lv = st.lv >= 0 && st.lv < 1 ? st.lv : -1;
@@ -204,6 +210,7 @@
     g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(7, -4, 8, -10); g.quadraticCurveTo(2, -6, 0, 0); fill(g, LEAF); stroke(g, 1.5);
     g.restore();
     ell(g, -2.8, -34.5, 1.6, 2.2, 'rgba(255,255,255,.55)', 0, -0.4);
+    if (CIRC) { g.beginPath(); g.ellipse(0, -36, 7.6, 2.2, 0, Math.PI, TAU); stroke(g, 1.8, '#C9A86A'); ell(g, 0, -38.2, 1.9, 1.9, CIRC, 1.1); }   // 투구 장비 = 작은 머리띠 + 등급색 보석
     eyes(g, 0, -31.5, 2.8, 1.3, hurtK > 0.3);
     // 활 (앞). 공격 = 시위를 뒤로 당겼다 놓음
     var pull = 0, arrow = false;
@@ -232,8 +239,50 @@
     if (st.face < 0) g.scale(-1, 1);   // 새 캐릭터라 좌우 뒤집기 OK (버기 본인은 뒤집지 않음)
     var s0 = st.dead ? { t: 0, walk: false, atk: -1, cast: -1, hurt: 0.5, lv: -1, dead: true } : st;
     if (s0.atk == null) s0.atk = -1; if (s0.cast == null) s0.cast = -1; if (s0.hurt == null) s0.hurt = -1; if (s0.lv == null) s0.lv = -1;
+    var restore = look(cls, st.gear);
+    if (st.gear && st.gear.cape) cape(g, cls, st.gear.cape, st.t || 0, !!st.walk);
     f(g, s0);
+    restore();
     g.restore();
   }
-  G.heroes = { draw: draw, HEIGHT: HEIGHT };
+  // ---------- v0.3 7단계: 낀 장비가 그림에 보임 (무기·갑옷·투구·망토, 단계 = 모양 · 등급 = 색) ----------
+  function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = n >> 16, gg = (n >> 8) & 255, b = n & 255; function m(c) { return Math.max(0, Math.min(255, Math.round(f < 0 ? c * (1 + f) : c + (255 - c) * f))); } return '#' + ((1 << 24) + (m(r) << 16) + (m(gg) << 8) + m(b)).toString(16).slice(1); }
+  var METAL = ['#C3CDD8', '#AEB8C4', '#949FAD', '#7C8593', '#646B78', '#55505E'];
+  var ROBES = ['#5C55B8', '#4E4AA0', '#433F86', '#4A3266', '#3B2E52', '#47253A'];
+  var LEAVES = ['#6FCF6A', '#5DB46A', '#4F9A63', '#43815C', '#3C6B57', '#4B5A5A'];
+  function gcol(it) { var G0 = C.gear.grades[it.grade]; return G0 ? G0.color : '#9AA0A6'; }
+  function look(cls, gear) {
+    var saved = [STEEL, STEEL_D, STEEL_L, TABARD, BLADE, EDGE, HELM, SHIELD, ROBE, ROBE_D, TRIM, HAT, ORB, HATG, LEAF, LEAF_D, BOW, CIRC];
+    if (gear) {
+      var a = gear.a, w = gear.w, h = gear.helm, o = gear.off;
+      if (cls === 'knight') {
+        if (a) { STEEL = METAL[a.tier] || STEEL; STEEL_D = shade(STEEL, -0.25); STEEL_L = shade(STEEL, 0.35); TABARD = shade(gcol(a), -0.45); }
+        if (w) { BLADE = 31 + w.tier * 2.2 + (w.enh || 0) * 0.4; EDGE = w.grade >= 1 ? gcol(w) : null; }
+        if (h) HELM = { t: h.tier, g: h.grade, c: gcol(h) };
+        if (o) SHIELD = shade(gcol(o), -0.25);
+      } else if (cls === 'mage') {
+        if (a) { ROBE = ROBES[a.tier] || ROBE; ROBE_D = shade(ROBE, -0.25); TRIM = a.grade >= 1 ? gcol(a) : TRIM; }
+        if (w) ORB = w.grade >= 1 ? gcol(w) : ORB;
+        if (h) { HAT = shade(ROBES[h.tier] || HAT, -0.1); HATG = gcol(h); }
+      } else if (cls === 'fairy') {
+        if (a) { LEAF = LEAVES[a.tier] || LEAF; LEAF_D = shade(LEAF, -0.3); }
+        if (w) BOW = w.grade >= 1 ? shade(gcol(w), -0.2) : ['#B9653A', '#A0582F', '#8A4C2A', '#6E3F26', '#5A3424', '#4A2C26'][w.tier] || BOW;
+        if (h) CIRC = gcol(h);
+      }
+    }
+    return function () {
+      STEEL = saved[0]; STEEL_D = saved[1]; STEEL_L = saved[2]; TABARD = saved[3]; BLADE = saved[4]; EDGE = saved[5]; HELM = saved[6]; SHIELD = saved[7];
+      ROBE = saved[8]; ROBE_D = saved[9]; TRIM = saved[10]; HAT = saved[11]; ORB = saved[12]; HATG = saved[13]; LEAF = saved[14]; LEAF_D = saved[15]; BOW = saved[16]; CIRC = saved[17];
+    };
+  }
+  /** 망토: 어깨에서 내려오는 천 (몸 뒤에 먼저 그림), 등급색을 어둡게 + 단으로 등급색 */
+  function cape(g, cls, it, t, walk) {
+    var c = shade(gcol(it), -0.5), tr = gcol(it), sw = Math.sin(t * (walk ? 7 : 1.5)) * (walk ? 3 : 1);
+    var top = cls === 'knight' ? -52 : cls === 'mage' ? -44 : -40, bot = cls === 'knight' ? -12 : cls === 'mage' ? -8 : -18, wT = cls === 'fairy' ? 6 : 12, wB = cls === 'fairy' ? 9 : 18 + it.tier;
+    if (cls === 'fairy') { g.save(); g.translate(0, -(14 + Math.sin(t * 2.6) * 3)); }
+    g.beginPath(); g.moveTo(-wT, top); g.lineTo(wT, top); g.quadraticCurveTo(wB * 0.8, (top + bot) / 2, wB - sw, bot); g.lineTo(-wB - sw, bot); g.quadraticCurveTo(-wB * 0.8, (top + bot) / 2, -wT, top); g.closePath(); fill(g, c); stroke(g, 1.8);
+    line(g, [[-wB - sw + 1, bot - 2], [wB - sw - 1, bot - 2]], 1.8, tr);
+    if (cls === 'fairy') g.restore();
+  }
+  G.heroes = { draw: draw, HEIGHT: HEIGHT, look: look };
 })();

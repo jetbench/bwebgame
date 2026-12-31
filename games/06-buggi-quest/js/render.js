@@ -275,6 +275,19 @@
         if (o.cdM && (o.st === 'chase')) { ctx.strokeStyle = 'rgba(95,211,245,.8)'; ctx.lineWidth = 2; for (var li = 0; li < 3; li++) { var ly = o.y - d.r * (0.6 + li * 0.5); ctx.beginPath(); ctx.moveTo(o.x - o.face * (d.r + 4), ly); ctx.lineTo(o.x - o.face * (d.r + 14 + li * 3), ly); ctx.stroke(); } }
       }
       if (o.lv - S.lv >= 4 && !o.boss) outText('Lv' + o.lv, o.x - 10, o.y + 18, 9, '#FF9A8A', 2.5);
+      if (o.subT > 0) {   // 무력화: 빛 사슬 고리 세 겹 + 남은 시간 호 (봉인 장치 X 로 격리)
+        var sr = d.r * 1.7, sf = o.subT / (o.subT0 || 1), cy = o.y - d.r;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(184,214,255,.75)'; ctx.lineWidth = 2;
+        for (var ci = 0; ci < 3; ci++) { var ca = W.t * (1.4 + ci * 0.5) + ci * 2.1; ctx.beginPath(); ctx.ellipse(o.x, cy, sr, sr * 0.34, ca % Math.PI, 0, Math.PI * 2); ctx.stroke(); }
+        for (var ck = 0; ck < 8; ck++) { var kk = W.t * 1.8 + ck * Math.PI / 4; A.el(ctx, o.x + Math.cos(kk) * sr, cy + Math.sin(kk) * sr * 0.34, 3, 2, '#DDEBFF', 1); }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(14,16,18,.85)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(o.x, o.y - d.r * 2.9 - 18, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = sf > 0.35 ? '#B8D6FF' : '#FF7A6A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(o.x, o.y - d.r * 2.9 - 18, 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sf); ctx.stroke();
+        ctx.textAlign = 'center'; outText('⛓', o.x, o.y - d.r * 2.9 - 14, 11, '#DDEBFF', 3);
+        var LOe = G.LORE && G.LORE.byType[o.type]; if (LOe) outText(LOe.code + ' · 무력화', o.x, o.y + 22, 10, '#B8D6FF', 3);
+        if (W.p.cap && W.p.cap.id === o.id) { var cpf = 1 - W.p.cap.t / W.p.cap.t0; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#DDEBFF'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W.p.x, W.p.y - 24); ctx.lineTo(o.x, cy); ctx.stroke(); ctx.globalAlpha = 0.25 + cpf * 0.5; ctx.fillStyle = '#B8D6FF'; ctx.beginPath(); ctx.ellipse(o.x, cy, sr * (1.2 - cpf * 0.6), sr * (1.2 - cpf * 0.6), 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+        ctx.textAlign = 'left';
+      } else if (o.enr) { ctx.strokeStyle = 'rgba(255,90,74,' + (0.5 + Math.sin(W.t * 9) * 0.3) + ')'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(o.x, o.y, d.r * 1.3, d.r * 0.48, 0, 0, Math.PI * 2); ctx.stroke(); }
     } else if (it.k === 'me') {
       var p = W.p, kind2 = S.cls;
       if (p.wall > 0) { ctx.strokeStyle = 'rgba(233,185,73,.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 30, 0, Math.PI * 2); ctx.stroke(); }
@@ -285,14 +298,15 @@
       G.heroes.draw(ctx, kind2, p.x, p.y, {
         t: W.t, walk: p.moving && p.dead <= 0, face: p.face,
         atk: p.atkA > 0 ? 1 - p.atkA / p.atkDur : -1, cast: p.castT > 0 ? 1 - p.castT / HA.cast : -1,
-        hurt: p.hurtT > 0 ? 1 - p.hurtT / HA.hurt : -1, lv: fx.lvup && fx.lvup.t < 1.4 ? fx.lvup.t / 1.4 : -1, dead: p.dead > 0
+        hurt: p.hurtT > 0 ? 1 - p.hurtT / HA.hurt : -1, lv: fx.lvup && fx.lvup.t < 1.4 ? fx.lvup.t / 1.4 : -1, dead: p.dead > 0, gear: S.gear
       }, 1, al);
+      if (p.cap) { var cq = 1 - p.cap.t / p.cap.t0; ctx.strokeStyle = 'rgba(14,16,18,.85)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 34, 0, Math.PI * 2); ctx.stroke(); ctx.strokeStyle = '#DDEBFF'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y - 22, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cq); ctx.stroke(); ctx.textAlign = 'center'; outText('격리 중 ' + Math.round(cq * 100) + '%', p.x, p.y - 64, 11, '#DDEBFF', 3); ctx.textAlign = 'left'; }
     } else if (it.k === 'npc') {
       ctx.fillStyle = 'rgba(43,33,24,.2)'; ctx.beginPath(); ctx.ellipse(it.x, it.y + 6, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
       G.sprites.draw(ctx, it.kind, it.x, it.y + 6 - Math.abs(Math.sin(W.t * 2 + it.x)) * 1.5, 0, 1, 0.85);
       ctx.font = '800 10px ' + FONT; ctx.textAlign = 'center'; var w = ctx.measureText(it.label).width + 10;
-      ctx.fillStyle = P.paper; rr(it.x - w / 2, it.y - 56, w, 15, 6); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke();
-      ctx.fillStyle = INK; ctx.fillText(it.label, it.x, it.y - 45); ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(16,18,21,.9)'; ctx.fillRect(it.x - w / 2, it.y - 56, w, 15); ctx.lineWidth = 1; ctx.strokeStyle = '#C9A227'; ctx.strokeRect(it.x - w / 2 + 0.5, it.y - 55.5, w - 1, 14);
+      ctx.fillStyle = '#E9C46A'; ctx.fillText(it.label, it.x, it.y - 45); ctx.textAlign = 'left';
     } else if (it.k === 'fire') {
       x = it.x; y = it.y;
       [[-10, 4], [10, 4], [0, 8], [-6, -4], [6, -4]].forEach(function (s2) { A.el(ctx, x + s2[0], y + s2[1], 5, 3, '#A9A39A', 1.5); });
@@ -646,10 +660,10 @@
       else {
         var a = e < 0.2 ? e / 0.2 : e > 1.7 ? (2.0 - e) / 0.3 : 1, hh = Pp.first ? 72 : 56, y0 = 100 - (1 - Math.min(1, e / 0.2)) * 6, px0 = VW / 2 - 110;
         ctx.globalAlpha = a; ctx.textAlign = 'center';
-        rr(px0, y0, 220, hh, 16); ctx.fillStyle = 'rgba(255,247,230,.94)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = P.gold; rr(px0 + 6, y0 + 6, 208, hh - 12, 12); ctx.stroke();
-        ctx.fillStyle = Pp.col; ctx.font = '900 21px ' + FONT; ctx.fillText(Pp.title, VW / 2, y0 + 30);
-        ctx.fillStyle = '#6A5A4A'; ctx.font = '700 12px ' + FONT; ctx.fillText(Pp.sub, VW / 2, y0 + 46);
+        ctx.fillStyle = 'rgba(16,18,21,.94)'; ctx.fillRect(px0, y0, 220, hh); ctx.lineWidth = 1; ctx.strokeStyle = '#3A3F44'; ctx.strokeRect(px0 + 0.5, y0 + 0.5, 219, hh - 1);   // 다크 UI: 각진 강철 판 + 경고띠
+        ctx.save(); ctx.beginPath(); ctx.rect(px0, y0, 220, 4); ctx.clip(); ctx.fillStyle = '#0B0C0E'; ctx.fillRect(px0, y0, 220, 4); ctx.fillStyle = '#C9A227'; for (var wq = -4; wq < 224; wq += 14) { ctx.beginPath(); ctx.moveTo(px0 + wq, y0 + 4); ctx.lineTo(px0 + wq + 4, y0); ctx.lineTo(px0 + wq + 11, y0); ctx.lineTo(px0 + wq + 7, y0 + 4); ctx.fill(); } ctx.restore();
+        ctx.fillStyle = Pp.col === INK ? '#E9C46A' : Pp.col; ctx.font = '900 21px ' + FONT; ctx.fillText(Pp.title, VW / 2, y0 + 30);
+        ctx.fillStyle = '#9AA1A9'; ctx.font = '700 12px ' + FONT; ctx.fillText(Pp.sub, VW / 2, y0 + 46);
         if (Pp.first) { ctx.fillStyle = '#C07A12'; ctx.font = '900 12px ' + FONT; ctx.fillText('✨ 처음 와 본 곳!', VW / 2, y0 + 62); }
         ctx.globalAlpha = 1; ctx.textAlign = 'left';
       }
