@@ -608,14 +608,18 @@
     var sl = slots(S)[si]; if (!sl) return false;
     var p = W.p, sk = skillOf(sl.id, sl.v, sl.u), f = sk.f, mult = skillMult(sl) * (1 + (st.skDmg || 0)), atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
     if (!free && (p.cd[si] > 0 || p.mp < sk.mp || p.dead > 0)) return false;
-    var tgt = nearestMob(W, p.x, p.y, 280);
+    // PC: 마우스 커서 쪽 몬스터를 겨냥 (커서 둘레 90 안 → 없으면 버기 둘레 280 안 가장 가까운 것)
+    var aim = W.aim, tgt = null;
+    if (aim) { tgt = nearestMob(W, aim.x, aim.y, 90); if (tgt && dist(tgt.x, tgt.y, p.x, p.y) > 420) tgt = null; }
+    if (!tgt) tgt = nearestMob(W, p.x, p.y, 280);
     var needT = ['dash', 'fireball', 'meteor', 'chain', 'triple', 'rain', 'icespear', 'orb', 'vine', 'pierce'].indexOf(sl.id) >= 0;
     if (needT && !tgt) { if (!free) W.ev.push({ k: 'noTarget', si: si }); return false; }
     if (!free) { p.mp -= sk.mp; p.cd[si] = sk.cd * (1 - (st.cdr || 0)); if (f.twice) p.echo = { si: si, t: 0.45 }; }
     p.castT = C.heroAnim[S.cls].cast;
     if (tgt) p.face = tgt.x >= p.x ? 1 : -1;
     W.ev.push({ k: 'cast', id: sl.id, x: p.x, y: p.y, r: sk.r || 0 });
-    var i, D = atk * sk.mult * mult, ang = tgt ? Math.atan2(tgt.y - 8 - (p.y - 20), tgt.x - p.x) : (p.face > 0 ? 0 : Math.PI);
+    var i, D = atk * sk.mult * mult, ang = aim && !(aim.x === p.x && aim.y === p.y) && !nearestMob(W, aim.x, aim.y, 90) ? Math.atan2(aim.y - 8 - (p.y - 20), aim.x - p.x) : tgt ? Math.atan2(tgt.y - 8 - (p.y - 20), tgt.x - p.x) : (p.face > 0 ? 0 : Math.PI);
+    if (aim && Math.abs(aim.x - p.x) > 4) p.face = aim.x >= p.x ? 1 : -1;
     switch (sl.id) {
       case 'dash': {
         var dx = tgt.x - p.x, dy = tgt.y - p.y, dd = Math.sqrt(dx * dx + dy * dy) || 1, go = Math.min(sk.dist, Math.max(0, dd - 20));
@@ -873,7 +877,7 @@
     W.ev.length = 0;
     W.t += dt; S.stats.playSec += dt;
     var p = W.p, st = stats(S), i, o, d;
-    p.critX = st.crit; p.goldX = st.gold;
+    p.critX = st.crit; p.goldX = st.gold; W.aim = inp.aim || null;
     var ti = tileI(p.x, p.y), here = ti >= 0 ? WD.R[ti] : -1, rg = C.regions[here] || null, fx = rg ? rg.fx : null;
 
     // 지역이 바뀜 → 이름 팝업
@@ -920,11 +924,15 @@
           wx = mx * spd; wy = my * spd;
           if (Math.abs(mx) > 0.2) p.face = mx > 0 ? 1 : -1;
           p.tgt = 0;
+        } else if (inp.hold) {
+          // Shift: 제자리 (다가가지 않고 사거리 안만 공격)
         } else {
-          // 손을 떼면 가까운 몬스터에게 스스로 다가가 공격
+          // 손을 떼면 가까운 몬스터에게 스스로 다가가 공격 (PC: 클릭한 몬스터 = focus 를 먼저)
           //  (물·바위 건너편이라 1초 동안 가까워지지 않으면 그 몬스터는 5초 동안 건너뜀)
           if (p.skipT > 0) p.skipT -= dt;
-          var t0 = nearestMob(W, p.x, p.y, Math.max(C.autoAggro, st.range + 10), p.skipT > 0 ? p.skip : null);
+          var t0 = null;
+          if (inp.focus) for (var fi = 0; fi < W.mobs.length; fi++) if (W.mobs[fi].id === inp.focus && W.mobs[fi].hp > 0 && dist(W.mobs[fi].x, W.mobs[fi].y, p.x, p.y) < 700) t0 = W.mobs[fi];
+          if (!t0) t0 = nearestMob(W, p.x, p.y, Math.max(C.autoAggro, st.range + 10), p.skipT > 0 ? p.skip : null);
           if (t0 && !SAFE[tileI(t0.x, t0.y)] || t0 && t0.arena) {
             var dd = dist(p.x, p.y, t0.x, t0.y) - MD(t0.type).r, want = st.range * 0.85;
             if (dd > want) {
@@ -948,7 +956,9 @@
 
       // 기본 공격 (사거리 안 가장 가까운 몬스터)
       if (p.atkT <= 0 && !p.dash && p.dead <= 0) {
-        var tg = nearestMob(W, p.x, p.y, st.range + 4);
+        var tg = null;
+        if (inp.focus) for (var fj = 0; fj < W.mobs.length; fj++) { var fm = W.mobs[fj]; if (fm.id === inp.focus && fm.hp > 0 && dist(fm.x, fm.y, p.x, p.y) <= st.range + 4 + MD(fm.type).r) tg = fm; }
+        if (!tg) tg = nearestMob(W, p.x, p.y, st.range + 4);
         if (tg) { p.atkT = st.aspd; p.tgt = tg.id; basicAttack(S, W, st, tg); }
       }
       if (inp.skill != null && inp.skill >= 0 && p.dead <= 0) cast(S, W, inp.skill, st);
