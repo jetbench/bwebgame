@@ -20,13 +20,13 @@ games/NN-이름/
 ## 2. 저장 키 접두사
 | 게임 | 접두사 | 키 (config.keys 한곳에서 정함) |
 |---|---|---|
-| 01 버기 스카이 레이드 | `buggisky_` (+ v0.2 새 키 `buggi1_`) | best, mute, shake, cleared, cards, onboard, complete, milestone · `buggi1_daily` |
-| 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard(v0.2: 첫 판 튜토리얼을 봤음) |
-| 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) |
+| 01 버기 스카이 레이드 | `buggisky_` (+ v0.2 새 키 `buggi1_`) | best, mute, shake, cleared, cards, onboard, complete, milestone · `buggi1_daily` ({date, best, tries, done} — v0.2.1 done = 끝난 판 수) |
+| 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard(v0.1 손 힌트를 봤음), tut2(v0.2.1: 3수 튜토리얼을 봤음 — onboard 와 따로) |
+| 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) · daily_run(v0.2.2 오늘의 지층 공식 판 이어하기) |
 | 04 버기 별길 항해 | `buggi4_` (`SV.KEYS`) | save, prev(v0.2), dex, crew, shake, mute(v0.2, '1' = 끔), best, seen |
 | (보관) 와르르 버기 스쿼드 | `buggicrash_` | best_score, coins, mute, onboard, runs, shake, stage, stage_sel, upgrades |
 - 새 게임은 `buggiN_`(N = 번호). 다른 게임 키는 읽지도 쓰지도 않는다.
-- **허브는 읽기 전용 예외**(2026-12-31 회의 #11): 루트 `index.html` 의 「오늘의 버기」 띠만 `buggi1_daily`·`buggi3_daily` 를 **읽는다**(쓰지 않음). 데일리 저장 모양을 바꾸면 허브 띠도 같이 고친다. 게임으로는 `#daily` 해시로 들어가며, 게임 첫 화면의 데일리 버튼과 같은 길이어야 한다(잠금 우회 없음).
+- **허브는 읽기 전용 예외**(2026-12-31 회의 #11): 루트 `index.html` 의 「오늘의 버기」 띠만 `buggi1_daily`·`buggi3_daily`·`buggi3_daily_run`(회의 #12) 을 **읽는다**(쓰지 않음). 허브 자기 키는 `buggi_hub_` 접두(`buggi_hub_fx` 새해 꽃가루 'off'/'on', `buggi_hub_stamp` 새해 도장 날짜 목록). 데일리 저장 모양을 바꾸면 허브 띠도 같이 고친다. 게임으로는 `#daily` 해시로 들어가며, 게임 첫 화면의 데일리 버튼과 같은 길이어야 한다(잠금 우회 없음).
 - 1번은 v0.1 키(`buggisky_`)를 그대로 두고(옛 저장 호환), v0.2 에 새로 생긴 오늘의 비행 키만 `buggi1_daily`.
 
 ## 3. 화면 흔들림

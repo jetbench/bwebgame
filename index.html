@@ -39,7 +39,7 @@
     border: 3px solid var(--ink); border-radius: calc(var(--radius) + 6px);
     box-shadow: 0 6px 0 rgba(16,21,28,.85), 0 24px 48px -24px rgba(40,30,120,.45);
   }
-  .mascot { width: 104px; height: 124px; position: relative; }
+  .mascot { width: 104px; height: 124px; position: relative; flex: none; }
   .mascot img { width: 100%; height: 100%; object-fit: contain; animation: bob 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 0 rgba(16,21,28,.18)); }
   @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
   h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
@@ -80,7 +80,7 @@
   .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; }
   .meta { font-size: 12.5px; font-weight: 700; color: var(--sub); }
   .play {
-    display: inline-flex; align-items: center; gap: 8px;
+    display: inline-flex; white-space: nowrap; flex: none; align-items: center; gap: 8px;
     background: var(--buggi); color: #fff; font-weight: 900; font-size: 16px;
     padding: 10px 18px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
     text-shadow: 0 2px 0 rgba(16,21,28,.55);
@@ -92,19 +92,24 @@
   .card.soon .title { color: var(--sub); }
   .soon-pill { font-size: 13px; font-weight: 900; color: var(--pink); border: 2px dashed var(--pink); border-radius: 999px; padding: 6px 12px; }
 
-  /* 「오늘의 버기」 띠: 1번 오늘의 비행 · 3번 오늘의 지층 했음/안 했음 + 오늘 기록 (각 게임 저장을 읽기만) */
-  .today { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 8px; margin: 4px 0 16px; padding: 8px;
+  /* 「오늘의 버기」 띠: 1번 오늘의 비행 · 3번 오늘의 지층 했음/안 했음 + 오늘 기록 (각 게임 저장을 읽기만)
+   * v0.2.1(회의 #12): 머리글 한 줄 + 아래 줄(두 칸 + 복사). 375px 에서 제목 14px·안내 12px 가 한 줄로 다 보이게 */
+  .today { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px 8px; margin: 4px 0 16px; padding: 6px 8px 8px;
     background: rgba(255,246,229,.86); border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 4px 0 rgba(16,21,28,.85); }
-  .today .lbl { flex: none; align-self: center; font-size: 12px; font-weight: 900; line-height: 1.15; text-align: center; color: var(--ink); padding: 0 2px; }
-  .today a.dly { flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px;
-    padding: 5px 9px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); text-decoration: none; box-shadow: 0 3px 0 var(--ink); }
+  .today .hd { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+  .today .lbl { font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; padding-left: 2px; }
+  .today button.fx { min-height: 30px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font: 900 12px var(--font); cursor: pointer; white-space: nowrap; }
+  .today a.dly { min-width: 0; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+    padding: 5px 8px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); text-decoration: none; box-shadow: 0 3px 0 var(--ink); }
   .today a.dly.done { background: #fff1b8; }
   .today a.dly:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
   .today a.dly:focus-visible, .today button:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
-  .today .t { font-size: 13px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .today .s { font-size: 11.5px; font-weight: 800; color: #4a5262; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .today a.dly.done .s { color: #7a4a00; }
-  .today button.cp { flex: none; width: 46px; min-height: 44px; border: 2px solid var(--ink); border-radius: 14px; background: var(--buggi); color: var(--ink);
+  .today .t { font-size: 14px; font-weight: 900; line-height: 1.15; white-space: nowrap; }
+  /* 안내: 안 했음 = 분홍 바탕 「▶ 지금 시작」, 했음 = 초록 바탕 「✓ 1,240점」. 글자는 잉크색 (대비 6:1 이상) */
+  .today .s { align-self: flex-start; font-size: 12px; font-weight: 900; line-height: 1.2; white-space: nowrap; color: var(--ink); background: #FF4F9A; border-radius: 999px; padding: 1px 7px; }
+  .today a.dly.done .s { background: #00BD7C; }
+  .today a.dly.mid .s { background: #FFD23F; }
+  .today button.cp { width: 46px; min-height: 48px; border: 2px solid var(--ink); border-radius: 14px; background: var(--buggi); color: var(--ink);
     font: 900 11px var(--font); line-height: 1.1; padding: 2px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
   .today button.cp:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
   .today-msg { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 28px);
@@ -113,7 +118,25 @@
   .today-box div { background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; padding: 14px; width: min(340px, 100%); font-weight: 800; font-size: 14px; color: var(--ink); }
   .today-box textarea { width: 100%; height: 96px; margin: 8px 0; font: 700 14px var(--font); border: 2px solid var(--ink); border-radius: 10px; padding: 8px; background: #fff; color: var(--ink); resize: none; }
   .today-box button { width: 100%; min-height: 44px; border: 2px solid var(--ink); border-radius: 12px; background: var(--buggi); font: 900 15px var(--font); color: var(--ink); }
-  @media (max-width: 400px) { .today { gap: 6px; padding: 6px; } .today .lbl { font-size: 11px; } .today a.dly { padding: 4px 7px; } .today .t { font-size: 12.5px; } .today .s { font-size: 11px; } }
+  @media (max-width: 400px) { .today { gap: 5px 6px; padding: 5px 6px 7px; } .today a.dly { padding: 4px 6px; } }
+
+  /* 1/1 하루 새해 허브 (회의 #12, KST 2027-01-01 만, body.ny). 흔들림 없음 */
+  body.ny header.hero { background: linear-gradient(160deg, #FFF6E5 0%, #FFE3B8 100%); }
+  .nybadge { display: none; margin: 0 0 6px; font-size: 18px; font-weight: 900; line-height: 1; color: var(--ink); background: #FFB547; border: 2px solid #10151c; border-radius: 999px; padding: 4px 12px; box-shadow: 0 2px 0 var(--ink); }
+  body.ny .nybadge { display: inline-block; }
+  .mates { display: flex; align-items: flex-end; gap: 4px; }
+  .pyo-ny { display: none; width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 4px 0 rgba(16,21,28,.18)); }
+  body.ny .pyo-ny { display: block; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  .confetti i { position: absolute; top: -12px; border: 1.5px solid var(--ink); border-radius: 2px; animation: cf 1.2s cubic-bezier(.2,.6,.4,1) forwards; }
+  @keyframes cf { from { transform: translateY(0) rotate(0deg); opacity: 1; } 85% { opacity: 1; } to { transform: translateY(var(--dy)) rotate(var(--r)); opacity: 0; } }
+  /* 새해 도장판 1/1~1/7 (보상·연속 압박 없음, 빈칸 그대로) */
+  .stamps { grid-column: 1 / -1; display: none; align-items: center; gap: 4px; font-size: 12px; font-weight: 900; color: var(--ink); }
+  body.nyweek .stamps { display: flex; }
+  .stamps b { flex: none; padding-right: 2px; }
+  .stamps span { flex: 1 1 0; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: center; border: 2px dashed rgba(16,21,28,.45); border-radius: 8px; background: #fff; font-size: 11px; color: var(--ink); }
+  .stamps span.on { border: 2px solid var(--ink); background: #FFB547; font-size: 14px; }
+  .stamps span.now { outline: 2px solid var(--pink); outline-offset: 1px; }
 
   footer { margin-top: 36px; text-align: center; font-size: 12.5px; font-weight: 700; color: rgba(16,21,28,.62); line-height: 1.7; }
 
@@ -121,10 +144,12 @@
     .wrap { padding: max(14px, env(safe-area-inset-top)) 14px 36px; }
     header.hero { grid-template-columns: 1fr; text-align: center; justify-items: center; padding: 18px 18px 20px; gap: 10px; }
     .mascot { width: 84px; height: 100px; }
+    .pyo-ny { width: 72px; height: 72px; }
     .grid { gap: 18px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .mascot img, .bubbles i { animation: none; }
+    .confetti { display: none; }
     a.card { transition: none; }
   }
 </style>
@@ -134,10 +159,11 @@
 <div class="wrap">
   <nav class="today" id="today" aria-label="오늘의 버기"></nav>
   <header class="hero">
-    <div class="mascot"><img src="assets/buggi.png" alt="버기"></div>
+    <div class="mates"><div class="mascot"><img src="assets/buggi.png" alt="버기"></div><img class="pyo-ny" src="games/01-sky-raid/assets/pyo/light/05-congrats.png" alt="표하슬핑 축하"></div>
     <div>
+      <span class="nybadge">2027</span>
       <h1>버기 게임랜드<span class="en">Buggi Gameland</span></h1>
-      <p class="tagline">버기와 친구들의 작은 브라우저 게임 모음 · 설치 없이, 폰에서도 바로</p>
+      <p class="tagline" id="tagline">버기와 친구들의 작은 브라우저 게임 모음 · 설치 없이, 폰에서도 바로</p>
     </div>
   </header>
 
@@ -153,9 +179,12 @@
 <!-- 게임 목록: JSON fetch 대신 일반 script (file:// 에서도 동작) -->
 <script src="games/list.js"></script>
 <script>
-/* 「오늘의 버기」 띠 (회의 #11): 1번 buggi1_daily · 3번 buggi3_daily 를 읽기만 한다 (docs/CONVENTIONS.md 허브 예외). 쓰지 않음.
+/* 「오늘의 버기」 띠 (회의 #11): 1번 buggi1_daily · 3번 buggi3_daily(+ buggi3_daily_run 이어하기 여부)를 읽기만 한다 (docs/CONVENTIONS.md 허브 예외).
  * 탭 → 그 게임의 #daily (게임 첫 화면의 「오늘의 ○○」 버튼과 같은 길, 잠금 없음). 연속 기록·로그인 없음.
- * 개발용 (file://·localhost·127.0.0.1 에서만): ?devnow=YYYY-MM-DD[THH:MM] (KST) → 띠 날짜를 바꿔 보고, 게임 링크에도 그대로 넘김. */
+ * v0.2.1 (회의 #12): 1번은 판이 끝나야 「했음」(done), 켜 둔 채 자정을 넘기면 1분 안에 새 날로 다시 그림, 복사 글 = 지금 화면과 같은 상태.
+ *   1/1(KST) 하루 새해 허브: body.ny (배지·문구·표하슬핑·꽃가루 1회). 1/1~1/7 도장판 body.nyweek.
+ *   허브 자기 키(게임 키 아님): buggi_hub_fx ('off' = 꽃가루 끔), buggi_hub_stamp (새해 도장 날짜 목록, 허브가 본 「끝낸 날」만).
+ * 개발용 (file://·localhost·127.0.0.1 에서만): ?devnow=YYYY-MM-DD[THH:MM] (KST) → 그 시각부터 흐름. 게임 링크에도 그대로 넘김. */
 (function () {
   'use strict';
   var nav = document.getElementById('today');
@@ -170,19 +199,28 @@
   } catch (e) { /* 무시 */ }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function today() { var d = new Date(Date.now() + off + KST * 60000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
-  function read(key) { try { var o = JSON.parse(window.localStorage.getItem(key) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  function raw(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+  function put(key, val) { try { window.localStorage.setItem(key, val); } catch (e) { /* 무시 */ } }
+  function read(key) { try { var o = JSON.parse(raw(key) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return String(n | 0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   var q = devnow ? '?devnow=' + encodeURIComponent(devnow) : '';
+  var NYD = '2027-01-01', NYW = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'];
 
   function state() {
-    var d = today(), ny = d === '2027-01-01';
-    var a = read('buggi1_daily'), b = read('buggi3_daily');
-    var s1 = a && a.date === d && (a.tries | 0) > 0 ? { done: true, score: a.best | 0 } : { done: false };
+    var d = today(), ny = d === NYD;
+    var a = read('buggi1_daily'), b = read('buggi3_daily'), br = read('buggi3_daily_run');
+    var s1 = { done: false };
+    if (a && a.date === d) {
+      var best1 = a.best | 0, done1 = a.done == null ? best1 > 0 : (a.done | 0) > 0;   // 옛 기록(done 없음)은 점수가 있을 때만
+      if (done1) s1 = { done: true, score: best1 };
+    }
     var s3 = { done: false };
-    if (b && b.date === d && ((b.plays | 0) > 0 || b.best)) {
+    if (b && b.date === d) {
       var bb = b.best && typeof b.best === 'object' ? b.best : null;
-      s3 = { done: true, rec: bb ? { ok: bb.ok !== false, score: bb.score | 0, gems: bb.gems | 0 } : null };
+      if (bb) s3 = { done: true, rec: { ok: bb.ok !== false, score: bb.score | 0, gems: bb.gems | 0 } };
+      else if (br && br.daily === d) s3 = { done: false, mid: true };        // 첫 판이 끊김 → 이어하기
+      else if ((b.plays | 0) > 0) s3 = { done: true, rec: null };
     }
     return { date: d, ny: ny, s1: s1, s3: s3 };
   }
@@ -192,17 +230,75 @@
     var md = (+st.date.slice(5, 7)) + '/' + (+st.date.slice(8));
     return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + l1 + '\n' + l3 + '\n' + URL_HUB;
   }
+
+  // ───── 새해 (1/1 하루 꾸밈 + 1/1~1/7 도장판) ─────
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fxOn() { return raw('buggi_hub_fx') !== 'off'; }
+  function stamps() { try { var a = JSON.parse(raw('buggi_hub_stamp') || '[]'); return Array.isArray(a) ? a.filter(function (x) { return NYW.indexOf(x) >= 0; }) : []; } catch (e) { return []; } }
+  /** 1·3번 데일리 중 하나라도 끝낸 날이면 도장 (게임 기록은 읽기만, 허브가 본 날만 남음) */
+  function stampToday(st) {
+    if (NYW.indexOf(st.date) < 0 || !(st.s1.done || st.s3.done)) return;
+    var a = stamps(); if (a.indexOf(st.date) < 0) { a.push(st.date); put('buggi_hub_stamp', JSON.stringify(a)); }
+  }
+  var confettiDone = false;
+  function confetti() {
+    if (confettiDone || reduce || !fxOn()) return;
+    confettiDone = true;
+    var box = document.createElement('div'), cols = ['#FFB547', '#FF4F9A', '#7CCBFF', '#00E07A'];
+    box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    for (var i = 0; i < 14; i++) {
+      var e = document.createElement('i'), sz = 6 + (i * 5) % 5;   // 6~10px
+      e.style.cssText = 'left:' + (4 + (i * 37) % 92) + '%;width:' + sz + 'px;height:' + sz + 'px;background:' + cols[i % 4] +
+        ';--dy:' + (40 + (i * 13) % 35) + 'vh;--r:' + ((i % 2 ? 1 : -1) * (120 + i * 20)) + 'deg;animation-delay:' + ((i % 5) * 0.03) + 's';
+      box.appendChild(e);
+    }
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 1500);
+  }
+  var TAG0 = (document.getElementById('tagline') || {}).textContent;
+  function theme(st) {
+    var week = NYW.indexOf(st.date) >= 0;
+    document.body.classList.toggle('ny', st.ny);
+    document.body.classList.toggle('nyweek', week);
+    var tg = document.getElementById('tagline'); if (tg) tg.textContent = st.ny ? '2027 첫 판, 버기랑 같이 열어요' : TAG0;
+    if (st.ny) confetti();
+  }
+
+  var shown = null;   // 지금 화면에 그려진 상태 (복사 글이 이것을 씀)
   function render() {
     var st = state(), r = st.s3.rec;
-    var sub1 = st.s1.done ? '했음 · ' + fmt(st.s1.score) + '점' : '안 했음 · 하루 한 맵';
-    var sub3 = st.s3.done ? (r ? (r.ok ? '했음 · ' + fmt(r.score) + '점 💎' + r.gems : '했음 · 귀환 못 함') : '했음') : '안 했음 · 첫 판이 기록';
+    shown = st; theme(st); stampToday(st);
+    var sub1 = st.s1.done ? '✓ ' + fmt(st.s1.score) + '점' : '▶ 지금 시작';
+    var sub3 = st.s3.done ? (r ? (r.ok ? '✓ ' + fmt(r.score) + '점' : '✓ 귀환 못 함') : '✓ 도전함') : st.s3.mid ? '▶ 이어하기' : '▶ 지금 시작';
+    var n1 = st.ny ? '새해 첫 비행' : '오늘의 비행', n3 = st.ny ? '새해 첫 지층' : '오늘의 지층';
+    var got = stamps(), stampHtml = '';
+    if (NYW.indexOf(st.date) >= 0) {
+      stampHtml = '<div class="stamps" aria-label="새해 도장판 1월 1일부터 7일, ' + got.length + '칸"><b>새해 도장</b>' + NYW.map(function (d) {
+        var on = got.indexOf(d) >= 0;
+        return '<span class="' + (on ? 'on' : '') + (d === st.date ? ' now' : '') + '">' + (on ? '✓' : (+d.slice(8)) + '일') + '</span>';
+      }).join('') + '</div>';
+    }
     nav.innerHTML =
-      '<span class="lbl">오늘의<br>버기</span>' +
-      '<a class="dly' + (st.s1.done ? ' done' : '') + '" href="games/01-sky-raid/index.html' + q + '#daily" aria-label="1번 ' + (st.ny ? '새해 첫 비행' : '오늘의 비행') + ', ' + esc(sub1) + '"><span class="t">' + (st.s1.done ? '✓ ' : '🛩️ ') + (st.ny ? '새해 첫 비행' : '오늘의 비행') + '</span><span class="s">' + esc(sub1) + '</span></a>' +
-      '<a class="dly' + (st.s3.done ? ' done' : '') + '" href="games/03-buggi-dig/index.html' + q + '#daily" aria-label="3번 ' + (st.ny ? '새해 첫 지층' : '오늘의 지층') + ', ' + esc(sub3) + '"><span class="t">' + (st.s3.done ? '✓ ' : '⛏️ ') + (st.ny ? '새해 첫 지층' : '오늘의 지층') + '</span><span class="s">' + esc(sub3) + '</span></a>' +
-      '<button class="cp" type="button" aria-label="오늘 기록 이모지 한 줄 복사">📋<br>복사</button>';
-    nav.querySelector('button.cp').addEventListener('click', function () { copy(shareText(state())); });
+      '<div class="hd"><span class="lbl">' + (st.ny ? '🎉 새해 첫 버기' : '☀ 오늘의 버기') + '</span>' +
+        (st.ny && !reduce ? '<button class="fx" type="button" aria-pressed="' + fxOn() + '">' + (fxOn() ? '✨ 끔' : '✨ 켬') + '</button>' : '') + '</div>' +
+      '<a class="dly' + (st.s1.done ? ' done' : '') + '" href="games/01-sky-raid/index.html' + q + '#daily" aria-label="1번 ' + n1 + ', ' + esc(st.s1.done ? '했음 ' + sub1 : '안 했음') + '"><span class="t">' + (st.s1.done ? '✓ ' : '🛩️ ') + n1 + '</span><span class="s">' + esc(sub1) + '</span></a>' +
+      '<a class="dly' + (st.s3.done ? ' done' : st.s3.mid ? ' mid' : '') + '" href="games/03-buggi-dig/index.html' + q + '#daily" aria-label="3번 ' + n3 + ', ' + esc(st.s3.done ? '했음 ' + sub3 : st.s3.mid ? '이어하기' : '안 했음') + '"><span class="t">' + (st.s3.done ? '✓ ' : '⛏️ ') + n3 + '</span><span class="s">' + esc(sub3) + '</span></a>' +
+      '<button class="cp" type="button" aria-label="오늘 기록 이모지 한 줄 복사">📋<br>복사</button>' + stampHtml;
   }
+  nav.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('button');
+    if (!t) return;
+    if (t.classList.contains('cp')) {
+      // 날이 바뀌었는데 아직 안 그렸으면 먼저 다시 그려서, 화면과 복사 글이 같은 날짜가 되게
+      if (!shown || shown.date !== today()) render();
+      copy(shareText(shown));
+    } else if (t.classList.contains('fx')) {
+      put('buggi_hub_fx', fxOn() ? 'off' : 'on');
+      if (fxOn()) { confettiDone = false; confetti(); }
+      else { var c = document.querySelector('.confetti'); if (c) c.remove(); }
+      render();
+    }
+  });
   var msgEl = null, msgT = 0;
   function say(s) {
     if (!msgEl) { msgEl = document.createElement('div'); msgEl.className = 'today-msg'; msgEl.setAttribute('role', 'status'); document.body.appendChild(msgEl); }
@@ -226,18 +322,20 @@
     w.addEventListener('click', function (e) { if (e.target === w) close(); });
   }
   function copy(s) {
+    if (DEV) window.BUGGI_TODAY.lastCopy = s;
     function fallback() { if (legacy(s)) say('복사됨! 카톡에 붙여 넣어요'); else box(s); }
     try {
       if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) navigator.clipboard.writeText(s).then(function () { say('복사됨! 카톡에 붙여 넣어요'); }, fallback);
       else fallback();
     } catch (e) { fallback(); }
   }
+  if (DEV) window.BUGGI_TODAY = { state: state, shareText: shareText, render: render, shown: function () { return shown; }, today: today };
   render();
-  // 게임에서 돌아오면(뒤로 가기 캐시 포함)·다른 탭에서 바뀌면 다시 읽기
+  // 게임에서 돌아오면(뒤로 가기 캐시 포함)·다른 탭에서 바뀌면·1분마다(켜 둔 채 자정 넘김) 다시 그리기
   window.addEventListener('pageshow', render);
-  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'buggi1_daily' || e.key === 'buggi3_daily') render(); });
+  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|_hub_)/.test(e.key)) render(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
-  if (DEV) window.BUGGI_TODAY = { state: state, shareText: shareText, render: render };
+  setInterval(function () { if (JSON.stringify(state()) !== JSON.stringify(shown)) render(); }, 60000);
 })();
 </script>
 <script>

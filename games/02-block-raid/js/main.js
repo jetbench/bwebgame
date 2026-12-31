@@ -55,7 +55,7 @@
     save();
   }
   function newGame() {
-    if (!store.isOnboarded()) return startTutorial(false);
+    if (!store.isTutDone()) return startTutorial(false);
     S.tut = null;
     startRun(K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot }));
   }
@@ -77,7 +77,7 @@
   /** 튜토리얼 끝 (마지막 수 또는 건너뛰기) */
   function endTutorial(skip) {
     var replay = S.tut && S.tut.replay;
-    store.setOnboarded();
+    store.setTutDone();
     if (replay) { S.tut = null; resetAnim(); S.run = null; S.saved = store.getRun(); setScreen('title'); return; }
     S.tut = null;
     if (skip) { newGame(); return; }

@@ -22,7 +22,14 @@
   function pyo(kind, dur) { S.pyo = { kind: kind, t: dur || 1.8, max: dur || 1.8 }; }
   function previewRun() { S.run = K.newRun(newSeed(), S.upg); S.need = 0; }
   function resetAnim() { S.anim = { mv: null, fall: null, swing: 0, swingDir: 'down', hurt: 0, setPop: null, multPop: 0 }; G.fx.clear(); S.queue = null; }
-  function saveRun() { if (S.run && !S.run.daily && S.run.phase === 'dig' && S.screen === 'dive') store.setRun(S.run); }   // 오늘의 지층은 이어하기 없음
+  /** 일반 판 → buggi3_run. 오늘의 지층 공식(첫) 판 → buggi3_daily_run (v0.2.2, 연습 판은 저장 안 함) */
+  function saveRun() {
+    if (!S.run || S.run.phase !== 'dig' || S.screen !== 'dive') return;
+    if (!S.run.daily) store.setRun(S.run);
+    else if (!S.run.practice) store.setDailyRun(S.run);
+  }
+  /** 끝난 판의 이어하기 지우기 (일반 판·공식 판 각자 것만) */
+  function clearSaved(run) { if (!run.daily) store.clearRun(); else if (!run.practice) store.clearDailyRun(); }
 
   // ───── 오늘의 지층 (v0.2) ─────
   var LV0 = { o2: 0, pick: 0, helm: 0 };
@@ -30,7 +37,14 @@
   /** 하루 첫 판만 「오늘 기록」(최고 기록·공유 대상). 같은 날 다시 하기는 「연습」: 기록·공유 없음.
    * 기록 날짜 = 판을 시작한 KST 날짜(run.daily) → 자정을 넘겨 끝나도 시작한 날로 적힌다. */
   function startDaily() {
-    var date = G.daily.today(), run = K.newRun(G.daily.seedFor(date), LV0);
+    staleDaily();
+    var date = G.daily.today(), dr = store.getDailyRun();
+    if (dr && dr.daily === date) {   // 끊긴 공식 판 → 그 판 그대로 이어서 (v0.2.2)
+      var r0 = store.getDaily(date);
+      if (!r0.best) { S.dailyRec = null; dailyInfo(); beginDive(dr, false); return; }
+      store.clearDailyRun();
+    }
+    var run = K.newRun(G.daily.seedFor(date), LV0);
     run.daily = date;
     S.dailyRec = null;
     var rec = dailyInfo();
@@ -49,6 +63,15 @@
     S.dailyRec = null; dailyInfo();
     return rec;
   }
+  /** 날이 바뀐 공식 판 이어하기: 그 날 기록을 「귀환 못 함」 0점으로 적고 지움 (지금 그 판을 하는 중이면 그대로) */
+  function staleDaily() {
+    var dr = store.getDailyRun();
+    if (!dr || dr.daily === G.daily.today()) return false;
+    if (S.screen === 'dive' && S.run && S.run.daily === dr.daily && !S.run.practice) return false;
+    store.clearDailyRun();
+    recordDaily(dr, { score: 0, depth: dr.maxDepth | 0, sets: dr.sets | 0, gems: dr.bag.length, ok: false });
+    return true;
+  }
   function doShare() {
     if (!S.run || !S.run.daily || S.run.practice) return;   // 연습 판은 공유 안 됨
     G.share.send(G.share.text(S.run, S.run.daily), function (how) {
@@ -57,7 +80,7 @@
     });
   }
 
-  function toCamp() { resetAnim(); S.screen = 'camp'; S.paused = false; S.saved = store.getRun(); previewRun(); dailyInfo(); pyo('good', 0.01); }
+  function toCamp() { resetAnim(); S.screen = 'camp'; S.paused = false; S.saved = store.getRun(); staleDaily(); S.dailySaved = store.getDailyRun(); previewRun(); dailyInfo(); pyo('good', 0.01); }
   function beginDive(run, fresh) {
     resetAnim();
     S.run = run; S.screen = 'dive'; S.paused = false; S.diveT = fresh ? 0 : 1; S.saved = null;
@@ -118,8 +141,8 @@
       S.lowWarned = true; pyo('cheer', 2.0); G.fx.pop(180, 150, '산소 확인! 돌아갈 때', P.gold, 18, 0, 1.4);
     }
     // 오늘의 지층이 끝나도 일반 판 이어하기 저장은 그대로 (clearRun 은 일반 판일 때만)
-    if (ev.settle) { if (!run.daily) store.clearRun(); setTimeout0(0.35, onSettle); }
-    else if (ev.fail) { if (!run.daily) store.clearRun(); setTimeout0(0.7, onFail); }
+    if (ev.settle) { clearSaved(run); setTimeout0(0.35, onSettle); }
+    else if (ev.fail) { clearSaved(run); setTimeout0(0.7, onFail); }
     else saveRun();
   }
 
@@ -207,7 +230,7 @@
     if (id === 'resume') { S.paused = false; return; }
     if (id === 'giveup') {
       if (S.giveArm <= 0) { S.giveArm = 2.5; return; }
-      S.giveArm = 0; S.paused = false; if (!S.run.daily) store.clearRun();
+      S.giveArm = 0; S.paused = false; clearSaved(S.run);
       K.giveUp(S.run); onFail(); return;
     }
     if (id === 'again') { if (S.run && S.run.daily) { startDaily(); return; } previewRun(); beginDive(S.run, true); return; }
@@ -331,8 +354,13 @@
     var cv = document.getElementById('game');
     G.sprites.init();
     R = G.render; R.init(cv);
-    previewRun(); dailyInfo();
+    staleDaily(); previewRun(); dailyInfo();
     window.addEventListener('resize', R.resize);
+    // 캠프에 머문 채 자정을 넘겨도 오늘의 지층 버튼이 새 날로 (v0.2.2): 1분마다·화면이 다시 보일 때 다시 읽기
+    function refreshDay() { if (S.screen === 'dive') return; staleDaily(); dailyInfo(); S.dailySaved = store.getDailyRun(); }
+    S.dailySaved = store.getDailyRun();
+    setInterval(refreshDay, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshDay(); });
     cv.addEventListener('pointerdown', function (e) { e.preventDefault(); onDown(e); });
     cv.addEventListener('pointermove', function (e) { e.preventDefault(); onMove(e); });
     cv.addEventListener('pointerup', function (e) { e.preventDefault(); onUp(e); });
@@ -354,7 +382,7 @@
   var host = (window.location && window.location.hostname) || '';
   if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
     G.debug = {
-      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo, startDaily: startDaily,
+      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo, startDaily: startDaily, staleDaily: staleDaily, saveRun: saveRun,
       dirs: DIRV
     };
   }

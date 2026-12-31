@@ -50,7 +50,7 @@ window.BUGGI_GAMES = [
     desc: '버기 혼자 우주선을 타고 태양계 끝까지! 산소·물·식량·전력을 지키고, 동면 캡슐로 먼 길을 건너고, 진짜 행성 자료로 그려진 행성에 내려가 탐험해요. 우주 소리와 자원 경고(v0.2).',
     tags: ['교육', '우주 생존', '행성 도감', '탐험'],
     version: 'v0.2',
-    playtime: '한 판 약 20~30분 (궤도마다 저장)',
+    playtime: '약 20~30분',
     href: 'games/04-star-voyage/index.html',
     preview: 'star-voyage',
     thumb: 'games/04-star-voyage/assets/thumb.svg'

@@ -56,6 +56,8 @@
     setRun: function (run) { try { return rawSet(K.run, JSON.stringify(run)); } catch (e) { return false; } },
     clearRun: function () { rawDel(K.run); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
-    setOnboarded: function () { return rawSet(K.onboard, '1'); }
+    setOnboarded: function () { return rawSet(K.onboard, '1'); },
+    isTutDone: function () { return rawGet(K.tut) === '1'; },
+    setTutDone: function () { rawSet(K.onboard, '1'); return rawSet(K.tut, '1'); }
   };
 })();

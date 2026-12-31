@@ -79,11 +79,15 @@
   function startDaily() { startStage(0, null, true); }
   function toTitle() { game.screen = 'title'; game.world = null; game.paused = false; G.fx.reset(); }
   function goHome() { location.href = '../../index.html'; }
-  function saveBest() {
+  /** fin = 판이 끝났을 때 (게임오버·결과). 오늘의 비행은 끝난 판만 기록·완료(done)로 센다 (v0.2.1: 시작만 해도 허브가 「했음 0점」이던 것 고침) */
+  function saveBest(fin) {
     var w = game.world, sc = w ? w.player.score : 0;
     if (w && w.daily) {   // 오늘의 비행 점수는 오늘 기록에만 (일반 최고 점수와 따로)
+      if (!fin || w.dailyDone) return;   // 중간에 나가기·일시정지는 기록 안 함
+      w.dailyDone = true;
       var rec = S.getDaily(game.daily ? game.daily.date : dailyDate());
-      if (sc > rec.best) { rec.best = sc; S.setDaily(rec); }
+      if (sc > rec.best) rec.best = sc;
+      rec.done++; S.setDaily(rec);
       game.daily = rec;
       return;
     }
@@ -124,7 +128,7 @@
         case 'salmon': au.salmon(); fx.popup(SW / 2, SH * 0.45, '연어 돌진! 폭탄 +1', '#FFC8D8', 18, 1.2); break;
         case 'zap': au.zap(); break;
         case 'puff': fx.puffs(e.x, e.y, 3, '#F0ECFA'); break;
-        case 'over': au.over(); saveBest(); break;
+        case 'over': au.over(); saveBest(true); break;
         case 'result': onResult(w); break;
         case 'stageDone': onStageDone(w); break;
       }
@@ -161,7 +165,7 @@
     }
     game.result = { hits: w.player.hits, newCard: newCard, card: idx, heartFull: !!w.heartFull, completeNow: completeNow, milestoneNow: milestoneNow, next: nextCard(), daily: !!w.daily };
     G.fx.confetti(SW / 2, SH * 0.3, 40);
-    saveBest();
+    saveBest(true);
   }
   /** 결과 화면을 넘길 수 있는 시각 (카드 뒤집기가 끝난 뒤) */
   function resultReadyT() { return game.result && game.result.newCard >= 0 ? FLIP_START + FLIP_LEN : 0.8; }
@@ -207,7 +211,7 @@
   }
   var COMPLETE_MIN = 12 * 0.15 + 0.9;
   function onStageDone(w) {
-    saveBest();
+    saveBest(true);
     if (w.daily) { toTitle(); return; }               // 오늘의 비행은 한 판: 타이틀로
     if (w.no >= C.stageCount) { game.screen = 'ending'; return; }
     game.screen = 'next'; game.nextT = 3;
