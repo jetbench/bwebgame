@@ -72,10 +72,24 @@
   }
 
   // ---------- 캐릭터 ----------
-  function newItem(S, slot, tier, grade) {
+  /** 새 장비. rf(난수 0..1) 를 주면 등급만큼 랜덤 옵션 (전설은 고유 효과 1개). 시작 장비는 옵션 없음 */
+  function newItem(S, slot, tier, grade, rf) {
     S.seq = (S.seq | 0) + 1;
-    return { id: S.seq, slot: slot, tier: tier, grade: grade, enh: 0 };
+    var it = { id: S.seq, slot: slot, tier: tier, grade: grade, enh: 0, af: [] };
+    if (rf) {
+      var G2 = C.gear, keys = Object.keys(G2.affix), n = G2.lines[grade] || 1;
+      for (var i = 0; i < n && keys.length; i++) {
+        var ki = Math.floor(rf() * keys.length) % keys.length, k = keys.splice(ki, 1)[0], A = G2.affix[k];
+        it.af.push([k, rollAff(A, tier, rf())]);
+      }
+      if (grade >= 3) { var us = uniqList(S.cls); if (us.length) it.u = us[Math.floor(rf() * us.length) % us.length]; }
+    }
+    return it;
   }
+  function rollAff(A, tier, r) { var v = (A.b + A.t * tier) * (0.7 + r * 0.6); return A.pct ? Math.round(v * 1000) / 1000 : A.dec ? Math.round(v * 10) / 10 : Math.max(1, Math.round(v)); }
+  function uniqList(cls) { var U = C.gear.uniques; return Object.keys(U).filter(function (k) { return U[k].cls === cls; }); }
+  /** 끼고 있는 전설 고유 효과: { 스킬id: 고유id } */
+  function uniqOf(S) { var o = {}; C.gear.keys.forEach(function (k) { var it = S.gear[k], U = it && it.u && C.gear.uniques[it.u]; if (U && U.cls === S.cls && !o[U.sk]) o[U.sk] = it.u; }); return o; }
   function newChar(cls, now) {
     var S = {
       v: 1, cls: cls, lv: 1, exp: 0, gold: 0, mats: 0,
@@ -101,7 +115,13 @@
     if (!o || typeof o !== 'object') return null;
     var slot = C.gear.dropSlot[o.slot] != null ? o.slot : null;
     if (!slot) return null;
-    return { id: o.id | 0, slot: slot, tier: clamp(o.tier | 0, 0, C.regions.length - 1), grade: clamp(o.grade | 0, 0, 2), enh: clamp(o.enh | 0, 0, C.enhance.max) };
+    var it = { id: o.id | 0, slot: slot, tier: clamp(o.tier | 0, 0, C.regions.length - 1), grade: clamp(o.grade | 0, 0, C.gear.grades.length - 1), enh: clamp(o.enh | 0, 0, C.enhance.max), af: [] };
+    if (Array.isArray(o.af)) o.af.slice(0, 4).forEach(function (a) {
+      var A = Array.isArray(a) && C.gear.affix[a[0]], v = A ? +a[1] : NaN;
+      if (A && isFinite(v) && v > 0 && it.af.every(function (b) { return b[0] !== a[0]; })) it.af.push([a[0], Math.min(v, rollAff(A, C.regions.length - 1, 1))]);
+    });
+    if (typeof o.u === 'string' && C.gear.uniques[o.u] && it.grade >= 3) it.u = o.u;
+    return it;
   }
   /** 저장값 검사 (모양이 이상하면 null) */
   function validate(o) {
@@ -139,20 +159,24 @@
   function unlocked(S) { var set = C.skillSets[S.cls]; return set.filter(function (id, i) { return S.lv >= C.unlockLv[i]; }); }
   function unlockLvOf(S, id) { return C.unlockLv[C.skillSets[S.cls].indexOf(id)] || 1; }
   /** 스킬 하나의 실제 값 (변형 적용한 복사본, f = 특별 효과) */
-  function skillOf(id, v) {
-    var b = C.skills[id], V = (C.vars[id] || [])[v | 0] || {}, sk = {}, k;
+  function skillOf(id, v, u) {
+    var b = C.skills[id], V = (C.vars[id] || [])[v | 0] || {}, U = u && C.gear.uniques[u], sk = {}, k;
+    if (U && U.sk !== id) U = null;
     for (k in b) sk[k] = b[k];
-    if (V.m) for (k in V.m) if (sk[k] != null) sk[k] *= V.m[k];
-    if (V.add) for (k in V.add) sk[k] = (sk[k] || 0) + V.add[k];
-    sk.f = V.f || {}; sk.id = id; return sk;
+    [V, U || {}].forEach(function (X) {
+      if (X.m) for (k in X.m) if (sk[k] != null) sk[k] *= X.m[k];
+      if (X.add) for (k in X.add) sk[k] = (sk[k] || 0) + X.add[k];
+    });
+    sk.f = {}; for (k in V.f || {}) sk.f[k] = V.f[k]; if (U) for (k in U.f || {}) sk.f[k] = Math.max(sk.f[k] || 0, U.f[k]);
+    sk.id = id; sk.u = U ? u : null; return sk;
   }
   /** 지금 끼운 스킬 4칸 [{id, v, mult, cd} | null] */
   function slots(S) {
-    var out = [];
+    var out = [], uq = uniqOf(S);
     for (var i = 0; i < C.skillSlots; i++) {
       var id = S.equip[i]; if (!id) { out.push(null); continue; }
-      var v = S.vars[id] | 0, sk = skillOf(id, v);
-      out.push({ id: id, v: v, mult: 1 + C.skillGrow * Math.max(0, S.lv - unlockLvOf(S, id)), cd: sk.cd, up: 0 });
+      var v = S.vars[id] | 0, sk = skillOf(id, v, uq[id]);
+      out.push({ id: id, v: v, u: uq[id] || null, mult: 1 + C.skillGrow * Math.max(0, S.lv - unlockLvOf(S, id)), cd: sk.cd, up: 0 });
     }
     return out;
   }
@@ -172,6 +196,8 @@
 
   // ---------- 능력치 ----------
   var ZERO = { atk: 0, def: 0, hp: 0, mp: 0, spd: 0, aspd: 0, evade: 0 };
+  /** 랜덤 옵션 합 (한 장비) */
+  function affOf(it) { var o = {}; if (it && it.af) for (var i = 0; i < it.af.length; i++) o[it.af[i][0]] = (o[it.af[i][0]] || 0) + it.af[i][1]; return o; }
   /** 장비 하나의 능력치. 무기·갑옷은 강화 반영, 나머지 8칸은 단계(tier)·등급만 */
   function gearVal(it, cls) {
     if (!it) return ZERO;
@@ -192,6 +218,9 @@
   function stats(S) {
     var c = C.classes[S.cls], L = S.lv - 1, w = gearVal(S.gear.w, S.cls), x = { atk: 0, def: 0, hp: 0, mp: 0, spd: 0, aspd: 0, evade: 0 };
     C.gear.keys.forEach(function (k) { if (k === 'w') return; var v = gearVal(S.gear[k], S.cls); for (var q in x) x[q] += v[q]; });
+    var ax = { skDmg: 0, cdr: 0, crit: 0, hpReg: 0, gold: 0 }, CAP = C.gear.affixCap;
+    C.gear.keys.forEach(function (k) { var a = affOf(S.gear[k]); for (var q in a) { if (x[q] != null) x[q] += a[q]; else ax[q] = (ax[q] || 0) + a[q]; } });
+    for (var q2 in ax) if (CAP[q2] != null) ax[q2] = Math.min(ax[q2], CAP[q2]);
     var spd = c.spd + x.spd, B = S.buff || {};
     if (B.haste > 0) spd *= C.buff.haste;
     var mo = B.morph > 0 && S.morphType;   // 흉내(변신): 걷기·공격·공속 조금 ↑
@@ -201,7 +230,8 @@
       hp: Math.round(c.hp[0] + c.hp[1] * L + x.hp), mp: Math.round(c.mp[0] + c.mp[1] * L + x.mp),
       atk: Math.round((c.atk[0] + c.atk[1] * L + w.atk * c.wMul + x.atk) * (mo ? C.buff.morphAtk : 1)), def: Math.round(c.def[0] + c.def[1] * L + x.def),
       spd: spd, range: c.range, aspd: c.aspd * Math.max(0.6, 1 - x.aspd) * (B.brave > 0 ? C.buff.brave : 1) * (B.haste > 0 ? C.buff.hasteA : 1) * (mo ? C.buff.morphA : 1), evade: Math.min(0.4, (c.evade || 0) + x.evade),
-      hpRegen: c.hpRegen * (1 + L * 0.08), mpRegen: c.mpRegen * (1 + L * 0.05)
+      hpRegen: c.hpRegen * (1 + L * 0.08) + ax.hpReg, mpRegen: c.mpRegen * (1 + L * 0.05),
+      skDmg: ax.skDmg, cdr: ax.cdr, crit: ax.crit, gold: ax.gold
     };
   }
   /** 가방 무게 (가방 장비 + 물약 + 두루마리) · 한도 */
@@ -221,7 +251,14 @@
     return C.gear.tierWord[it.tier] + ' ' + (it.slot === 'off' ? C.gear.offName[S.cls] : C.gear.slotName[it.slot]);
   }
   /** 장비 비교 점수 (봇·가방 ▲ 표시) */
-  function itemScore(it, cls) { var v = gearVal(it, cls || 'knight'); return v.atk * 3 + v.def * 3 + v.hp * 0.4 + v.mp * 0.2 + v.spd + v.aspd * 300 + v.evade * 300; }
+  var AFW = { atk: 3, def: 3, hp: 0.4, mp: 0.2, spd: 1, aspd: 300, evade: 300, skDmg: 220, cdr: 260, crit: 260, hpReg: 6, gold: 40 };
+  function itemScore(it, cls) {
+    if (!it) return 0;
+    var v = gearVal(it, cls || 'knight'), a = affOf(it), s = v.atk * 3 + v.def * 3 + v.hp * 0.4 + v.mp * 0.2 + v.spd + v.aspd * 300 + v.evade * 300;
+    for (var k in a) s += a[k] * (AFW[k] || 0);
+    if (it.u) s += 60 * (it.tier + 1);
+    return s;
+  }
 
   // ---------- 쉼터: 장착·팔기·물약·강화 ----------
   function equip(S, bi) {
@@ -415,7 +452,7 @@
   function hitMob(S, W, o, raw, opt) {
     if (o.hp <= 0) return 0;
     opt = opt || {};
-    var crit = opt.crit || rng(W) < C.crit;
+    var crit = opt.crit || rng(W) < C.crit + (W.p.critX || 0);
     var v = raw * (1 - o.def / (o.def + C.defK)) * (0.9 + rng(W) * 0.2) * (crit ? C.critMult : 1);
     v = Math.max(1, Math.round(v));
     o.hp -= v; o.flash = 0.12; o.aggro = true;
@@ -438,7 +475,7 @@
     o.hp = 0;
     var diff = S.lv - d.lv - 2, f = diff > 0 ? Math.max(0.3, 1 - C.mobLvScale * diff) : 1;
     if (arena) f = 0;   // 오늘의 보스는 경험치 대신 정해진 하루 보상
-    var EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1));
+    var EL = o.elite ? C.feel.elite : null, ex = Math.round(d.exp * f * (EL ? EL.exp : 1) * C.expMul), gd = arena ? 0 : Math.round(d.gold * (0.8 + rng(W) * 0.4) * (EL ? EL.gold : 1) * (1 + (W.p.goldX || 0)));
     var mats = 0, gear = null, tier = clamp(o.region >= 0 && o.region < C.regions.length ? o.region : 0, 0, C.regions.length - 1);
     if (!arena) {
       var matP = 0.05 + 0.01 * tier;
@@ -450,14 +487,14 @@
       if (gr >= 0) {
         var DS = C.gear.dropSlot, sk = Object.keys(DS), sl = sk[pickW(rng(W), sk.map(function (k) { return DS[k]; }))];
         if (d.boss && rng(W) < 0.5) sl = rng(W) < 0.5 ? 'w' : 'a';
-        gear = newItem(S, sl, tier, gr);
+        gear = newItem(S, sl, tier, gr, function () { return rng(W); });
         dropAt(W, o, gear, d.boss ? 1 : 0);   // 땅에 떨어짐 (빛기둥) → 줍기
       }
       // 정예·대장: 전리품 분수 (몇 개가 튀어 올라 흩어짐)
       var extra = o.elite ? C.feel.eliteDrops : d.boss ? 2 : 0;
       for (var xi = 0; xi < extra; xi++) {
         var DS2 = C.gear.dropSlot, sk2 = Object.keys(DS2), sl2 = sk2[pickW(rng(W), sk2.map(function (k) { return DS2[k]; }))];
-        dropAt(W, o, newItem(S, sl2, tier, pickW(rng(W), C.feel.eliteGrade)), 1);
+        dropAt(W, o, newItem(S, sl2, tier, pickW(rng(W), C.feel.eliteGrade), function () { return rng(W); }), 1);
       }
       // 체력·마나 구슬: 공격적으로 싸울수록 버틸 수 있게
       var OB = C.feel.orb, no = o.elite || d.boss ? 2 : 1;
@@ -542,12 +579,12 @@
   }
   function cast(S, W, si, st, free) {
     var sl = slots(S)[si]; if (!sl) return false;
-    var p = W.p, sk = skillOf(sl.id, sl.v), f = sk.f, mult = skillMult(sl), atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
+    var p = W.p, sk = skillOf(sl.id, sl.v, sl.u), f = sk.f, mult = skillMult(sl) * (1 + (st.skDmg || 0)), atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
     if (!free && (p.cd[si] > 0 || p.mp < sk.mp || p.dead > 0)) return false;
     var tgt = nearestMob(W, p.x, p.y, 280);
     var needT = ['dash', 'fireball', 'meteor', 'chain', 'triple', 'rain', 'icespear', 'orb', 'vine', 'pierce'].indexOf(sl.id) >= 0;
     if (needT && !tgt) { if (!free) W.ev.push({ k: 'noTarget', si: si }); return false; }
-    if (!free) { p.mp -= sk.mp; p.cd[si] = sk.cd; if (f.twice) p.echo = { si: si, t: 0.45 }; }
+    if (!free) { p.mp -= sk.mp; p.cd[si] = sk.cd * (1 - (st.cdr || 0)); if (f.twice) p.echo = { si: si, t: 0.45 }; }
     p.castT = C.heroAnim[S.cls].cast;
     if (tgt) p.face = tgt.x >= p.x ? 1 : -1;
     W.ev.push({ k: 'cast', id: sl.id, x: p.x, y: p.y, r: sk.r || 0 });
@@ -588,7 +625,7 @@
         var hit = [], cur = tgt, pts = [];
         for (i = 0; i < sk.n && cur; i++) {
           hit.push(cur); pts.push([cur.x, cur.y]);
-          hitMob(S, W, cur, D * Math.pow(0.9, i));
+          var hv = hitMob(S, W, cur, D * Math.pow(0.9, i)) || 0; if (f.leech) p.hp = Math.min(st.hp, p.hp + hv * f.leech);
           cur = nearestMob(W, cur.x, cur.y, sk.hop, hit);
         }
         W.ev.push({ k: 'chain', x: p.x, y: p.y - 20, pts: pts });
@@ -684,7 +721,7 @@
   /** 오늘 처음 이기면 보상 (main 이 날짜 기록을 보고 부름) */
   function dailyReward(S) {
     var g = C.daily.goldPerLv * S.lv; S.gold += g; S.mats += C.daily.mats;
-    var it = newItem(S, Math.random() < 0.5 ? 'w' : 'a', bestRegion(S), 1);
+    var it = newItem(S, Math.random() < 0.5 ? 'w' : 'a', bestRegion(S), 1, Math.random);
     var added = S.bag.length < C.gear.bag; if (added) S.bag.push(it); else S.gold += sellPrice(it);
     return { gold: g, mats: C.daily.mats, gear: added ? it : null };
   }
@@ -807,6 +844,7 @@
     W.ev.length = 0;
     W.t += dt; S.stats.playSec += dt;
     var p = W.p, st = stats(S), i, o, d;
+    p.critX = st.crit; p.goldX = st.gold;
     var ti = tileI(p.x, p.y), here = ti >= 0 ? WD.R[ti] : -1, rg = C.regions[here] || null, fx = rg ? rg.fx : null;
 
     // 지역이 바뀜 → 이름 팝업
@@ -1127,7 +1165,7 @@
   G.core = {
     MD: MD, ult: ult, dodge: dodge, drink: drink, readScroll: readScroll, bagWeight: bagWeight, weightCap: weightCap, slotKey: slotKey, unequip: unequip, worldData: worldData, tileI: tileI, regionAt: regionAt, blockedAt: blockedAt, campPx: campPx, nearestCamp: nearestCamp, campNear: campNear,
     stonePx: stonePx, stoneNear: stoneNear, nextGoal: nextGoal, entrance: entrance, startDaily: startDaily, dailyReward: dailyReward, fogDims: fogDims, saveFog: saveFog,
-    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, itemName: itemName, itemScore: itemScore,
+    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, itemName: itemName, itemScore: itemScore,
     slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     equip: equip, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance,
     bestRegion: bestRegion, addExp: addExp, offline: offline,

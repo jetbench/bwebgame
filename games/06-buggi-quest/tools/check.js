@@ -209,6 +209,26 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // 반지 끼기 → 반지 칸으로
   var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
   check('반지를 끼면 반지 칸에 들어감', ring);
+  // v0.3 2단계: 랜덤 옵션 장비 (1~4줄) + 전설 고유 효과 (스킬이 바뀜) + 비교 툴팁 (초록 ▲ / 빨강 ▼)
+  var aff = await page.evaluate(function () {
+    var S = G.debug.S(), K = G.core, C = G.CONFIG, n = [0, 0, 0, 0], ok = true, r = Math.random;
+    for (var g = 0; g < 4; g++) for (var j = 0; j < 30; j++) { var it = K.newItem(S, 'ring', 2, g, r); n[g] = Math.max(n[g], it.af.length + (it.u ? 1 : 0)); if (it.af.length !== C.gear.lines[g] || (g === 3) !== !!it.u) ok = false; }
+    S.seq += 0;
+    var L = K.newItem(S, 'neck', 3, 3, r), U = C.gear.uniques[L.u], before = K.skillOf(U.sk, 0); S.gear.neck = L;
+    var after = K.skillOf(U.sk, 0, K.uniqOf(S)[U.sk]);
+    var changed = JSON.stringify(before) !== JSON.stringify(after);
+    var back = K.validate(JSON.parse(JSON.stringify(S))), kept = back.gear.neck && back.gear.neck.u === L.u && back.gear.neck.af.length === 3;
+    var bad = K.validate(JSON.parse(JSON.stringify(Object.assign({}, S, { bag: [{ slot: 'ring', tier: 1, grade: 0, af: [['nope', 5], ['atk', 'x'], ['hp', 1e9]], u: 'zzz' }] }))));
+    // 가방에 전설 반지 하나 → 고르면 비교 툴팁
+    S.gear.ringL = K.newItem(S, 'ring', 3, 2, r); S.gear.ringR = K.newItem(S, 'ring', 3, 2, r); S.bag = [K.newItem(S, 'ring', 3, 3, r)]; G.debug.open('bag');
+    return { n: n, ok: ok, cls: S.cls, uniq: U.name, sk: U.sk, changed: changed, kept: kept, clean: bad.bag[0].af.length <= 1 && !bad.bag[0].u && (!bad.bag[0].af[0] || bad.bag[0].af[0][1] < 1000) };
+  });
+  check('랜덤 옵션: 일반 1 · 희귀 2 · 영웅 3 · 전설 3+고유 = 1~4줄', aff.ok && aff.n.join() === '1,2,3,4', JSON.stringify(aff.n));
+  check('전설 고유 효과가 스킬을 바꿈 · 저장해도 남음 · 이상한 옵션은 버림', aff.changed && aff.kept && aff.clean, JSON.stringify(aff));
+  await page.click('#modal [data-bi="0"]'); await page.waitForTimeout(150);
+  var tip = await page.evaluate(function () { var m = document.getElementById('modal'), c = m.querySelector('.cmp'); if (c) c.scrollIntoView({ block: 'center' }); return { cmp: !!c, rows: c ? c.querySelectorAll('div').length : 0, up: c ? c.querySelectorAll('.upg').length : 0, dn: c ? c.querySelectorAll('.dn').length : 0, af: m.querySelectorAll('.item i.af').length, uq: !!m.querySelector('.item i.uq'), col: c && c.querySelector('.upg em') ? getComputedStyle(c.querySelector('.upg em')).color : '', undef: /undefined|NaN/.test(m.textContent) }; });
+  check('비교 툴팁: 능력별 초록 ▲ / 빨강 ▼ · 옵션 줄 · 고유 효과 줄', tip.cmp && tip.rows >= 3 && tip.up >= 1 && tip.af >= 4 && tip.uq && /35, 147, 74/.test(tip.col) && !tip.undef, JSON.stringify(tip));
+  await shot(page, '20-gear-tooltip');
   // 바람길 두루마리: 같은 지역 안 다른 곳으로
   var tele = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), W = G.debug.W(); S.scrolls.tele = 1; var a = { x: W.p.x, y: W.p.y, r: G.core.regionAt(W.p.x, W.p.y) }; G.core.readScroll(S, W, 'tele'); return { d: Math.hypot(W.p.x - a.x, W.p.y - a.y), same: G.core.regionAt(W.p.x, W.p.y) === a.r, left: S.scrolls.tele }; });
   check('바람길 두루마리: 같은 지역 다른 곳 · 1장 씀', tele.d > 50 && tele.same && tele.left === 0, JSON.stringify(tele));
