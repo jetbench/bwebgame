@@ -139,7 +139,8 @@
     if (o.gear) C.gear.keys.forEach(function (k) { var it = validItem(o.gear[k]); if (it && slotKeyOk(k, it.slot)) S.gear[k] = it; });
     S.bag = Array.isArray(o.bag) ? o.bag.map(validItem).filter(Boolean).slice(0, C.gear.bag) : [];
     // 격리 기록 (v0.3 8단계, 없던 옛 저장 = 빈 기록): codex = {B-001: 가둔 수}, docs = 문서 조각 id, rp = 연구 점수
-    var LO = G.LORE; if (LO) { if (o.codex && typeof o.codex === 'object') LO.entities.forEach(function (e) { var n = o.codex[e.code] | 0; if (n > 0) S.codex[e.code] = Math.min(n, 9999); }); if (Array.isArray(o.docs)) LO.docs.forEach(function (d) { if (o.docs.indexOf(d.id) >= 0) S.docs.push(d.id); }); S.rp = Math.max(0, Math.min(1e6, o.rp | 0)); }
+    var LO = G.LORE; if (LO) { var okC = {}, okD = {}; LO.entities.forEach(function (e) { okC[e.code] = 1; }); LO.docs.forEach(function (d) { okD[d.id] = 1; });   // 저장된 순서 그대로 (왕복 같게)
+    if (o.codex && typeof o.codex === 'object') Object.keys(o.codex).forEach(function (k) { var n = o.codex[k] | 0; if (okC[k] && n > 0) S.codex[k] = Math.min(n, 9999); }); if (Array.isArray(o.docs)) o.docs.forEach(function (id) { if (okD[id] && S.docs.indexOf(id) < 0) S.docs.push(id); }); S.rp = Math.max(0, Math.min(1e6, o.rp | 0)); }
     S.stash = Array.isArray(o.stash) ? o.stash.map(validItem).filter(Boolean).slice(0, C.gear.stash) : [];   // 쉼터 창고 (없던 옛 저장 = 빈 창고, 저장 판 v1 그대로)
     S.picks = [];
     var un = unlocked(S);

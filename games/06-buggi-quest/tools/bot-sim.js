@@ -71,13 +71,13 @@ function targetRegion(S) { var m = 0; for (var i = 0; i < C.regions.length; i++)
 // v0.3 8단계 격리: 무력화된 이상체가 가까우면 다가가 봉인 장치 (붙잡는 동안 가만히). 장치가 없으면 그냥 쓰러뜨림
 function botInput(S, W, r, B) {
   var p = W.p, CP = C.capture;
-  if (p.cap) return { mx: 0, my: 0, skill: -1, pot: null };
+  if (p.cap) return { mx: 0, my: 0, skill: -1, pot: null, capM: 1 };
   if (p.dead <= 0 && S.scrolls.cap > 0 && !B.noCap) {
     var so = null, sd = 360;
     W.mobs.forEach(function (o) { if (o.hp > 0 && o.subT > 0) { var d = K.dist(o.x, o.y, p.x, p.y) - C.mobs[o.type].r; if (d < sd) { sd = d; so = o; } } });
     if (so) {
-      if (sd < CP.range - 10) return { mx: 0, my: 0, skill: -1, pot: p.hp < K.stats(S).hp * 0.4 ? 'hp' : null, scroll: 'cap' };
-      var ux = so.x - p.x, uy = so.y - p.y, ul = Math.sqrt(ux * ux + uy * uy) || 1; return { mx: ux / ul, my: uy / ul, skill: -1, pot: null };
+      if (sd < CP.range - 10) return { mx: 0, my: 0, skill: -1, pot: p.hp < K.stats(S).hp * 0.4 ? 'hp' : null, scroll: 'cap', capM: 1 };
+      var ux = so.x - p.x, uy = so.y - p.y, ul = Math.sqrt(ux * ux + uy * uy) || 1; return { mx: ux / ul, my: uy / ul, skill: -1, pot: null, capM: 1 };
     }
   }
   return botInput0(S, W, r, B);
@@ -208,7 +208,7 @@ function enhanceTable(tier) {
 // --dungeon N: 던전 클리어 시간·성공률 (직업 × 지역 6 × 시드 N, 그 지역 권장 레벨+2 · 일반 +4 무기·갑옷 + 일반 5칸 · 물약 10) + 도전 「모래시계 미궁」
 function dgInput(S, W, r, B) {
   var inp = botInput(S, W, r, B), p = W.p, M = W.wd;   // 스킬·물약·한 방·피하기는 필드 봇 그대로, 걷기만 던전 길찾기
-  if (inp.dodge || p.dead > 0) return inp;
+  if (inp.dodge || p.dead > 0 || inp.capM) return inp;   // 격리 중·무력화한 것에 다가가는 중엔 필드 봇 그대로
   for (var i = 0; i < W.zones.length; i++) { var z = W.zones[i]; if ((z.k === 'slam' && z.t0 - z.t > 0.5 || z.k === 'efire') && K.dist(z.x, z.y, p.x, p.y) < z.r + 6) { var dx = p.x - z.x, dy = p.y - z.y, l = Math.sqrt(dx * dx + dy * dy) || 1; inp.mx = dx / l; inp.my = dy / l; return inp; } }
   inp.mx = 0; inp.my = 0;
   var near = K.nearestMob(W, p.x, p.y, 170), gx, gy;
