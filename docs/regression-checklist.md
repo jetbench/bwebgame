@@ -31,6 +31,7 @@
 | 25 | 7칸 = 도장 + 지켜줌 → 표하슬핑 축하 배지 (오늘 칸이 비면 없음) | 〃 (E) |
 | 26 | 1/2 새해 문구·꽃가루 꺼짐(도장판은 켜짐), 1/8 도장판 꺼짐 | 〃 (F, G) |
 | 27 | 375px 도장판 잘림·가로 넘침 없음, 글자 대비 4.5:1 이상 | 〃 (H) |
+| 28 | 「게임랜드」 버튼: 1~4번 타이틀 왼쪽 위(12,12) 라벨 44 높이·96+ 너비·15px, `shared/home.svg` 보임, 플레이 중 일시정지 맨 아래 줄 「게임랜드로」, 누르면 0.92 → 허브, 저장 유지(2번 판·3번 이어하기) | `node tools/sprint14-check.js` (②) |
 
 ## 결과 기록
 - 2026-12-31 (회의 #12·#13): 아래 「실행 기록」 참고.
@@ -40,3 +41,4 @@
 - 2026-12-31 회의 #13 ① (로컬 file://): `tools/sprint13-check.js` 23/23 통과 · `tools/sprint12-check.js` 52/52 통과 · `tools/smoke.js` 5/5 통과 · 3번 `daily-test.js` ALL PASS.
 - 2026-12-31 회의 #13 ②③ (로컬 file://): `tools/sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS · 2번 봇 1000판 처음 39.7% / 잘함 71.5% / 무작위 2.1%, 1층 99.8%, 최대 층 낙폭 7.6pp · 부적 표 처음 봇 격차 2.4pp.
 - 2026-12-31 회의 #14 ① (로컬 file://): `tools/sprint14-check.js` (A)~(H) 30/30 · `sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS.
+- 2026-12-31 회의 #14 ② (로컬 file://): `tools/sprint14-check.js` 49/49 (① 30 + ② 19) · `sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS.

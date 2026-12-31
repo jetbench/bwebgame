@@ -55,17 +55,18 @@
     tDaily: { x: 70, y: 392, w: 220, h: 50, r: 16 },
     tSelect: { x: 70, y: 452, w: 220, h: 42 },
     tDex: { x: 70, y: 502, w: 220, h: 42 },
-    tSound: { x: 22, y: 556, w: 100, h: 40 },
-    tShake: { x: 130, y: 556, w: 100, h: 40 },
-    tHome: { x: 238, y: 556, w: 100, h: 40 },
+    tSound: { x: 22, y: 556, w: 154, h: 40 },
+    tShake: { x: 184, y: 556, w: 154, h: 40 },
+    tHome: { x: 12, y: 12, w: 112, h: 44 },
+    oHome: { x: 12, y: 12, w: 44, h: 44 },   // 회의 #14: 왼쪽 위 「게임랜드」 (shared/home.svg)
     back: { x: 14, y: 12, w: 84, h: 38 },
     // 일시정지
     pResume: { x: 70, y: 196, w: 220, h: 52 },
     pRestart: { x: 70, y: 260, w: 220, h: 44 },
     pSound: { x: 70, y: 314, w: 106, h: 44 },
     pShake: { x: 184, y: 314, w: 106, h: 44 },
-    pTitle: { x: 70, y: 368, w: 106, h: 44 },
-    pHome: { x: 184, y: 368, w: 106, h: 44 },
+    pTitle: { x: 70, y: 368, w: 220, h: 44 },
+    pHome: { x: 70, y: 420, w: 220, h: 44 },   // 회의 #14: 맨 아래 줄 「게임랜드로」
     // 게임오버
     oRetry: { x: 70, y: 384, w: 220, h: 60, r: 18 },
     oTitle: { x: 70, y: 458, w: 106, h: 44 },
@@ -344,7 +345,7 @@
     button(c, UI.tDex, '표하슬핑 도감 ' + got + '/12', { size: 15, color: '#FFE0EA' });
     button(c, UI.tSound, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 14 });
     button(c, UI.tShake, G.fx.shakeOn ? '흔들림 켬' : '흔들림 끔', { size: 14 });
-    button(c, UI.tHome, '게임 모음', { size: 14 });
+    G.home.draw(c, UI.tHome.x, UI.tHome.y, '게임랜드', UI.tHome.w);
     if (g.best) text(c, '최고 점수 ' + g.best.toLocaleString(), SW / 2, 308, 13, '#fff', 3.5);
     text(c, '드래그 = 이동 (자동 발사) · 폭탄 = 왼쪽 아래 / X · Space', SW / 2, 616, 10.5, INK, 0, 'center', '800');
   }
@@ -391,14 +392,14 @@
 
   function drawPause(c, g, t) {
     veil(c, 0.55);
-    panel(c, 46, 120, 268, 312);
+    panel(c, 46, 120, 268, 364);
     text(c, '일시정지', SW / 2, 160, 24, INK);
     button(c, UI.pResume, '계속하기', { color: P.buggi, size: 19, textColor: '#fff', stroke: 4 });
     button(c, UI.pRestart, '스테이지 처음부터', { size: 15 });
     button(c, UI.pSound, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 14 });
     button(c, UI.pShake, G.fx.shakeOn ? '흔들림 켬' : '흔들림 끔', { size: 14 });
     button(c, UI.pTitle, '타이틀', { size: 14 });
-    button(c, UI.pHome, '게임 모음', { size: 14 });
+    G.home.draw(c, UI.pHome.x, UI.pHome.y, '게임랜드로', UI.pHome.w);
   }
 
   /** 깜빡이는 "탭해서 계속" */
@@ -519,6 +520,7 @@
     button(c, UI.oRetry, '다시 도전', { color: P.buggi, size: 22, textColor: '#fff', stroke: 4 });
     button(c, UI.oTitle, '타이틀', { size: 15 });
     button(c, UI.oShare, '공유 ↗', { size: 15, color: '#DDF3FF' });
+    G.home.draw(c, UI.oHome.x, UI.oHome.y);   // 회의 #14: 결과(격추) 화면 왼쪽 위 아이콘
     c.restore();
   }
 

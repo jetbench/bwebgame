@@ -236,8 +236,14 @@ var DIG_T = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/bot/dig-daily.json'
   if (run('B2') && fs.existsSync(path.join(ROOT, 'shared/home.svg'))) {
     var svg = fs.readFileSync(path.join(ROOT, 'shared/home.svg'), 'utf8');
     check('(②0) shared/home.svg: 지붕 #00E07A · 문 #FFF200 · 바탕 #FFF6E5 · 외곽선 #10151C 2px · 모서리 12', /#00E07A/i.test(svg) && /#FFF200/i.test(svg) && /#FFF6E5/i.test(svg) && /#10151C/i.test(svg) && /stroke-width="2"/.test(svg) && /rx="12"/.test(svg));
+    // 캔버스 게임: 타이틀(라벨) → 일시정지 메뉴 맨 아래 줄 「게임랜드로」 → 누르면 0.92 → 120ms 뒤 허브로 (저장 후)
     var GAMES = [
-      ['01-sky-raid', '1번'], ['02-block-raid', '2번'], ['03-buggi-dig', '3번']
+      ['01-sky-raid', '1번', async function (p) { await p.evaluate(function () { G.debug.startStage(1); }); await p.waitForTimeout(400); await p.evaluate(function () { G.game.paused = true; }); },
+        function () { var r = JSON.parse(localStorage.getItem('buggisky_best') || '0'); return r; }],
+      ['02-block-raid', '2번', async function (p) { await p.evaluate(function () { G.debug.newGame(); }); await p.waitForTimeout(300); await p.evaluate(function () { G.debug.press('settings'); }); },
+        function () { return !!localStorage.getItem('buggi2_run'); }],
+      ['03-buggi-dig', '3번', async function (p) { await p.evaluate(function () { G.debug.press('start'); }); await p.waitForTimeout(300); await p.evaluate(async function () { G.debug.act('down'); await new Promise(function (r) { setTimeout(r, 300); }); G.debug.press('pause'); }); },
+        function () { return !!localStorage.getItem('buggi3_run'); }]
     ];
     for (var gi = 0; gi < GAMES.length; gi++) {
       p = await fresh();
@@ -245,12 +251,67 @@ var DIG_T = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/bot/dig-daily.json'
       await p.goto(gurl);
       await p.evaluate(function () { localStorage.clear(); ['buggi2_tut2', 'buggi2_onboard', 'buggi3_onboard', 'buggisky_onboard'].forEach(function (k) { localStorage.setItem(k, '1'); }); });
       await open(p, gurl, 700);
-      var tt = await p.evaluate(function () { window.__img = []; window.__txt = []; return new Promise(function (r) { setTimeout(function () { r({ img: window.__img.slice(-3), txt: window.__txt.join('|'), hb: G.debug && G.debug.homeRect ? G.debug.homeRect() : null }); }, 200); }); });
+      var tt = await p.evaluate(function () { window.__img = []; window.__txt = []; return new Promise(function (r) { setTimeout(function () { r({ img: window.__img.slice(-2), txt: window.__txt.join('|'), hb: G.home.last }); }, 200); }); });
       await shot(p, 'home-' + GAMES[gi][0] + '-title');
       var hb = tt.hb;
-      check('(②' + (gi + 1) + 'a) ' + GAMES[gi][1] + ' 타이틀: 왼쪽 위(12,12) 「게임랜드」 라벨 버튼 높이 44·너비 ≥96, home.svg 그림', hb && hb.x === 12 && hb.y === 12 && hb.h === 44 && hb.w >= 96 && /게임랜드/.test(tt.txt) && tt.img.length > 0, JSON.stringify(tt.hb) + ' ' + tt.img.join(' '));
+      check('(②' + (gi + 1) + 'a) ' + GAMES[gi][1] + ' 타이틀: 왼쪽 위(12,12) 「게임랜드」 라벨 높이 44·너비 ≥96, home.svg 그림', hb && hb.x === 12 && hb.y === 12 && hb.h === 44 && hb.w >= 96 && hb.label === '게임랜드' && /게임랜드/.test(tt.txt) && tt.img.length > 0, JSON.stringify(hb) + ' ' + tt.img.join(' '));
+      var dbg = await p.evaluate(function () { return G.debug ? Object.keys(G.debug).join(',') : ''; });
+      if (gi === 0) {   // 1번 결과(격추) 화면 왼쪽 위 아이콘
+        await p.evaluate(function () { G.debug.startStage(1); var w = G.game.world; w.player.hearts = 0; w.state = 'over'; G.game.screen = 'over'; G.game.over = null; G.game.overT = 1; });
+        await p.waitForTimeout(300);
+        var ov = await p.evaluate(function () { return G.home.last; });
+        await shot(p, 'home-01-sky-raid-over');
+        check('(②1o) 1번 결과(격추) 화면 왼쪽 위 아이콘 44×44', ov && ov.x === 12 && ov.y === 12 && ov.w === 44 && ov.h === 44 && !ov.label, JSON.stringify(ov));
+        await p.evaluate(function () { G.game.screen = 'title'; G.game.world = null; });
+      }
+      try { await GAMES[gi][2](p); } catch (e) { check('(②' + (gi + 1) + 'b) ' + GAMES[gi][1] + ' 일시정지 열기', false, e.message + ' / debug=' + dbg); await p.ctx.close(); continue; }
+      await p.waitForTimeout(250);
+      var pz = await p.evaluate(function () { return G.home.last; });
+      await shot(p, 'home-' + GAMES[gi][0] + '-pause');
+      check('(②' + (gi + 1) + 'b) ' + GAMES[gi][1] + ' 플레이 중 메뉴 맨 아래 줄 「게임랜드로」 (높이 44)', pz && /^게임랜드로/.test(pz.label) && pz.h === 44 && pz.w >= 200, JSON.stringify(pz));
+      // 누르기 → 0.92 로 그려짐 → 이동
+      var cx = pz.x + pz.w / 2, cy = pz.y + 22;
+      var scl = await p.evaluate(function (pt) {
+        var cv = document.querySelector('canvas'), rc = cv.getBoundingClientRect(), k = Math.min(rc.width / 360, rc.height / 640), ox = (rc.width - 360 * k) / 2, oy = (rc.height - 640 * k) / 2;
+        var x = rc.left + ox + pt[0] * k, y = rc.top + oy + pt[1] * k;
+        ['pointerdown', 'pointerup'].forEach(function (t) { cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })); });
+        return new Promise(function (r) { setTimeout(function () { r({ pressing: G.home.pressing(), url: location.href }); }, 50); });
+      }, [cx, cy]).catch(function (e) { return { err: e.message }; });
+      await p.waitForTimeout(400);
+      var after = await p.evaluate(function () { return location.pathname; }).catch(function () { return 'nav'; });
+      var saved = /\/index\.html$/.test(after) && !/games/.test(after) ? await p.evaluate(GAMES[gi][3]).catch(function () { return null; }) : null;
+      check('(②' + (gi + 1) + 'c) ' + GAMES[gi][1] + ' 「게임랜드로」 누르면 0.92 눌림 → 120ms 뒤 허브, 판 저장 유지', scl.pressing === true && /\/index\.html$/.test(after) && !/games/.test(after) && (gi === 0 || saved), JSON.stringify(scl) + ' → ' + after + ' saved=' + JSON.stringify(saved));
+      check('콘솔 에러 0 (②' + (gi + 1) + ')', p.errs.length === 0, p.errs.join(' | '));
       await p.ctx.close();
     }
+    // 4번 (DOM)
+    p = await fresh();
+    var SVU = BASE + 'games/04-star-voyage/index.html';
+    await p.goto(SVU); await p.evaluate(function () { localStorage.clear(); }); await open(p, SVU, 900);
+    var t4 = await p.evaluate(function () {
+      function box(el) { if (!el) return null; var r = el.getBoundingClientRect(), im = el.querySelector('img'); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), txt: el.textContent.trim(), fs: getComputedStyle(el).fontSize, fw: getComputedStyle(el).fontWeight, img: im ? im.getAttribute('src') : null, ok: im ? im.complete && im.naturalWidth > 0 : false }; }
+      return box(document.getElementById('bHub'));
+    });
+    await shot(p, 'home-04-star-voyage-title');
+    check('(②4a) 4번 타이틀: 왼쪽 위(12,12) 「게임랜드」 44 높이·96+ 너비·15px 굵게, shared/home.svg 보임', t4 && t4.x === 12 && t4.y === 12 && t4.h === 44 && t4.w >= 96 && t4.fs === '15px' && +t4.fw >= 800 && /shared\/home\.svg$/.test(t4.img) && t4.ok && t4.txt === '게임랜드', JSON.stringify(t4));
+    await p.click('#bNew').catch(function () {});
+    await p.waitForTimeout(800);
+    var h4 = await p.evaluate(function () { var b = document.getElementById('hHome'); if (!b) return null; var r = b.getBoundingClientRect(), im = b.querySelector('img'); return { w: Math.round(r.width), h: Math.round(r.height), img: im && im.getAttribute('src'), ok: im && im.complete && im.naturalWidth > 0, txt: b.textContent }; });
+    check('(②4b) 4번 항해 HUD: ⌂ 글자 → home.svg 44×44', h4 && h4.w === 44 && h4.h === 44 && h4.ok && h4.txt === '', JSON.stringify(h4));
+    await p.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('blur')); });
+    await p.waitForTimeout(300);
+    var pz4 = await p.evaluate(function () { var b = document.getElementById('pzHub'); if (!b) return null; var r = b.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), txt: b.textContent.trim(), last: !b.nextElementSibling }; });
+    await shot(p, 'home-04-star-voyage-pause');
+    check('(②4c) 4번 일시정지 맨 아래 줄 「게임랜드로」 (높이 44)', pz4 && pz4.h === 44 && pz4.txt === '게임랜드로' && pz4.last, JSON.stringify(pz4));
+    if (pz4) {
+      await p.evaluate(function () { document.getElementById('pzHub').click(); });
+      var tf = await p.evaluate(function () { var b = document.getElementById('pzHub'); return b ? b.className + ' / :active·.press → ' + [].filter.call(document.styleSheets[0].cssRules, function (r) { return r.selectorText === '.glh:active, .glh.press'; }).map(function (r) { return r.style.transform; }).join('') : 'gone'; }).catch(function () { return 'nav'; });
+      await p.waitForTimeout(400);
+      var u4 = await p.evaluate(function () { return location.pathname; }).catch(function () { return 'nav'; });
+      check('(②4d) 4번 「게임랜드로」 누르면 scale 0.92 → 허브', /press/.test(tf) && /scale\(0\.92\)/.test(tf) && /\/index\.html$/.test(u4) && !/games/.test(u4), tf + ' → ' + u4);
+    }
+    check('콘솔 에러 0 (②4)', p.errs.length === 0, p.errs.join(' | '));
+    await p.ctx.close();
   }
 
   await browser.close();

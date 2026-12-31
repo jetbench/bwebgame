@@ -56,6 +56,16 @@
   .modal { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; padding: 16px; animation: pop .25s cubic-bezier(.2,1.4,.4,1); }
   @keyframes pop { from { transform: scale(.92); opacity: 0; } }
   /* 자동 일시정지 덮개 (탭 숨김·창 blur): 모든 입력을 막는다 */
+  /* 회의 #14 「게임랜드」 버튼 (1~4번 통일): shared/home.svg 44×44, 라벨이면 높이 44 · 너비 96+ · 15px 굵게, 누르면 scale .92 120ms */
+  .glh { display: inline-flex; align-items: center; gap: 4px; height: 44px; min-width: 96px; padding: 0 12px 0 0; border: 2px solid #10151C; border-radius: 12px; background: #FFF6E5; color: #10151C; font: 900 15px var(--font); transition: transform 120ms ease-out; -webkit-tap-highlight-color: transparent; flex: none; }
+  .glh img { display: block; width: 40px; height: 40px; flex: none; }
+  .glh:active, .glh.press { transform: scale(0.92); }
+  .glh.icon { width: 44px; min-width: 44px; padding: 0; border: 0; background: transparent; }
+  .glh.icon img { width: 44px; height: 44px; }
+  .glh.tl { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); z-index: 6; }
+  .glh.wide { width: 100%; justify-content: center; padding: 0 12px 0 0; margin-top: 8px; position: relative; }
+  .glh.wide img { position: absolute; left: 0; top: 0; }
+  @media (prefers-reduced-motion: reduce) { .glh { transition: none; } }
   .pausewrap { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(3,6,20,0.72); }
   h2 { margin: 0 0 6px; font-size: 19px; font-weight: 900; letter-spacing: -0.01em; }
   h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 900; color: var(--sub); letter-spacing: .02em; }
@@ -106,7 +116,7 @@
   .crewrow > div { flex: 1; padding: 8px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid var(--line); font-size: 12px; font-weight: 700; }
   .crewrow canvas { width: 64px; height: 64px; display: block; margin: 0 auto; }
   .pyo { width: 84px; height: 84px; border-radius: 16px; float: right; margin: 0 0 6px 8px; }
-  .title { text-align: center; padding-top: 8vh; }
+  .title { text-align: center; padding-top: calc(8vh + 24px); }   /* 회의 #14: 왼쪽 위 「게임랜드」 버튼 자리 */
   .logo { font-size: clamp(34px, 10vw, 52px); font-weight: 900; letter-spacing: -0.03em; line-height: 1.02; background: linear-gradient(120deg, #9ff5d6, #8fb8ff 50%, #e3b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 0 40px rgba(140,180,255,0.25); }
   .logo small { display: block; font-size: 13px; letter-spacing: .32em; color: #a9b6d8; -webkit-text-fill-color: #a9b6d8; margin-top: 8px; font-weight: 800; }
   .menu { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); max-width: 360px; margin: 0 auto; padding: 0 14px; }

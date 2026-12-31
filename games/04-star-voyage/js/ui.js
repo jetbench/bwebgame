@@ -47,7 +47,7 @@
     var st = SV.STOPS[S.stop], where, sub;
     if (S.travel) { where = st.name + ' → ' + SV.STOPS[S.travel.to].name; sub = '항해 ' + S.day + '일째 · 태양에서 ' + Sim.curAU(S).toFixed(2) + ' AU'; }
     else { where = st.name + (S.phase === 'end' ? '' : ' 궤도'); sub = S.day + '일째 · 태양에서 ' + st.au.toFixed(2) + ' AU'; }
-    var h = '<div class="hrow"><button class="ibtn" id="hHome" aria-label="게임랜드로">⌂</button><div class="where">' + where + '<small>' + sub + '</small></div>' +
+    var h = '<div class="hrow"><button class="glh icon" id="hHome" aria-label="게임랜드로"><img src="../../shared/home.svg" alt="" width="44" height="44"></button><div class="where">' + where + '<small>' + sub + '</small></div>' +
       '<button class="ibtn" id="hDex" aria-label="도감">📖</button><button class="ibtn" id="hSet" aria-label="설정">⚙</button></div><div class="res">';
     var up = 0, down = 0;
     SV.RES.forEach(function (r) {
@@ -62,11 +62,14 @@
     $hud.innerHTML = h;
     if (SV.audio && lastRes) { if (up > down && up >= 1) SV.audio.gain(); else if (down > up && down >= 1) SV.audio.loss(); }
     lastRes = JSON.parse(JSON.stringify(S.res));
-    document.getElementById('hHome').onclick = goHub;
+    document.getElementById('hHome').onclick = pressHub;
     document.getElementById('hDex').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); dex(true); };
     document.getElementById('hSet').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); settings(); };
   }
   function goHub() { location.href = '../../index.html'; }
+  /** 회의 #14 「게임랜드」 버튼: scale 0.92 120ms 뒤 이동 (그림 shared/home.svg). 저장은 원래처럼 자동 저장 그대로 */
+  function pressHub(e) { var b = e && e.currentTarget; if (b) b.classList.add('press'); setTimeout(goHub, 120); }
+  SV.pressHub = pressHub;
   /** 자원 경고 단계: 0 보통 · 1 주의(30 이하) · 2 위험(15 이하) */
   function warnLevel(v) { return v <= SV.WARN.danger ? 2 : v <= SV.WARN.caution ? 1 : 0; }
   var warned = {};
@@ -98,13 +101,13 @@
       (pvOnly ? '<button class="btn pri" id="bPrevT" data-primary data-k="1"><span class="ic">↩</span><span class="bd">이전 궤도(' + SV.STOPS[pvOnly.stop].name + ')에서 다시<small>' + pvOnly.day + '일째 상태 · 사건은 새로 섞여요 · 다시하기 ' + Math.max(0, pvOnly.left - (pvOnly.live || pvOnly.died ? 1 : 0)) + '번 남음</small></span></button>' : '') +
       '<button class="btn ' + (save || pvOnly ? '' : 'pri') + '" id="bNew" ' + (save || pvOnly ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
       '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
-      '<button class="btn" id="bHub" data-esc style="justify-content:center;font-size:13px;background:transparent;border-color:transparent">⌂ 버기 게임랜드로</button></div>');
+      '</div><button class="glh tl" id="bHub" data-esc aria-label="게임랜드로"><img src="../../shared/home.svg" alt="" width="40" height="40">게임랜드</button>');
     on('#bCont', function () { loadSlot('save'); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
     on('#bPrevT', function () { loadSlot('prev'); toast('↩ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
     on('#bNew', function () { if (!save && !pvOnly) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
     on('#bDex', function () { dex(false); });
     on('#bSet', settings);
-    on('#bHub', goHub);
+    on('#bHub', pressHub);
   }
   function now() { return performance.now() / 1000; }
   /** 게임 안 확인 창 (window.confirm 대신): 지금 화면 위에 얹는다. 숫자 1 = 예, 2/Esc = 아니오 */
