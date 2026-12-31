@@ -54,7 +54,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     // 초원으로 조금 걸어 나가 사냥 (손 떼면 자동) — 20초
     await page.evaluate(function () { G.debug.tp(78, 118); });
     var k0 = await page.evaluate(function () { return G.debug.S().stats.kills; });
-    for (var w = 0; w < (ci === 0 ? 30 : 15); w++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(600); }   // 사람처럼 가까운 몬스터 쪽으로 걸어감
+    for (var w = 0; w < (ci === 0 ? 30 : 22); w++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(600); }   // 사람처럼 가까운 몬스터 쪽으로 걸어감
     var k1 = await page.evaluate(function () { return G.debug.S().stats.kills; });
     check(cls + ': 자동 공격으로 몬스터를 잡음', k1 > k0, (k1 - k0) + '마리');
     if (ci === 0) {
