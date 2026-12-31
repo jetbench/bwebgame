@@ -46,12 +46,13 @@
   var CHARM_IDS = Object.keys(CHARMS);
 
   // 몬스터 (모두 오리지널: 밤의 종이공예 괴물). 행동 패턴을 순서대로 돈다. t = 몇 턴 뒤.
+  // v0.3 (회의 #12): 종이용 HP 320 → 310, 큰 공격 22 → 20 (봇 표 docs/block-raid-bot-report.md). 1층 박쥐는 그대로.
   var MONSTERS = [
     { id: 'bat', name: '펄럭 종이박쥐', hp: 28, tracks: [[{ k: 'atk', t: 3, v: 5 }, { k: 'atk', t: 3, v: 6 }]] },
     { id: 'ink', name: '얼룩 잉크방울', hp: 50, tracks: [[{ k: 'atk', t: 3, v: 7 }, { k: 'junk', t: 2, v: 3 }, { k: 'atk', t: 2, v: 6 }]] },
     { id: 'crab', name: '싹둑 가위게', hp: 85, tracks: [[{ k: 'atk', t: 3, v: 10 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 8 }, { k: 'junk', t: 2, v: 3 }]] },
     { id: 'knight', name: '압정 기사', hp: 135, mid: true, tracks: [[{ k: 'junk', t: 2, v: 4 }, { k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 2, v: 11 }]] },
-    { id: 'dragon', name: '구김 종이용', hp: 320, boss: true, tracks: [[{ k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'junk', t: 3, v: 5 }]] }
+    { id: 'dragon', name: '구김 종이용', hp: 310, boss: true, tracks: [[{ k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 3, v: 20 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'junk', t: 3, v: 5 }]] }
   ];
 
   // ───── 난수 (mulberry32, 상태를 run.s 에 저장) ─────
@@ -140,7 +141,7 @@
       if (!run.board[c]) run.board[c] = JUNK;
     }
     run.monster = makeMonster(run.floor);
-    run.combo = 0; run.miss = 0; run.rescueLeft = 1;
+    run.combo = 0; run.miss = 0; run.rescueLeft = 1; run.fitLeft = C.fitPerFloor;
     newTray(run);
     if (run.floor === 1) run.tray[0] = { s: DOM_H, c: FIRE };  // 첫 조각은 빈자리에 꼭 맞는 2칸 빨강
     else if (!run.tray.some(function (p) { return p.s === DOM_H || p.s === MONO; })) run.tray[rint(run, 3)].s = DOM_H;
@@ -265,8 +266,26 @@
     if (run.hp <= 0) { lose(run, ev); return ev; }
 
     if (!run.tray[0] && !run.tray[1] && !run.tray[2]) { ev.rescue = newTray(run); ev.newTray = true; }
+    else if (ensureFit(run)) ev.refit = true;
     checkStuck(run, ev);
     return ev;
+  }
+
+  /** (v0.3 회의 #12) 손패에 놓을 자리 있는 조각 1개 보장: C.fitFromFloor 층부터, 남은 조각이 하나도 안 들어가면
+   * 남은 조각 하나를 들어가는 모양(뽑힐 비중대로)으로 바꾼다. 색은 그대로. 판이 꽉 차 1칸도 없으면 아래 checkStuck 이 처리 */
+  function ensureFit(run) {
+    if (!C.fitFromFloor || run.floor < C.fitFromFloor || run.fitLeft <= 0 || canPlayTray(run)) return false;
+    var left = [0, 1, 2].filter(function (i) { return run.tray[i]; });
+    if (!left.length) return false;
+    var cand = [], tot = 0;
+    for (var si = 0; si < SHAPES.length; si++) if (anyFit(run.board, si)) { cand.push(si); tot += SHAPES[si].w; }
+    if (!cand.length) return false;
+    var r = rnd(run) * tot, pick = cand[0];
+    for (var k = 0; k < cand.length; k++) { r -= SHAPES[cand[k]].w; if (r < 0) { pick = cand[k]; break; } }
+    var ti = left[rint(run, left.length)];
+    run.tray[ti] = { s: pick, c: run.tray[ti].c };
+    run.refits = (run.refits || 0) + 1; run.fitLeft--;
+    return true;
   }
 
   /** 놓을 자리가 없으면: 층마다 1번 버카의 구제 조각(1칸), 그래도 없으면 패배 */
