@@ -81,12 +81,13 @@
       v: 1, cls: cls, lv: 1, exp: 0, gold: 0, mats: 0,
       pots: { hp: C.startPots.hp, mp: C.startPots.mp, hpL: C.startPots.hpL, haste: C.startPots.haste, brave: C.startPots.brave },
       scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele, morph: C.startScrolls.morph }, buff: { haste: 0, brave: 0, morph: 0 }, morphType: null, lastKill: null, autoAt: C.autoPotAt, autoPick: true,
-      gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], picks: [], autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
+      gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], picks: [], equip: [null, null, null, null], vars: {}, autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
       stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
       lastSeen: now || 0, created: now || 0
     };
     S.gear.w = newItem(S, 'w', 0, 0);
     S.gear.a = newItem(S, 'a', 0, 0);
+    autoEquip(S);
     return S;
   }
   function slotKeyOk(key, slot) { return slot === 'ring' ? key === 'ringL' || key === 'ringR' : key === slot; }
@@ -116,7 +117,12 @@
     S.autoPick = o.autoPick !== false;
     if (o.gear) C.gear.keys.forEach(function (k) { var it = validItem(o.gear[k]); if (it && slotKeyOk(k, it.slot)) S.gear[k] = it; });
     S.bag = Array.isArray(o.bag) ? o.bag.map(validItem).filter(Boolean).slice(0, C.gear.bag) : [];
-    S.picks = Array.isArray(o.picks) ? o.picks.filter(function (p, i) { return pickOptions(S, i).indexOf(p) >= 0; }).slice(0, Math.floor(S.lv / C.pickEvery)) : [];
+    S.picks = [];
+    var un = unlocked(S);
+    S.equip = [null, null, null, null];
+    if (Array.isArray(o.equip)) for (var ei = 0; ei < C.skillSlots; ei++) { var eid = o.equip[ei]; S.equip[ei] = un.indexOf(eid) >= 0 && S.equip.indexOf(eid) < 0 ? eid : null; }
+    else autoEquip(S);   // 옛 저장 (5레벨 2택1 시절): 열린 스킬을 앞에서부터
+    if (o.vars && typeof o.vars === 'object') for (var vk in o.vars) if (C.vars[vk]) S.vars[vk] = clamp(o.vars[vk] | 0, 0, C.vars[vk].length - 1);
     S.autoPot = o.autoPot !== false; S.seq = Math.max(o.seq | 0, S.gear.w.id, S.gear.a.id); S.bag.concat(C.gear.keys.map(function (k) { return S.gear[k]; })).forEach(function (it) { if (it && it.id > S.seq) S.seq = it.id; });
     if (o.pos && isFinite(o.pos.x) && isFinite(o.pos.y)) S.pos = { x: +o.pos.x, y: +o.pos.y };
     S.seen = o.seen | 0; S.fog = typeof o.fog === 'string' ? o.fog : '';
@@ -126,33 +132,43 @@
     return S;
   }
 
-  // ---------- 스킬 선택 (5레벨마다 2택1) ----------
-  function pickOptions(S, idx) {
-    var cl = C.classes[S.cls];
-    if (idx < cl.tree.length) return cl.tree[idx].slice();
-    return (idx - cl.tree.length) % 2 === 0 ? ['up0', 'up1'] : ['up2', 'upall'];
+  // ---------- 스킬 (v0.3): 직업마다 7개가 레벨로 열리고, 4칸에 골라 끼우고, 스킬마다 변형 1개 ----------
+  function pickOptions() { return []; }          // 옛 5레벨 2택1 (없앰, 옛 저장 호환용)
+  function pendingPick() { return -1; }
+  function choose() { return false; }
+  function unlocked(S) { var set = C.skillSets[S.cls]; return set.filter(function (id, i) { return S.lv >= C.unlockLv[i]; }); }
+  function unlockLvOf(S, id) { return C.unlockLv[C.skillSets[S.cls].indexOf(id)] || 1; }
+  /** 스킬 하나의 실제 값 (변형 적용한 복사본, f = 특별 효과) */
+  function skillOf(id, v) {
+    var b = C.skills[id], V = (C.vars[id] || [])[v | 0] || {}, sk = {}, k;
+    for (k in b) sk[k] = b[k];
+    if (V.m) for (k in V.m) if (sk[k] != null) sk[k] *= V.m[k];
+    if (V.add) for (k in V.add) sk[k] = (sk[k] || 0) + V.add[k];
+    sk.f = V.f || {}; sk.id = id; return sk;
   }
-  function pendingPick(S) { return S.picks.length < Math.floor(S.lv / C.pickEvery) ? S.picks.length : -1; }
-  function choose(S, id) {
-    var i = pendingPick(S);
-    if (i < 0 || pickOptions(S, i).indexOf(id) < 0) return false;
-    S.picks.push(id); return true;
-  }
-  /** 지금 쓸 수 있는 스킬 칸 [{id, up, all}] (최대 3) */
+  /** 지금 끼운 스킬 4칸 [{id, v, mult, cd} | null] */
   function slots(S) {
-    var cl = C.classes[S.cls], out = [{ id: cl.base, up: 0 }];
-    for (var i = 0; i < cl.tree.length; i++) if (S.picks[i]) out.push({ id: S.picks[i], up: 0 });
-    var all = 0;
-    for (var j = cl.tree.length; j < S.picks.length; j++) {
-      var p = S.picks[j];
-      if (p === 'upall') all++;
-      else { var n = +p.slice(2); if (out[n]) out[n].up++; else all++; }
+    var out = [];
+    for (var i = 0; i < C.skillSlots; i++) {
+      var id = S.equip[i]; if (!id) { out.push(null); continue; }
+      var v = S.vars[id] | 0, sk = skillOf(id, v);
+      out.push({ id: id, v: v, mult: 1 + C.skillGrow * Math.max(0, S.lv - unlockLvOf(S, id)), cd: sk.cd, up: 0 });
     }
-    out.forEach(function (s) { s.all = all; });
     return out;
   }
-  function skillMult(s) { return Math.pow(C.upMult, s.up) * Math.pow(1.2, s.all); }
-  function skillCd(s) { return C.skills[s.id].cd * Math.pow(C.upCd, s.up); }
+  function skillMult(s) { return s.mult || 1; }
+  function skillCd(s) { return s.cd; }
+  /** 칸 i 에 스킬 id 끼우기 (이미 다른 칸에 있으면 자리 바꿈). id = null 이면 비움 */
+  function equipSkill(S, i, id) {
+    if (i < 0 || i >= C.skillSlots) return false;
+    if (id && unlocked(S).indexOf(id) < 0) return false;
+    var j = id ? S.equip.indexOf(id) : -1;
+    if (j >= 0) S.equip[j] = S.equip[i];
+    S.equip[i] = id || null; return true;
+  }
+  function setVar(S, id, v) { if (!C.vars[id] || v < 0 || v >= C.vars[id].length) return false; S.vars[id] = v; return true; }
+  /** 새로 열린 스킬은 빈 칸에 저절로 */
+  function autoEquip(S) { unlocked(S).forEach(function (id) { if (S.equip.indexOf(id) < 0) { var e = S.equip.indexOf(null); if (e >= 0) S.equip[e] = id; } }); }
 
   // ---------- 능력치 ----------
   var ZERO = { atk: 0, def: 0, hp: 0, mp: 0, spd: 0, aspd: 0, evade: 0 };
@@ -180,7 +196,7 @@
     if (B.haste > 0) spd *= C.buff.haste;
     var mo = B.morph > 0 && S.morphType;   // 흉내(변신): 걷기·공격·공속 조금 ↑
     if (mo) spd *= C.buff.morphSpd;
-    if (bagWeight(S) > weightCap(S)) spd *= C.weight.heavy;
+    // v0.3: 무게 한도 없앰 (가방 칸만)
     return {
       hp: Math.round(c.hp[0] + c.hp[1] * L + x.hp), mp: Math.round(c.mp[0] + c.mp[1] * L + x.mp),
       atk: Math.round((c.atk[0] + c.atk[1] * L + w.atk * c.wMul + x.atk) * (mo ? C.buff.morphAtk : 1)), def: Math.round(c.def[0] + c.def[1] * L + x.def),
@@ -260,7 +276,7 @@
       if (W) {
         var st = stats(S); W.p.hp = st.hp; W.p.mp = st.mp;
         W.ev.push({ k: 'lvup', lv: S.lv, x: W.p.x, y: W.p.y });
-        if (pendingPick(S) >= 0) W.ev.push({ k: 'pick' });
+        C.skillSets[S.cls].forEach(function (id, i) { if (C.unlockLv[i] === S.lv) { var had = S.equip.indexOf(null) >= 0; autoEquip(S); W.ev.push({ k: 'skillNew', id: id, auto: had }); } });
         C.regions.forEach(function (rg, i) { if (rg.lv[0] === S.lv && i > 0) W.ev.push({ k: 'unlock', region: i }); });
       }
     }
@@ -316,7 +332,7 @@
     if (S.pos && !blockedAt(S.pos.x, S.pos.y)) { px = S.pos.x; py = S.pos.y; }
     var W = {
       wd: Wd, t: 0, rs: (seed | 0) || 12345, ev: [], nid: 1,
-      p: { x: px, y: py, vx: 0, vy: 0, hp: st.hp, mp: st.mp, atkT: 0, cd: [0, 0, 0], potT: 0, inv: 1, dead: 0, dash: null,
+      p: { x: px, y: py, vx: 0, vy: 0, hp: st.hp, mp: st.mp, atkT: 0, cd: [0, 0, 0, 0], potT: 0, inv: 1, dead: 0, dash: null,
         wall: 0, roar: 0, spring: 0, crit3: 0, ultCd: 0, dgCd: 0, ult: null, face: 1, moving: false, swing: 0, atkA: 0, atkDur: 0.3, castT: 0, hurtT: 0, tgt: 0, lavaT: 0 },
       mobs: [], shots: [], eshots: [], zones: [], spirits: [], drops: [], orbs: [], pkA: {}, pkN: 1,
       chunks: {}, ckT: 0, reg: -2, bossT: C.regions.map(function () { return C.boss.first; }), boss: { state: 'wait', id: 0, region: -1, t: 0 },
@@ -397,7 +413,7 @@
 
   // ---------- 피해 ----------
   function hitMob(S, W, o, raw, opt) {
-    if (o.hp <= 0) return;
+    if (o.hp <= 0) return 0;
     opt = opt || {};
     var crit = opt.crit || rng(W) < C.crit;
     var v = raw * (1 - o.def / (o.def + C.defK)) * (0.9 + rng(W) * 0.2) * (crit ? C.critMult : 1);
@@ -415,6 +431,7 @@
     if (opt.stun) o.stun = Math.max(o.stun, o.boss ? opt.stun * 0.4 : opt.stun);
     if (opt.slow) { o.slow = opt.slow; o.slowT = opt.slowDur; }
     if (o.hp <= 0) killMob(S, W, o);
+    return v;
   }
   function killMob(S, W, o) {
     var d = MD(o.type), arena = W.arena && W.arena.id === o.id;
@@ -478,10 +495,10 @@
   // ---------- 공격·스킬 ----------
   function shoot(W, x, y, tgt, dmg, o) {
     o = o || {};
-    W.shots.push({ x: x, y: y, tid: tgt ? tgt.id : 0, tx: tgt ? tgt.x : x, ty: tgt ? tgt.y : y, spd: o.spd || 380, dmg: dmg, splash: o.splash || 0, color: o.color || '#fff', kind: o.kind || 'arrow', crit: !!o.crit, life: 1.6, boom: o.boom || 0 });
+    W.shots.push({ x: x, y: y, tid: tgt ? tgt.id : 0, tx: tgt ? tgt.x : x, ty: tgt ? tgt.y : y, spd: o.spd || 380, dmg: dmg, splash: o.splash || 0, color: o.color || '#fff', kind: o.kind || 'arrow', crit: !!o.crit, life: 1.6, boom: o.boom || 0, burn: o.burn || 0 });
   }
   function basicAttack(S, W, st, t) {
-    var p = W.p, cl = C.classes[S.cls], atk = st.atk * (p.roar > 0 ? C.skills.roar.buff : 1);
+    var p = W.p, cl = C.classes[S.cls], atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
     var crit = false; if (p.crit3 > 0) { crit = true; p.crit3--; }
     p.face = t.x >= p.x ? 1 : -1; p.swing = 0.22; p.atkA = p.atkDur = C.heroAnim[S.cls].atk;   // atkA: 공격 모션 남은 시간 (그림만)
     if (!cl.proj) {
@@ -493,61 +510,114 @@
       shoot(W, p.x + p.face * 12, p.y - 22, t, atk, { spd: cl.proj.speed, splash: cl.proj.splash, color: cl.proj.color, kind: S.cls === 'mage' ? 'bolt' : 'arrow', crit: crit });
     }
   }
-  function cast(S, W, si, st) {
+  // 스킬 피해 도우미: 변형 효과(기절·느리게·끌어당김·흡혈·불 장판)를 한곳에서
+  function burnAt(W, x, y, r, dmg) { W.zones.push({ k: 'burn', x: x, y: y, r: r, t: 9, n: 6, every: 0.5, tick: 0.5, dmg: dmg }); if (W.zones.length > 40) W.zones.shift(); }
+  function hitList(S, W, list, dmg, opt, sk, cx, cy) {
+    var f = sk.f || {}, o2 = {}, k, heal = 0;
+    for (k in opt) o2[k] = opt[k];
+    if (f.stun) { o2.stun = Math.max(o2.stun || 0, f.stun); o2.slow = 0; }
+    else if (f.slow) { o2.slow = f.slow; o2.slowDur = 3; }
+    if (cx != null) { o2.fx = cx; o2.fy = cy; }
+    list.forEach(function (o) {
+      if (f.pull && cx != null && !o.boss) { o2.kb = 0.01; o.kx = (cx - o.x) * 8; o.ky = (cy - o.y) * 8; }
+      heal += hitMob(S, W, o, dmg, o2) || 0;
+    });
+    if (f.leech && heal) W.p.hp = Math.min(stats(S).hp, W.p.hp + heal * f.leech);
+    return list.length;
+  }
+  function hitArea(S, W, x, y, r, dmg, opt, sk) {
+    var n = hitList(S, W, mobsIn(W, x, y, r), dmg, opt || {}, sk, x, y);
+    if (sk.f && sk.f.burn) burnAt(W, x, y, r * 0.8, dmg * 0.22);
+    return n;
+  }
+  /** 일직선 (꿰뚫기): 각도 a, 길이 len, 폭 w */
+  function lineHit(S, W, x, y, a, len, w, dmg, opt, sk, color) {
+    var ux = Math.cos(a), uy = Math.sin(a), list = W.mobs.filter(function (o) {
+      if (o.hp <= 0) return false; var dx = o.x - x, dy = o.y - 8 - y, t = dx * ux + dy * uy; if (t < 0 || t > len) return false;
+      return Math.abs(dx * uy - dy * ux) < w + MD(o.type).r;
+    });
+    hitList(S, W, list, dmg, opt, sk, null, null);
+    W.ev.push({ k: 'line', x: x, y: y, a: a, len: len, w: w, color: color });
+    if (sk.f && sk.f.endBoom) { var ex = x + ux * len, ey = y + 8 + uy * len; hitArea(S, W, ex, ey, 70, dmg * 1.1, {}, { f: {} }); W.ev.push({ k: 'boom', x: ex, y: ey, r: 70, color: color }); }
+  }
+  function cast(S, W, si, st, free) {
     var sl = slots(S)[si]; if (!sl) return false;
-    var p = W.p, sk = C.skills[sl.id], mult = skillMult(sl), atk = st.atk * (p.roar > 0 ? C.skills.roar.buff : 1);
-    if (p.cd[si] > 0 || p.mp < sk.mp || p.dead > 0) return false;
+    var p = W.p, sk = skillOf(sl.id, sl.v), f = sk.f, mult = skillMult(sl), atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1);
+    if (!free && (p.cd[si] > 0 || p.mp < sk.mp || p.dead > 0)) return false;
     var tgt = nearestMob(W, p.x, p.y, 280);
-    var needT = ['dash', 'fireball', 'meteor', 'chain', 'triple', 'rain'].indexOf(sl.id) >= 0;
-    if (needT && !tgt) { W.ev.push({ k: 'noTarget', si: si }); return false; }
-    p.mp -= sk.mp; p.cd[si] = skillCd(sl); p.castT = C.heroAnim[S.cls].cast;
+    var needT = ['dash', 'fireball', 'meteor', 'chain', 'triple', 'rain', 'icespear', 'orb', 'vine', 'pierce'].indexOf(sl.id) >= 0;
+    if (needT && !tgt) { if (!free) W.ev.push({ k: 'noTarget', si: si }); return false; }
+    if (!free) { p.mp -= sk.mp; p.cd[si] = sk.cd; if (f.twice) p.echo = { si: si, t: 0.45 }; }
+    p.castT = C.heroAnim[S.cls].cast;
+    if (tgt) p.face = tgt.x >= p.x ? 1 : -1;
     W.ev.push({ k: 'cast', id: sl.id, x: p.x, y: p.y, r: sk.r || 0 });
-    var i;
+    var i, D = atk * sk.mult * mult, ang = tgt ? Math.atan2(tgt.y - 8 - (p.y - 20), tgt.x - p.x) : (p.face > 0 ? 0 : Math.PI);
     switch (sl.id) {
       case 'dash': {
         var dx = tgt.x - p.x, dy = tgt.y - p.y, dd = Math.sqrt(dx * dx + dy * dy) || 1, go = Math.min(sk.dist, Math.max(0, dd - 20));
         p.dash = { dx: dx / dd * go, dy: dy / dd * go, t: 0.16, t0: 0.16, then: function () {
-          mobsIn(W, p.x, p.y, sk.r).forEach(function (o) { hitMob(S, W, o, atk * sk.mult * mult); });
+          hitArea(S, W, p.x, p.y, sk.r, D, {}, sk);
           W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#F6E7C8' });
         } };
         p.inv = Math.max(p.inv, 0.2);
         W.mobs.forEach(function (o) { if (o.hp > 0 && dist(o.x, o.y, p.x, p.y) < sk.taunt) { o.aggro = true; if (o.st === 'idle') o.st = 'chase'; } });
         break;
       }
-      case 'whirl': mobsIn(W, p.x, p.y, sk.r).forEach(function (o) { hitMob(S, W, o, atk * sk.mult * mult); }); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#F6E7C8' }); break;
-      case 'wall': p.wall = sk.dur * (1 + 0.15 * sl.up); break;
-      case 'quake': mobsIn(W, p.x, p.y, sk.r).forEach(function (o) { hitMob(S, W, o, atk * sk.mult * mult, { stun: sk.stun }); }); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#E9B949' }); break;
-      case 'roar': p.hp = Math.min(st.hp, p.hp + st.hp * sk.heal * mult); p.roar = sk.dur; break;
-      case 'fireball': shoot(W, p.x, p.y - 22, tgt, atk * sk.mult * mult, { spd: 320, boom: sk.r, color: '#F28C3C', kind: 'fire' }); break;
-      case 'frost': mobsIn(W, p.x, p.y, sk.r).forEach(function (o) { hitMob(S, W, o, atk * sk.mult * mult, { slow: sk.slow, slowDur: sk.dur }); }); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#A8DFF5' }); break;
-      case 'spring': p.mp = Math.min(st.mp, p.mp + st.mp * sk.restore * mult); p.spring = sk.dur; break;
-      case 'meteor': W.zones.push({ k: 'meteor', x: tgt.x, y: tgt.y, r: sk.r, t: sk.delay, t0: sk.delay, dmg: atk * sk.mult * mult, mine: true }); break;
+      case 'whirl': hitArea(S, W, p.x, p.y, sk.r, D, { kb: C.feel.kbSkill }, sk); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#F6E7C8' }); break;
+      case 'wall': p.wall = sk.dur; if (f.healPct) p.hp = Math.min(st.hp, p.hp + st.hp * f.healPct); break;
+      case 'quake': hitArea(S, W, p.x, p.y, sk.r, D, { stun: sk.stun }, sk); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#E9B949' }); break;
+      case 'roar': p.hp = Math.min(st.hp, p.hp + st.hp * sk.heal * mult); p.roar = sk.dur; p.roarBuff = sk.buff; break;
+      case 'bash': {
+        var fx0 = Math.cos(ang), fy0 = Math.sin(ang);
+        var front = mobsIn(W, p.x, p.y, sk.r).filter(function (o) { var dx2 = o.x - p.x, dy2 = o.y - p.y, l = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1; return (dx2 * fx0 + dy2 * fy0) / l > 0.3 || l < 30; });
+        hitList(S, W, front, D, { stun: sk.stun, kb: 30 }, sk, null, null);
+        W.ev.push({ k: 'bash', x: p.x, y: p.y, a: ang, r: sk.r });
+        break;
+      }
+      case 'blades': W.zones = W.zones.filter(function (z) { return z.k !== 'aura'; }); W.zones.push({ k: 'aura', follow: true, x: p.x, y: p.y, r: sk.r, t: 9, n: sk.ticks, every: sk.every, tick: 0.05, dmg: D, sk: sk }); break;
+      case 'fireball': {
+        var ns = sk.f.shots || 1, fts = [tgt], o3;
+        while (fts.length < ns && (o3 = nearestMob(W, p.x, p.y, 280, fts))) fts.push(o3);
+        for (i = 0; i < ns; i++) shoot(W, p.x, p.y - 22, fts[i % fts.length], D, { spd: 320, boom: sk.r, color: '#F28C3C', kind: 'fire', burn: f.burn ? D * 0.22 : 0 });
+        break;
+      }
+      case 'frost': hitArea(S, W, p.x, p.y, sk.r, D, f.stun ? {} : { slow: sk.slow, slowDur: sk.dur }, sk); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: sk.r, color: '#A8DFF5' }); break;
+      case 'spring': p.mp = Math.min(st.mp, p.mp + st.mp * sk.restore * mult); p.spring = sk.dur; if (f.shield) p.wall = Math.max(p.wall, f.shield); break;
+      case 'meteor': W.zones.push({ k: 'meteor', x: tgt.x, y: tgt.y, r: sk.r, t: sk.delay, t0: sk.delay, dmg: D, mine: true }); break;
       case 'chain': {
         var hit = [], cur = tgt, pts = [];
         for (i = 0; i < sk.n && cur; i++) {
           hit.push(cur); pts.push([cur.x, cur.y]);
-          hitMob(S, W, cur, atk * sk.mult * mult * Math.pow(0.9, i));
+          hitMob(S, W, cur, D * Math.pow(0.9, i));
           cur = nearestMob(W, cur.x, cur.y, sk.hop, hit);
         }
         W.ev.push({ k: 'chain', x: p.x, y: p.y - 20, pts: pts });
         break;
       }
+      case 'icespear': case 'pierce': {
+        var nl = f.lines || 1;
+        for (i = 0; i < nl; i++) lineHit(S, W, p.x, p.y - 20, ang + (i - (nl - 1) / 2) * 0.24, sk.len, sk.w, D, sl.id === 'icespear' && !f.stun ? { slow: sk.slow, slowDur: 2.5 } : {}, sk, sl.id === 'icespear' ? '#BFEFFF' : '#F2E28A');
+        break;
+      }
+      case 'orb': W.zones.push({ k: 'orb', x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20, vx: Math.cos(ang) * sk.spd, vy: Math.sin(ang) * sk.spd, r: sk.r, t: 9, n: Math.round(sk.dur / sk.every), every: sk.every, tick: 0.05, dmg: D, sk: sk }); break;
+      case 'vine': hitArea(S, W, tgt.x, tgt.y, sk.r, D, { stun: sk.stun, kb: 0.01 }, sk); W.ev.push({ k: 'vine', x: tgt.x, y: tgt.y, r: sk.r }); break;
       case 'spirit': case 'bigspirit':
         W.spirits = W.spirits.filter(function (s) { return s.k !== sl.id; });
-        W.spirits.push({ k: sl.id, t: sk.dur, a: 0, sT: 0, mult: mult, x: p.x, y: p.y }); break;
+        W.spirits.push({ k: sl.id, t: sk.dur, a: 0, sT: 0, mult: mult * sk.mult / C.skills[sl.id].mult, x: p.x, y: p.y }); break;
       case 'triple': {
         var ts = [tgt], o2;
         while (ts.length < sk.n && (o2 = nearestMob(W, p.x, p.y, 280, ts))) ts.push(o2);
-        for (i = 0; i < sk.n; i++) shoot(W, p.x, p.y - 22, ts[i % ts.length], atk * sk.mult * mult, { spd: 460, color: '#F2E28A', kind: 'arrow', crit: p.crit3 > 0 });
+        for (i = 0; i < sk.n; i++) shoot(W, p.x, p.y - 22, ts[i % ts.length], D, { spd: 460, color: '#F2E28A', kind: 'arrow', crit: p.crit3 > 0, burn: f.burn ? D * 0.25 : 0 });
         break;
       }
       case 'windstep': {
         var ne = nearestMob(W, p.x, p.y, 400), ax = 0, ay = 1;
         if (ne) { var ex = p.x - ne.x, ey = p.y - ne.y, el = Math.sqrt(ex * ex + ey * ey) || 1; ax = ex / el; ay = ey / el; }
+        if (f.endBoom) { hitArea(S, W, p.x, p.y, 75, atk * 1.6 * mult, { kb: C.feel.kbSkill }, { f: {} }); W.ev.push({ k: 'boom', x: p.x, y: p.y, r: 75, color: '#C8F5A0' }); }
         p.dash = { dx: ax * sk.dist, dy: ay * sk.dist, t: 0.14, t0: 0.14 };
         p.inv = sk.dur; p.crit3 = sk.crit; break;
       }
-      case 'rain': W.zones.push({ k: 'rain', x: tgt.x, y: tgt.y, r: sk.r, t: 1.5, t0: 1.5, tick: 0, n: sk.ticks, dmg: atk * sk.mult * mult, mine: true }); break;
+      case 'rain': W.zones.push({ k: 'rain', x: tgt.x, y: tgt.y, r: sk.r, t: 1.5, t0: 1.5, tick: 0, n: sk.ticks, dmg: D, mine: true }); break;
     }
     return true;
   }
@@ -689,7 +759,7 @@
   function ult(S, W, st) {
     var p = W.p, U = C.ult[S.cls]; if (p.ultCd > 0 || p.dead > 0) return false;
     p.ultCd = U.cd; p.castT = C.heroAnim[S.cls].cast * 1.4; p.atkA = p.atkDur = C.heroAnim[S.cls].atk;
-    var atk = st.atk * (p.roar > 0 ? C.skills.roar.buff : 1), F = C.feel;
+    var atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1), F = C.feel;
     W.ev.push({ k: 'ult', cls: S.cls, x: p.x, y: p.y, r: U.r });
     if (S.cls === 'knight') { var n = 0; mobsIn(W, p.x, p.y, U.r).forEach(function (o) { hitMob(S, W, o, atk * U.mult, { kb: F.kbUlt, stun: U.stun, big: true }); n++; }); }
     else if (S.cls === 'mage') { var tg = nearestMob(W, p.x, p.y, 200), x = tg ? (tg.x + p.x) / 2 : p.x, y = tg ? (tg.y + p.y) / 2 : p.y; W.zones.push({ k: 'ult', x: x, y: y, r: U.r, t: U.delay, t0: U.delay, dmg: atk * U.mult, n: 1, every: 0, tick: U.delay }); }
@@ -760,7 +830,7 @@
     } else {
       // 타이머
       p.atkT -= dt; p.potT -= dt; p.inv -= dt; p.swing -= dt; p.atkA -= dt; p.castT -= dt; p.hurtT -= dt;
-      for (i = 0; i < 3; i++) p.cd[i] = Math.max(0, p.cd[i] - dt);
+      for (i = 0; i < 4; i++) p.cd[i] = Math.max(0, (p.cd[i] || 0) - dt);
       p.ultCd = Math.max(0, p.ultCd - dt); p.dgCd = Math.max(0, p.dgCd - dt);
       if (p.wall > 0) p.wall -= dt;
       if (p.roar > 0) p.roar -= dt;
@@ -816,6 +886,7 @@
       }
       if (inp.skill != null && inp.skill >= 0 && p.dead <= 0) cast(S, W, inp.skill, st);
       if (inp.ult && p.dead <= 0) ult(S, W, st);
+      if (p.echo) { p.echo.t -= dt; if (p.echo.t <= 0) { var ec = p.echo.si; p.echo = null; if (p.dead <= 0) cast(S, W, ec, st, true); } }
       if (inp.dodge && p.dead <= 0) dodge(S, W, inp, st);
       // 물약
       // 자동 물약: 체력이 정한 %(30/50/70) 아래면 딸기 물약 (25% 아래면 큰 딸기 물약 먼저), 마나 15% 아래면 하늘 물약
@@ -858,6 +929,7 @@
       if (vl <= mv + (tgt ? MD(tgt.type).r * 0.6 : 2) || s.life <= 0) {
         if (tgt || s.boom) {
           if (s.boom) { mobsIn(W, s.tx, s.ty, s.boom).forEach(function (q) { hitMob(S, W, q, s.dmg); }); W.ev.push({ k: 'boom', x: s.tx, y: s.ty, r: s.boom, color: '#F28C3C' }); }
+          if (s.burn) burnAt(W, s.tx, s.ty, s.boom || 50, s.burn);
           else {
             hitMob(S, W, tgt, s.dmg, { crit: s.crit });
             if (s.splash) mobsIn(W, s.tx, s.ty, s.splash).forEach(function (q) { if (q !== tgt) hitMob(S, W, q, s.dmg * 0.6); });
@@ -938,6 +1010,22 @@
         z.tick -= dt;
         if (z.tick <= 0 && z.n > 0) { z.n--; z.tick = z.every; mobsIn(W, z.x, z.y, z.r).forEach(function (q) { hitMob(S, W, q, z.dmg, { kb: C.feel.kbUlt * (z.follow ? 0.5 : 1), fx: z.x, fy: z.y, big: true }); }); W.ev.push({ k: 'ultHit', cls: S.cls, x: z.x, y: z.y, r: z.r, last: z.n <= 0 }); }
         if (z.n <= 0) W.zones.splice(i, 1);
+        continue;
+      }
+      // 칼날 폭풍(따라다님) · 불 장판 · 별빛 구슬(굴러감): 일정 간격으로 둘레를 때림
+      if (z.k === 'aura' || z.k === 'burn' || z.k === 'orb') {
+        if (z.follow) { z.x = p.x; z.y = p.y; }
+        if (z.k === 'orb') { z.x += z.vx * dt; z.y += z.vy * dt; }
+        z.tick -= dt;
+        if (z.tick <= 0 && z.n > 0) {
+          z.n--; z.tick = z.every;
+          var zl = mobsIn(W, z.x, z.y, z.r);
+          if (z.sk) hitList(S, W, zl, z.dmg, { kb: 3 }, z.sk, z.x, z.y); else zl.forEach(function (q) { hitMob(S, W, q, z.dmg, { kb: 0.01 }); });
+        }
+        if (z.n <= 0) {
+          if (z.k === 'orb' && z.sk && z.sk.f.endBoom) { hitArea(S, W, z.x, z.y, z.r * 1.7, z.dmg * 4, { kb: C.feel.kbSkill }, { f: {} }); W.ev.push({ k: 'boom', x: z.x, y: z.y, r: z.r * 1.7, color: '#C9B5FF', big: true }); }
+          W.zones.splice(i, 1);
+        }
         continue;
       }
       if (z.k === 'rain') {
@@ -1040,7 +1128,7 @@
     MD: MD, ult: ult, dodge: dodge, drink: drink, readScroll: readScroll, bagWeight: bagWeight, weightCap: weightCap, slotKey: slotKey, unequip: unequip, worldData: worldData, tileI: tileI, regionAt: regionAt, blockedAt: blockedAt, campPx: campPx, nearestCamp: nearestCamp, campNear: campNear,
     stonePx: stonePx, stoneNear: stoneNear, nextGoal: nextGoal, entrance: entrance, startDaily: startDaily, dailyReward: dailyReward, fogDims: fogDims, saveFog: saveFog,
     newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, itemName: itemName, itemScore: itemScore,
-    slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose,
+    slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     equip: equip, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance,
     bestRegion: bestRegion, addExp: addExp, offline: offline,
     newWorld: newWorld, step: step, hitMob: hitMob, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist

@@ -131,7 +131,7 @@
       var hp = Math.min(100, c.hp[0] / 1.4), atk = Math.min(100, c.atk[0] / c.aspd * 4.2), rng = Math.min(100, c.range / 1.8), spd = Math.min(100, (c.spd - 90) * 1.9);
       b.innerHTML = '<canvas width="184" height="240"></canvas><div><h3>' + c.icon + ' ' + c.name + '</h3><p>' + esc(c.desc) + '</p><div class="st">' +
         '<span>체력</span><i style="--v:' + hp + '%"></i><span>공격</span><i style="--v:' + atk + '%"></i><span>사거리</span><i style="--v:' + rng + '%"></i><span>빠르기</span><i style="--v:' + spd + '%"></i></div>' +
-        '<div class="skl" style="font-size:11px;font-weight:700;color:#5A4A3A;margin-top:3px">첫 스킬: ' + C.skills[c.base].name + ' · 5레벨: ' + c.tree[0].map(function (s) { return C.skills[s].name; }).join(' / ') + '</div></div>';
+        '<div class="skl" style="font-size:11px;font-weight:700;color:#5A4A3A;margin-top:3px">스킬 7개 중 4개를 골라 끼워요: ' + C.skillSets[id].slice(0, 4).map(function (s) { return C.skills[s].name; }).join(' · ') + ' …</div></div>';
       box.appendChild(b);
       b.querySelector('canvas').dataset.cls = id;
       b.addEventListener('click', function () { AU.unlock(); AU.click(); pickClass(id); });
@@ -154,7 +154,7 @@
   }
 
   // ---------- HUD ----------
-  var skEls = [$('sk0'), $('sk1'), $('sk2')], glyph = { dash: '➶', whirl: '◎', wall: '▣', quake: '✸', roar: '♥', fireball: '●', frost: '❄', spring: '◇', meteor: '★', chain: 'ϟ', spirit: '✿', triple: '⋔', windstep: '↯', rain: '⇣', bigspirit: '❀' };
+  var skEls = [$('sk0'), $('sk1'), $('sk2'), $('sk3')], glyph = { dash: '➶', whirl: '◎', wall: '▣', quake: '✸', roar: '♥', fireball: '●', frost: '❄', spring: '◇', meteor: '★', chain: 'ϟ', spirit: '✿', triple: '⋔', windstep: '↯', rain: '⇣', bigspirit: '❀', bash: '⛊', blades: '✣', icespear: '➹', orb: '✪', vine: '❦', pierce: '➵' };
   function hudCd(b, cd, full) {
     b.querySelector('.cd').style.background = cd > 0 ? 'conic-gradient(rgba(43,33,24,.6) ' + (cd / full * 360) + 'deg, transparent 0)' : 'transparent';
     b.querySelector('.cdt').textContent = cd > 0 ? Math.ceil(cd) : '';
@@ -235,6 +235,7 @@
   }
   cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
   skEls.forEach(function (b, i) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); AU.unlock(); qSkill = i; }); });
+  $('bSkills').addEventListener('click', function () { AU.click(); $('bSkills').classList.remove('new'); openSkills(); });
   $('pHp').addEventListener('pointerdown', function (e) { e.preventDefault(); qPot = 'hp'; });
   $('pMp').addEventListener('pointerdown', function (e) { e.preventDefault(); qPot = 'mp'; });
   $('pBuf').addEventListener('pointerdown', function (e) { e.preventDefault(); qPot = 'buff'; });
@@ -246,7 +247,7 @@
     if (mode !== 'play') return;
     if (k === 'escape') { if (modalOpen) { if (modalKind !== 'pick') closeModal(); } else openPause(); }
     if (modalOpen) return;
-    if (k === '1' || k === 'j') qSkill = 0; if (k === '2' || k === 'k') qSkill = 1; if (k === '3' || k === 'l') qSkill = 2;
+    if (k === '1' || k === 'j') qSkill = 0; if (k === '2' || k === 'k') qSkill = 1; if (k === '3' || k === 'l') qSkill = 2; if (k === '4' || k === ';') qSkill = 3; if (k === 'u') openSkills();
     if (k === 'q') qPot = 'hp'; if (k === 'e') qPot = 'mp'; if (k === 'g') qPot = 'buff'; if (k === 'r') qUlt = true; if (k === 'shift' || k === 'x') qDodge = true; if (k === 'h') qScroll = 'home'; if (k === 't') qScroll = 'tele'; if (k === 'v') qScroll = 'morph';
     if (k === 'm') { AU.toggleMute(); toast(AU.isMuted() ? '소리 끔' : '소리 켬', 'm'); }
     if (k === 'b') openBag(); if (k === 'n') openMap();
@@ -297,7 +298,11 @@
           break;
         }
         case 'lvup': R.lvup(e.lv); AU.lvup(); toast('🎉 Lv ' + e.lv + '! 체력·공격·방어가 올랐어요', 'lv'); buildSkills(); break;
-        case 'pick': pickDue = 1.4; break;
+        case 'pick': break;
+        case 'skillNew': R.banner('✨ 새 스킬 「' + C.skills[e.id].name + '」' + (e.auto ? ' — 빈 칸에 끼웠어요' : ' — 스킬 창(✦)에서 바꿔 끼워요'), '#FFE38A', 3); buildSkills(); $('bSkills').classList.add('new'); break;
+        case 'line': R.beam(e); break;
+        case 'bash': R.ring(e.x + Math.cos(e.a) * 40, e.y - 10 + Math.sin(e.a) * 20, 50, '#FFE38A', 0.3, 5); R.burst(e.x + Math.cos(e.a) * 40, e.y - 16, '#FFF7E6', 10, 160, 0.3); hitStop = Math.max(hitStop, 0.06); break;
+        case 'vine': R.circle(e.x, e.y, e.r, '#7ED957', 0.8); R.burst(e.x, e.y - 10, '#7ED957', 16, 120, 0.5, 60); break;
         case 'unlock': toast('🗺 이제 「' + C.regions[e.region].name + '」(권장 Lv' + C.regions[e.region].lv[0] + '~)에 도전할 만해요', null, 3600); break;
         case 'region': {
           if (e.r === 6) R.popup(C.town.name, '상점 · 강화소 · 오늘의 보스', P.ink);
@@ -343,19 +348,34 @@
       }
     }
   }
-  function checkPick() {
-    var idx = K.pendingPick(S); if (idx < 0 || modalOpen) return;
-    var ops = K.pickOptions(S, idx), sl = K.slots(S);
-    function label(id) {
-      if (id === 'upall') return { n: '모든 스킬 위력 +20%', d: '가진 스킬이 모두 조금씩 세져요' };
-      if (/^up\d$/.test(id)) { var s = sl[+id.slice(2)]; return s ? { n: C.skills[s.id].name + ' 강화', d: '위력 ×1.4 · 쿨타임 15% 짧게' } : { n: '모든 스킬 위력 +20%', d: '' }; }
-      return { n: (glyph[id] || '') + ' ' + C.skills[id].name, d: C.skills[id].desc + ' (쿨 ' + C.skills[id].cd + '초 · 마나 ' + C.skills[id].mp + ')' };
+  // ---------- 스킬 창 (v0.3): 4칸에 골라 끼우기 + 스킬마다 변형 고르기 (언제든 바꿈, 돈 안 듦) ----------
+  var skSlotSel = 0;
+  function skillsHtml() {
+    var sl = K.slots(S), un = K.unlocked(S);
+    var h = '<h2>스킬</h2><p class="note" style="text-align:center">칸을 누르고 → 아래 스킬을 누르면 끼워요. 변형은 스킬마다 하나 (언제든 바꿔요)</p><div class="sksl">';
+    for (var i = 0; i < C.skillSlots; i++) {
+      var s = sl[i];
+      h += '<button class="skc' + (i === skSlotSel ? ' sel' : '') + '" data-slot="' + i + '"><b>' + (s ? glyph[s.id] || '✦' : '+') + '</b><small>' + (s ? C.skills[s.id].name : '빈 칸') + '</small><i>' + (i + 1) + '</i></button>';
     }
-    openModal('pick', '<h2>Lv ' + ((idx + 1) * C.pickEvery) + ' 스킬 고르기</h2><p class="note" style="text-align:center">둘 중 하나를 골라요 (나중에 바꿀 수 없어요)</p><div class="pick">' +
-      ops.map(function (id) { var L = label(id); return '<button data-id="' + id + '"><b>' + esc(L.n) + '</b><small>' + esc(L.d) + '</small></button>'; }).join('') + '</div>', function (r) {
-      on(r, '[data-id]', function (b) { K.choose(S, b.dataset.id); buildSkills(); closeModal(); toast('✨ ' + esc(label(b.dataset.id).n) + '!', 'pk'); setTimeout(checkPick, 300); });
+    h += '</div><div class="sklist">';
+    C.skillSets[S.cls].forEach(function (id, idx) {
+      var open = un.indexOf(id) >= 0, sk = C.skills[id], v = S.vars[id] | 0, eq = S.equip.indexOf(id), real = K.skillOf(id, v);
+      h += '<div class="skrow' + (open ? '' : ' lock') + (eq >= 0 ? ' on' : '') + '"><button class="skpick" data-sk="' + id + '"' + (open ? '' : ' disabled') + '><b>' + (glyph[id] || '✦') + '</b></button><div class="skd"><b>' + sk.name + (eq >= 0 ? ' <span class="eqn">' + (eq + 1) + '번 칸</span>' : '') + '</b><small>' + (open ? sk.desc + ' · 쿨 ' + (+real.cd.toFixed(1)) + '초 · 마나 ' + Math.round(real.mp) : 'Lv' + C.unlockLv[idx] + ' 에 열려요') + '</small>';
+      if (open && C.vars[id]) h += '<div class="vrow">' + C.vars[id].map(function (va, vi) { return '<button class="vch' + (vi === v ? ' on' : '') + '" data-var="' + id + ':' + vi + '"><b>' + va.n + '</b><small>' + va.d + '</small></button>'; }).join('') + '</div>';
+      h += '</div></div>';
+    });
+    return h + '</div><div class="col"><button class="btn gold" data-a="close">닫기</button></div>';
+  }
+  function openSkills() {
+    if (modalOpen && modalKind !== 'skills') return;
+    openModal('skills', skillsHtml(), function (r) {
+      on(r, '[data-slot]', function (b) { skSlotSel = +b.dataset.slot; openSkills(); });
+      on(r, '[data-sk]', function (b) { if (K.equipSkill(S, skSlotSel, b.dataset.sk)) { W.p.cd[skSlotSel] = Math.max(W.p.cd[skSlotSel] || 0, 1); buildSkills(); save(); skSlotSel = (skSlotSel + 1) % C.skillSlots; } openSkills(); });
+      on(r, '[data-var]', function (b) { var a = b.dataset.var.split(':'); if (K.setVar(S, a[0], +a[1])) { buildSkills(); save(); } openSkills(); });
+      on(r, '[data-a=close]', closeModal);
     });
   }
+  function checkPick() { }   // 옛 5레벨 2택1 (없앰)
 
   // ---------- 쉼터 창 (상점 · 강화 · 가방) ----------
   var campTab = 'shop', enhSlot = 'w', bagSel = -1;
@@ -381,7 +401,7 @@
       h += '<div class="item" style="margin-bottom:4px"><div class="ic">' + it.icon + '</div><div style="flex:1"><b>' + it.name + ' · ' + pr + '골드</b><small>' + it.desc + ' · 가진 것 ' + have + '개</small></div></div>' +
         '<div class="row" style="margin-bottom:8px">' + (lock ? '<p class="note">Lv' + it.minLv + '부터 살 수 있어요</p>' : [1, 5, 10].map(function (n) { return '<button class="btn small" data-buy="' + k + ':' + n + '"' + (S.gold < pr * n ? ' disabled' : '') + '>' + n + '개 · ' + pr * n + '</button>'; }).join('')) + '</div>';
     });
-    h += autoRow() + '<p class="note">🪙 가진 골드 ' + S.gold + ' · 무게 ' + Math.round(K.bagWeight(S)) + '/' + K.weightCap(S) + '</p>';
+    h += autoRow() + '<p class="note">🪙 가진 골드 ' + S.gold + '</p>';
     return h;
   }
   function autoRow() {
@@ -471,8 +491,7 @@
       return '<button class="cell' + (eqSel === k ? ' sel' : '') + '" data-eq="' + k + '" style="--g:' + gr.color + '" aria-label="' + esc(K.itemName(S, it)) + '">' + itemIcon(it) + (it.enh ? '<span class="e">+' + it.enh + '</span>' : '') + '<small>' + slotLabel(k) + '</small></button>';
     }).join('') + '</div>';
     if (eqSel && S.gear[eqSel]) h += '<div style="margin-top:6px">' + itemBox(S.gear[eqSel]) + (eqSel !== 'w' && eqSel !== 'a' ? '<div class="row"><button class="btn small" data-a="uneq"' + (S.bag.length >= C.gear.bag ? ' disabled' : '') + '>빼서 가방에 넣기</button></div>' : '') + '</div>';
-    var wt = K.bagWeight(S), cap = K.weightCap(S), heavy = wt > cap * C.weight.heavy;
-    h += '<h3>가방 ' + S.bag.length + '/' + C.gear.bag + '</h3><div class="wbar' + (heavy ? ' heavy' : '') + '"><i style="width:' + Math.min(100, wt / cap * 100) + '%"></i><span>무게 ' + Math.round(wt * 10) / 10 + ' / ' + cap + (heavy ? ' · 무거워서 느려요!' : '') + '</span></div>';
+    h += '<h3>가방 ' + S.bag.length + '/' + C.gear.bag + '</h3>';
     h += '<div class="grid">';
     for (var i = 0; i < C.gear.bag; i++) {
       var it = S.bag[i];
@@ -553,11 +572,11 @@
   function openPause() {
     if (modalOpen) return;
     var st = K.stats(S), sl = K.slots(S);
-    var html = '<h2>잠깐 쉬어요</h2><p style="text-align:center"><b>' + C.classes[S.cls].icon + ' ' + C.classes[S.cls].name + ' Lv ' + S.lv + '</b> · 전투력 ' + K.power(S) + '<br>체력 ' + st.hp + ' · 마나 ' + st.mp + ' · 공격 ' + st.atk + ' · 방어 ' + st.def + '<br>스킬: ' + sl.map(function (s) { return C.skills[s.id].name + (s.up ? '+' + s.up : ''); }).join(' · ') +
+    var html = '<h2>잠깐 쉬어요</h2><p style="text-align:center"><b>' + C.classes[S.cls].icon + ' ' + C.classes[S.cls].name + ' Lv ' + S.lv + '</b> · 전투력 ' + K.power(S) + '<br>체력 ' + st.hp + ' · 마나 ' + st.mp + ' · 공격 ' + st.atk + ' · 방어 ' + st.def + '<br>스킬: ' + sl.filter(Boolean).map(function (s) { return C.skills[s.id].name + '(' + C.vars[s.id][s.v].n + ')'; }).join(' · ') +
       '<br>잡은 몬스터 ' + S.stats.kills + ' · 보스 ' + S.stats.bossKills + ' · 최고 강화 +' + K.bestEnh(S) + '</p>' +
       '<div class="col"><button class="btn gold" data-a="close">계속하기</button><button class="btn" data-a="share">📸 공유 카드</button>' +
       '<div class="row"><button class="btn small" data-a="mute">' + (AU.isMuted() ? '소리 끔' : '소리 켬') + '</button><button class="btn small" data-a="shake">' + (G.state.shake === 'on' ? '흔들림 켬' : '흔들림 끔') + '</button></div>' +
-      '<p class="note">조작: 화면 끌기(또는 WASD·클릭)로 걷기 · 손 떼면 자동 공격 · 1·2·3 스킬 · Q·E 물약 · B 가방 · N 지도 · F 쉼터 · M 소리</p>' +
+      '<p class="note">조작: 화면 끌기(또는 WASD·클릭)로 걷기 · 손 떼면 자동 공격 · 1~4 스킬 · U 스킬 창 · R 한 방 · X 이동기 · Q·E 물약 · B 가방 · N 지도 · F 쉼터 · M 소리</p>' +
       '<button class="btn small" data-a="title">첫 화면으로 (저장됨)</button>' +
       '<button class="home" data-a="hub" style="position:static;align-self:flex-start"><img src="../../shared/home.svg" alt=""><span>게임랜드로</span></button></div>';
     openModal('pause', html, function (r) {
@@ -644,7 +663,7 @@
       tp: function (tx, ty) { W.p.x = (tx + 0.5) * C.world.tile; W.p.y = (ty + 0.5) * C.world.tile; W.ckT = 0; R.resetCam(); },
       region: function (i) { var s = C.regions[i].seed; this.tp(s[0], s[1]); },
       camp: function (i) { var c = W.wd.camps[i]; this.tp(c.x, c.y + 1); },
-      open: function (n, a) { ({ camp: openCamp, bag: openBag, map: openMap, pause: openPause, share: openShare, stone: openStone, pick: checkPick })[n](a); },
+      open: function (n, a) { ({ camp: openCamp, bag: openBag, map: openMap, pause: openPause, share: openShare, stone: openStone, pick: openSkills, skills: openSkills })[n](a); },
       close: closeModal, modal: function () { return modalKind; },
       lvupFx: function () { R.lvup(S.lv); AU.lvup(); },
       boss: function () { W.bossT[K.regionAt(W.p.x, W.p.y)] = 1; },

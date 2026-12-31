@@ -113,14 +113,14 @@ function botInput(S, W, r, B) {
   if (r() < 0.3) {
     var sl = K.slots(S);
     for (var s = 0; s < sl.length; s++) {
-      if (p.cd[s] > 0 || p.mp < C.skills[sl[s].id].mp) continue;
+      if (!sl[s] || p.cd[s] > 0 || p.mp < K.skillOf(sl[s].id, sl[s].v).mp) continue;
       var id = sl[s].id, close = K.nearestMob(W, p.x, p.y, 150), use = false;
       if (id === 'wall') use = close && p.hp < st.hp * 0.7;
       else if (id === 'roar') use = p.hp < st.hp * 0.55;
       else if (id === 'spring') use = p.mp < st.mp * 0.4;
       else if (id === 'windstep') use = close && p.hp < st.hp * 0.6;
       else if (id === 'spirit' || id === 'bigspirit') use = !!close;
-      else if (id === 'whirl' || id === 'quake' || id === 'frost') use = !!K.nearestMob(W, p.x, p.y, C.skills[id].r * 0.8);
+      else if (id === 'whirl' || id === 'quake' || id === 'frost' || id === 'bash' || id === 'blades') use = !!K.nearestMob(W, p.x, p.y, C.skills[id].r * 0.8);
       else use = !!close;
       if (use) { inp.skill = s; break; }
     }
