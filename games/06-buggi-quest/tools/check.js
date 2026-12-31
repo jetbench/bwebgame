@@ -25,7 +25,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
 (async function () {
   var pw = loadPw();
   var browser = await pw.chromium.launch({ executablePath: findChrome(), headless: true });
-  var ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  var ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });   // v0.3 5단계: PC 전용
   var page = await ctx.newPage(), errs = [];
   page.on('console', function (m) { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', function (e) { errs.push('pageerror: ' + e.message); });
@@ -45,7 +45,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.click('#bNew'); await page.waitForTimeout(500);
   await shot(page, '01-class-select');
   var over = await page.evaluate(function () { var u = document.getElementById('ui').getBoundingClientRect(); return { l: u.left, r: u.right, w: window.innerWidth, sw: document.documentElement.scrollWidth }; });
-  check('375px 잘림 없음', over.l >= -1 && over.r <= over.w + 1 && over.sw <= over.w + 1, JSON.stringify(over));
+  check('1280×720: 메뉴 기둥 잘림 없음', over.l >= -1 && over.r <= over.w + 1 && over.sw <= over.w + 1, JSON.stringify(over));
   var classes = ['knight', 'mage', 'fairy'];
   for (var ci = 0; ci < classes.length; ci++) {
     var cls = classes[ci];
@@ -131,31 +131,50 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   check('저장 키 buggi6_save', saved);
   var keys = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return !/^buggi6_/.test(k); }); });
   check('다른 게임 키 안 씀', keys.length === 0, keys.join(','));
-  // ---- 회의 #15 ⑤ HUD 배치 (논리 좌표 360×640) ----
+  // ---- v0.3 5단계: PC HUD (아래 가운데 구슬·스킬 바, 위 오른쪽 버튼) + 마우스·키보드 ----
   await page.evaluate(function () { G.debug.close(); G.debug.start('mage'); G.debug.lv(10); G.debug.close(); G.debug.lv(10); G.debug.tp(78, 118); });
   await page.waitForTimeout(500);
   var lay = await page.evaluate(function () {
-    function box(el) { var r = el.getBoundingClientRect(), u = document.getElementById('ui').getBoundingClientRect(), k = u.width / 360; return { l: (r.left - u.left) / k, t: (r.top - u.top) / k, r: (r.right - u.left) / k, b: (r.bottom - u.top) / k }; }
-    var st = box(document.querySelector('#hud .stat')), mp = box(document.getElementById('bMap')), sk = [0, 1, 2, 3].map(function (i) { return box(document.getElementById('sk' + i)); });
-    var nm = [0, 1, 2, 3].map(function (i) { return box(document.querySelector('#sk' + i + ' .nm')); });
-    var gaps = [];
-    for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) {
-      var a = sk[i], b = sk[j], ra = (a.r - a.l) / 2, rb = (b.r - b.l) / 2, d = Math.hypot((a.l + a.r) / 2 - (b.l + b.r) / 2, (a.t + a.b) / 2 - (b.t + b.b) / 2);
-      gaps.push(Math.round(d - ra - rb));
-    }
-    var nmOver = 0; nm.forEach(function (n, i) { sk.forEach(function (c, j) { if (i !== j && n.l < c.r && n.r > c.l && n.t < c.b && n.b > c.t) nmOver++; }); if (n.t < sk[i].b - 1) nmOver++; });
-    var fs = getComputedStyle(document.querySelector('#sk0 .nm')).fontSize;
-    return { hudGap: Math.round(mp.l - st.r), gaps: gaps, nmOver: nmOver, fs: fs, goal: document.getElementById('goal').textContent };
+    function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }
+    var ids = ['sk0', 'sk1', 'sk2', 'sk3', 'skU', 'skD', 'pHp', 'pMp', 'pBuf', 'pMor', 'pHome'], els = ids.map(function (id) { return box(document.getElementById(id)); }), ov = 0;
+    for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], b2 = els[j]; if (a.l < b2.r - 1 && a.r > b2.l + 1 && a.t < b2.b - 1 && a.b > b2.t + 1) ov++; }
+    var hp = box(document.querySelector('.orb.hp')), mp = box(document.querySelector('.orb.mp')), belt = box(document.querySelector('.belt')), tr = box(document.querySelector('#hud .tr')), tl = box(document.querySelector('#hud .topl'));
+    var all = els.concat([hp, mp, tr, tl]), out = all.filter(function (q) { return q.l < -1 || q.t < -1 || q.r > innerWidth + 1 || q.b > innerHeight + 1; }).length;
+    var keys = Array.prototype.map.call(document.querySelectorAll('.skbar kbd'), function (k) { return k.textContent; }).join(' ');
+    return { ov: ov, out: out, center: Math.round((belt.l + belt.r) / 2 - innerWidth / 2), bottom: Math.round(innerHeight - belt.b), orb: Math.round(hp.w), trOverTl: tr.l < tl.r, keys: keys, goal: document.getElementById('goal').textContent, cv: [document.getElementById('game').clientWidth, document.getElementById('game').clientHeight] };
   });
-  check('HP/MP 상자가 지도 버튼 앞 12px 에서 끝남', lay.hudGap >= 12, lay.hudGap + 'px');
-  check('스킬 원 사이 12px 이상', Math.min.apply(null, lay.gaps) >= 12, lay.gaps.join(','));
-  check('스킬 이름은 원 아래 바깥 13px, 겹침 없음', lay.fs === '13px' && lay.nmOver === 0, lay.fs + ' 겹침 ' + lay.nmOver);
+  check('PC HUD: 체력·마나 구슬 + 스킬 바가 아래 가운데, 버튼끼리 안 겹침, 화면 안', lay.ov === 0 && lay.out === 0 && Math.abs(lay.center) <= 2 && lay.bottom >= 0 && lay.bottom < 30 && lay.orb >= 90 && !lay.trOverTl, JSON.stringify(lay));
+  check('스킬 바 단축키 Q W E R · T · Space', lay.keys === 'Q W E R T Space', lay.keys);
+  check('캔버스가 창을 꽉 채움 (1280×720)', lay.cv[0] === 1280 && lay.cv[1] === 720, lay.cv.join('×'));
   check('다음 목표 한 줄', lay.goal.length > 3, lay.goal);
   await shot(page, '16-hud-skills');
+  // 마우스: 몬스터 위 커서 = 테두리 강조, 클릭 = 그 몬스터 쪽으로 / 오른클릭 = 🖱 스킬 / 키보드 Q·I·C·Tab
+  var ms = await page.evaluate(function () {
+    var W = G.debug.W(), p = W.p, K = G.core; W.mobs.length = 0; p.inv = 9;
+    var d = G.CONFIG.regions[0].mobs[0], m = K.makeElite(W, d, p.x + 160, p.y + 10, ['fast']); m.hp = m.max = 1e6; m.spd = 0; m.ck = -1;
+    var c = G.render.cam(), sc = document.getElementById('game').clientHeight / 600 > 0 ? Math.min(innerHeight / 600, innerWidth / 960) : 1;
+    return { x: (m.x - c.x) * sc, y: (m.y - 14 - c.y) * sc, id: m.id, px: p.x, mp0: p.mp };
+  });
+  await page.mouse.move(ms.x, ms.y); await page.waitForTimeout(150);
+  var cur = await page.evaluate(function () { return document.getElementById('game').style.cursor; });
+  await page.mouse.down(); await page.waitForTimeout(120); await page.mouse.up(); await page.waitForTimeout(900);
+  var ms2 = await page.evaluate(function (a) { var W = G.debug.W(), m = W.mobs.find(function (o) { return o.id === a.id; }); return { moved: Math.round(W.p.x - a.px), hit: m ? m.hp < m.max : true }; }, ms);
+  check('마우스: 몬스터 위 커서 = 손 모양, 클릭하면 다가가 공격', cur === 'pointer' && ms2.moved > 5 && ms2.hit, cur + ' ' + JSON.stringify(ms2));
+  await page.evaluate(function () { var W = G.debug.W(); W.p.cd = [0, 0, 0, 0]; W.p.mp = 999; });
+  await page.mouse.click(ms.x, ms.y, { button: 'right' }); await page.waitForTimeout(200);
+  var rc = await page.evaluate(function () { return G.debug.W().p.cd.map(function (v) { return v > 0 ? 1 : 0; }).join(''); });
+  await page.keyboard.press('w'); await page.waitForTimeout(200);
+  var kw = await page.evaluate(function () { return G.debug.W().p.cd.map(function (v) { return v > 0 ? 1 : 0; }).join(''); });
+  check('오른클릭 = 1번 칸 스킬, W = 2번 칸 스킬', rc[0] === '1' && kw[1] === '1', rc + ' → ' + kw);
+  await page.keyboard.down('Tab'); await page.waitForTimeout(250); await shot(page, '16b-tab-map'); await page.keyboard.up('Tab');
+  await page.keyboard.press('i'); await page.waitForTimeout(150); var mI = await page.evaluate(function () { return G.debug.modal(); });
+  await page.keyboard.press('i'); await page.waitForTimeout(150); await page.keyboard.press('c'); await page.waitForTimeout(150); var mC = await page.evaluate(function () { return G.debug.modal(); });
+  await shot(page, '16c-char'); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  check('I = 가방, C = 캐릭터 창, Esc 닫기', mI === 'bag' && mC === 'char', mI + ' ' + mC);
   // ---- 손맛·속도감·가방 (12/31 주인 요청) ----
   var hudOv = await page.evaluate(function () {
     function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
-    var els = ['sk0', 'sk1', 'sk2', 'sk3', 'skU', 'skD', 'bSkills', 'pHp', 'pMp', 'pBuf'].map(function (id) { return box(document.getElementById(id)); }), n = 0;
+    var els = ['sk0', 'sk1', 'sk2', 'sk3', 'skU', 'skD', 'bSkills', 'pHp', 'pMp', 'pBuf', 'pMor', 'pHome', 'bAct'].map(function (id) { return box(document.getElementById(id)); }), n = 0;
     for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], b = els[j]; if (a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t) n++; }
     return n;
   });
@@ -171,7 +190,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
       live.forEach(function (o, i) { o.x = p.x + Math.cos(i * 0.9) * 55; o.y = p.y + Math.sin(i * 0.9) * 35; o.hp = Math.min(o.hp, 30); o.kx = o.ky = 0; });
       return { kills: G.debug.S().stats.kills, n: live.length };
     });
-    await page.keyboard.press('r'); await page.waitForTimeout(fc === 1 ? 650 : 250);
+    await page.keyboard.press('t'); await page.waitForTimeout(fc === 1 ? 650 : 250);
     if (fc === 1) await shot(page, '21-magic-mage');
     if (fc === 2) await shot(page, '22-ult-fairy');
     await page.waitForTimeout(400);
@@ -181,7 +200,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     var best = 0, dcd = 0;
     for (var dir = -1; dir <= 1; dir += 2) {
       var d0 = await page.evaluate(function (f) { G.debug.camp(0); var W = G.debug.W(), p = W.p; W.mobs.length = 0; p.dgCd = 0; p.face = f; return { x: p.x, y: p.y }; }, dir);
-      await page.keyboard.press('x'); await page.waitForTimeout(320);
+      await page.keyboard.press('Space'); await page.waitForTimeout(320);
       var d1 = await page.evaluate(function () { var p = G.debug.W().p; return { x: p.x, y: p.y, cd: p.dgCd }; });
       best = Math.max(best, Math.hypot(d1.x - d0.x, d1.y - d0.y)); dcd = d1.cd;
     }
@@ -206,7 +225,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
     var fast = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fast']), plain = K.makeElite(W, type, W.p.x + 300, W.p.y, ['fire']);
     var r = { fast: fast.spd / plain.spd, cdM: fast.cdM };
     var sp = K.makeElite(W, type, W.p.x + 40, W.p.y, ['split']), n0 = W.mobs.length; sp.hp = 1; K.hitMob(S, W, sp, 9999);
-    r.kids = W.mobs.filter(function (q) { return q.child && q.hp > 0 && Math.hypot(q.x - sp.x, q.y - sp.y) < 60; }).length;
+    r.kids = W.mobs.slice(n0).filter(function (q) { return q.child && q.hp > 0; }).length;
     var sh = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['shield']), sh2 = K.makeElite(W, type, W.p.x + 300, W.p.y + 40, ['fast']);
     sh.hp = sh2.hp = sh.max = sh2.max = 1e6; sh.shield = 2; var dA = 0, dB = 0;
     for (var i = 0; i < 20; i++) { var h1 = sh.hp, h2 = sh2.hp; K.hitMob(S, W, sh, 100); K.hitMob(S, W, sh2, 100); dA += h1 - sh.hp; dB += h2 - sh2.hp; }
@@ -382,13 +401,18 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.goto(GAME + '?devnow=2026-12-31T23:59:50', { waitUntil: 'load' }); await page.waitForTimeout(400);
   var dn2 = await page.evaluate(function () { return new Promise(function (ok) { var a = G.daily.today(); setTimeout(function () { ok([a, G.daily.today()]); }, 10500); }); });
   check('?devnow 23:59:50 → 10초 뒤 날짜가 바뀜', dn2[0] === '2026-12-31' && dn2[1] === '2027-01-01', dn2.join('→'));
-  // 360×640 에서도 잘림 없음 + HUD
-  await page.setViewportSize({ width: 360, height: 640 });
+  // 넓은 창 1920×1080: 캔버스 꽉, 더 넓게 보임 + 모바일(손가락만)은 「PC에서 플레이」 안내
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500);
   await page.evaluate(function () { G.debug.start('fairy'); G.debug.tp(78, 118); }); await page.waitForTimeout(600);
-  var o360 = await page.evaluate(function () { var u = document.getElementById('ui').getBoundingClientRect(); return { l: u.left, r: u.right, t: u.top, b: u.bottom, w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }; });
-  check('360×640 잘림 없음', o360.l >= -1 && o360.r <= o360.w + 1 && o360.b <= o360.h + 1 && o360.sw <= o360.w + 1, JSON.stringify(o360));
-  await shot(page, '17-360x640');
+  var big = await page.evaluate(function () { var b = document.querySelector('.belt').getBoundingClientRect(), c = document.getElementById('game'); return { cw: c.clientWidth, ch: c.clientHeight, beltB: Math.round(innerHeight - b.bottom), beltC: Math.round((b.left + b.right) / 2 - innerWidth / 2), sw: document.documentElement.scrollWidth }; });
+  check('1920×1080: 캔버스 꽉 · 스킬 바 아래 가운데 · 가로 넘침 없음', big.cw === 1920 && big.ch === 1080 && Math.abs(big.beltC) <= 2 && big.beltB >= 0 && big.sw <= 1921, JSON.stringify(big));
+  await shot(page, '17-1920x1080');
+  var mctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), mp2 = await mctx.newPage();
+  await mp2.goto(GAME, { waitUntil: 'load' }); await mp2.waitForTimeout(500);
+  var pcOnly = await mp2.evaluate(function () { var e = document.getElementById('pcOnly'); return !e.classList.contains('hidden') && /PC에서 플레이/.test(e.textContent); });
+  check('모바일(터치) 접속 → 「PC에서 플레이해 주세요」', pcOnly);
+  await shot(mp2, '17b-mobile-pc-only'); await mctx.close();
   // 허브 카드 6장 (5번 그대로)
   await page.goto('file:///' + ROOT.replace(/\\/g, '/') + '/index.html', { waitUntil: 'load' }); await page.waitForTimeout(600);
   var cards = await page.evaluate(function () { return { n: document.querySelectorAll('.card').length, t: Array.prototype.map.call(document.querySelectorAll('.card'), function (c) { return c.textContent.replace(/\s+/g, ' ').slice(0, 40); }) }; });
