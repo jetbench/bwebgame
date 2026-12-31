@@ -83,10 +83,26 @@
   #sk0 { width: 74px; height: 74px; right: 14px; bottom: 36px; background: #FFE9A8; }   /* 원 사이 12px 이상 (이름 줄 포함) */
   #sk1 { width: 58px; height: 58px; right: 100px; bottom: 36px; }
   #sk2 { width: 58px; height: 58px; right: 22px; bottom: 138px; }
-  #skU { width: 56px; height: 56px; right: 94px; bottom: 128px; background: #FFD8F0; }
+  #sk3 { width: 56px; height: 56px; right: 94px; bottom: 128px; }
+  #skU { width: 56px; height: 56px; right: 22px; bottom: 236px; background: #FFD8F0; }
+  #bSkills { position: absolute; right: 12px; top: 164px; font-size: 13px; line-height: 1.05; }
+  #bSkills.new { background: #FFE38A; box-shadow: 0 2px 0 var(--ink), 0 0 0 3px rgba(255,210,63,.8); }
+  .sksl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+  .skc { position: relative; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); padding: 0; }
+  .skc.sel { background: #FFE38A; box-shadow: 0 0 0 3px #E9B949; }
+  .skc b { display: block; font-size: 22px; line-height: 1; } .skc small { display: block; font-size: 9px; font-weight: 900; } .skc i { position: absolute; left: -2px; top: -4px; font-style: normal; font-size: 10px; font-weight: 900; background: var(--ink); color: #fff; border-radius: 8px; padding: 0 5px; }
+  .sklist { display: flex; flex-direction: column; gap: 6px; }
+  .skrow { display: flex; gap: 8px; align-items: flex-start; border: 2px solid var(--ink); border-radius: 12px; padding: 6px; background: #fff; }
+  .skrow.on { background: #FFF6D6; } .skrow.lock { opacity: .5; }
+  .skpick { width: 44px; height: 44px; flex: none; border: 2.5px solid var(--ink); border-radius: 50%; background: #FFE9A8; font-size: 20px; padding: 0; }
+  .skd { flex: 1; min-width: 0; } .skd > b { font-size: 14px; } .skd > small { display: block; font-size: 11px; color: #5A4A3A; }
+  .eqn { font-size: 10px; background: #2E9E4A; color: #fff; border-radius: 6px; padding: 0 4px; }
+  .vrow { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  .vch { border: 2px solid #B8AA94; border-radius: 9px; background: #F6EFE2; padding: 3px 4px; text-align: left; } .vch.on { border-color: var(--ink); background: #D9F2C8; }
+  .vch b { display: block; font-size: 11px; } .vch small { display: block; font-size: 9.5px; color: #5A4A3A; line-height: 1.15; }
   #skU.ready { box-shadow: 0 3px 0 var(--ink), 0 0 0 4px rgba(255,210,63,.75); }
   #skD { width: 50px; height: 50px; left: 14px; bottom: 104px; background: #D8F2FF; }
-  #combo { position: absolute; right: 12px; top: 172px; text-align: right; font-weight: 900; color: #FFE38A; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); pointer-events: none; line-height: 1; transition: opacity .3s; }
+  #combo { position: absolute; right: 12px; top: 218px; text-align: right; font-weight: 900; color: #FFE38A; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); pointer-events: none; line-height: 1; transition: opacity .3s; }
   #combo b { display: block; font-size: 30px; } #combo span { font-size: 12px; color: #FFF7E6; }
   #combo.pop b { animation: cpop .18s ease-out; } @keyframes cpop { from { transform: scale(1.45); } to { transform: scale(1); } }
   .act { position: absolute; left: 90px; right: 90px; bottom: 92px; }
@@ -182,6 +198,8 @@
     <button class="sk" id="sk0"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <button class="sk" id="sk1"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <button class="sk" id="sk2"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
+    <button class="sk" id="sk3"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
+    <button class="ib" id="bSkills" aria-label="스킬 창">✦<br>스킬</button>
     <button class="sk" id="skU"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <button class="sk" id="skD"><span class="g"></span><span class="nm"></span><i class="cd"></i><b class="cdt"></b></button>
     <div id="combo" style="opacity:0"><b>0</b><span>연속 처치</span></div>

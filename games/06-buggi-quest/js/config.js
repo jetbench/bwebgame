@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.2',
+    version: 'v0.3',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,
@@ -41,7 +41,7 @@
       fairy: {
         name: '요정', icon: '🍃', color: '#9BD86A',
         desc: '활을 빠르게 쏘고 잘 피해요. 숲의 정령을 불러 함께 싸워요.',
-        hp: [88, 11], mp: [55, 4], atk: [4.4, 1.0], def: [3, 0.9], spd: 138, range: 175, aspd: 0.4,
+        hp: [88, 11], mp: [55, 4], atk: [4.1, 0.94], def: [3, 0.9], spd: 138, range: 175, aspd: 0.4,
         hpRegen: 1.1, mpRegen: 2.0, evade: 0.15, wMul: 0.75, proj: { speed: 420, splash: 0, color: '#F2E28A' },
         base: 'spirit', tree: [['triple', 'windstep'], ['rain', 'bigspirit']]
       }
@@ -63,7 +63,44 @@
       triple: { name: '세 갈래 화살', cd: 4, mp: 9, mult: 1.6, n: 3, desc: '가까운 몬스터 셋에게 한꺼번에 쏴요' },
       windstep: { name: '바람 걸음', cd: 9, mp: 8, dist: 110, dur: 1.2, crit: 3, desc: '뒤로 훌쩍 피하고 1.2초 무적, 다음 3발은 치명타' },
       rain: { name: '화살비', cd: 10, mp: 22, mult: 0.9, r: 100, ticks: 5, desc: '1.5초 동안 화살이 다섯 번 쏟아져요' },
+      bash: { name: '방패 치기', cd: 5, mp: 8, mult: 2.2, r: 95, stun: 0.8, desc: '앞의 몬스터를 방패로 쳐서 멀리 날리고 잠깐 기절' },
+      blades: { name: '칼날 폭풍', cd: 12, mp: 16, mult: 0.75, r: 95, ticks: 6, every: 0.4, desc: '2.4초 동안 몸 둘레를 칼날이 돌아요' },
+      icespear: { name: '얼음 창', cd: 5, mp: 14, mult: 2.4, len: 280, w: 26, slow: 0.4, desc: '일직선의 몬스터를 모두 꿰뚫고 느리게' },
+      orb: { name: '별빛 구슬', cd: 9, mp: 22, mult: 0.6, r: 55, dur: 2.2, spd: 130, every: 0.25, desc: '천천히 굴러가며 둘레를 계속 때리는 구슬' },
+      vine: { name: '덩굴 올가미', cd: 9, mp: 14, mult: 1.3, r: 90, stun: 2, desc: '덩굴이 솟아 둘레 몬스터를 2초 묶어요' },
+      pierce: { name: '꿰뚫는 화살', cd: 5, mp: 10, mult: 2.6, len: 320, w: 22, desc: '일직선으로 날아가 모두 꿰뚫어요' },
       bigspirit: { name: '큰 정령', cd: 22, mp: 24, dur: 15, mult: 1.3, every: 0.5, range: 190, splash: 40, desc: '15초 동안 큰 정령이 터지는 빛을 쏴요' }
+    },
+    // v0.3 스킬 위주: 직업마다 7개, 레벨로 열림, 4칸에 골라 끼움, 스킬마다 변형 1개 고름 (언제든 바꿈)
+    skillSets: {
+      knight: ['dash', 'whirl', 'wall', 'quake', 'roar', 'bash', 'blades'],
+      mage: ['fireball', 'frost', 'chain', 'spring', 'meteor', 'icespear', 'orb'],
+      fairy: ['spirit', 'triple', 'windstep', 'rain', 'bigspirit', 'vine', 'pierce']
+    },
+    unlockLv: [1, 2, 4, 6, 9, 12, 16], skillSlots: 4, skillGrow: 0.035,   // 스킬 위력: 열린 뒤 1레벨마다 +3.5%
+    // 변형: m = 곱하기, add = 더하기, f = 특별 효과 (burn 불 장판 · pull 끌어당김 · twice 한 번 더 · leech 피해의 몇 % 회복 · stun/slow · lines 여러 줄 · endBoom 끝에서 폭발 · shots 여러 발 · shield 방패 벽 · healPct 회복)
+    vars: {
+      dash: [{ n: '회오리 돌진', d: '끝에서 베는 범위 +40%', m: { r: 1.4 } }, { n: '연속 돌진', d: '쿨 40% 짧게, 위력 −20%', m: { cd: 0.6, mult: 0.8 } }],
+      whirl: [{ n: '두 바퀴', d: '0.45초 뒤 한 번 더 돌아요', f: { twice: 1 } }, { n: '빨아들이기', d: '둘레 몬스터를 가운데로 끌어당겨요', f: { pull: 1 } }],
+      wall: [{ n: '긴 방패', d: '지속 +50%', m: { dur: 1.5 } }, { n: '빛 방패', d: '켤 때 체력 15% 회복', f: { healPct: 0.15 } }],
+      quake: [{ n: '갈라진 땅', d: '3초 동안 땅이 타올라요', f: { burn: 1 } }, { n: '긴 기절', d: '기절 2배', m: { stun: 2 } }],
+      roar: [{ n: '전투 함성', d: '공격력 상승 +20%p 더', m: { buff: 1.15 } }, { n: '회복 함성', d: '회복 ×1.8', m: { heal: 1.8 } }],
+      bash: [{ n: '넓은 치기', d: '범위 +40%', m: { r: 1.4 } }, { n: '울리는 방패', d: '맞은 몬스터가 3초 느려져요', f: { slow: 0.5 } }],
+      blades: [{ n: '긴 폭풍', d: '4번 더 돌아요', add: { ticks: 4 } }, { n: '흡혈 칼날', d: '준 피해의 6% 만큼 체력 회복', f: { leech: 0.06 } }],
+      fireball: [{ n: '불바다', d: '터진 자리가 3초 동안 타요', f: { burn: 1 } }, { n: '세 갈래 구슬', d: '구슬 3개, 하나는 위력 −35%', f: { shots: 3 }, m: { mult: 0.65 } }],
+      frost: [{ n: '얼음 감옥', d: '느리게 대신 1.2초 얼림', f: { stun: 1.2 } }, { n: '큰 얼음 고리', d: '범위 +40%', m: { r: 1.4 } }],
+      chain: [{ n: '긴 사슬', d: '4마리 더 건너뛰어요', add: { n: 4 } }, { n: '굵은 번개', d: '위력 +50%, 2마리 덜', m: { mult: 1.5 }, add: { n: -2 } }],
+      spring: [{ n: '샘물 방패', d: '2초 동안 받는 피해 60% 감소', f: { shield: 2 } }, { n: '빠른 샘', d: '쿨 40% 짧게', m: { cd: 0.6 } }],
+      meteor: [{ n: '별똥 두 개', d: '0.45초 뒤 한 번 더 떨어져요', f: { twice: 1 } }, { n: '빠른 별똥', d: '더 빨리 떨어지고 쿨 30% 짧게', m: { delay: 0.5, cd: 0.7 } }],
+      icespear: [{ n: '창 셋', d: '창 3개를 부채꼴로', f: { lines: 3 }, m: { mult: 0.8 } }, { n: '얼어붙는 창', d: '느리게 대신 1초 얼림', f: { stun: 1 } }],
+      orb: [{ n: '큰 구슬', d: '범위 +40%', m: { r: 1.4 } }, { n: '터지는 끝', d: '멈출 때 크게 터져요', f: { endBoom: 1 } }],
+      spirit: [{ n: '오래 머무는 정령', d: '지속 +60%', m: { dur: 1.6 } }, { n: '불 정령', d: '위력 +40%', m: { mult: 1.4 } }],
+      triple: [{ n: '다섯 갈래', d: '화살 5발', add: { n: 2 } }, { n: '불 화살', d: '맞은 곳이 3초 동안 타요', f: { burn: 1 } }],
+      windstep: [{ n: '먼 걸음', d: '거리 +50%', m: { dist: 1.5 } }, { n: '바람 칼날', d: '떠난 자리에 바람 칼날', f: { endBoom: 1 } }],
+      rain: [{ n: '긴 비', d: '3번 더', add: { ticks: 3 } }, { n: '넓은 비', d: '범위 +40%', m: { r: 1.4 } }],
+      bigspirit: [{ n: '센 빛', d: '위력 +40%', m: { mult: 1.4 } }, { n: '오래 머무는 빛', d: '지속 +50%', m: { dur: 1.5 } }],
+      vine: [{ n: '가시 덩굴', d: '묶인 자리가 3초 동안 아파요', f: { burn: 1 } }, { n: '끌어당기는 덩굴', d: '가운데로 끌어당겨요', f: { pull: 1 } }],
+      pierce: [{ n: '세 줄 화살', d: '3발을 부채꼴로', f: { lines: 3 }, m: { mult: 0.75 } }, { n: '터지는 화살', d: '끝에서 터져요', f: { endBoom: 1 } }]
     },
     upMult: 1.4, upCd: 0.85,       // 스킬 강화(15·20·25·30레벨 2택1): 위력 ×1.4, 쿨타임 ×0.85
 
@@ -97,7 +134,7 @@
     // 지형 효과 (약하게 한 가지씩)
     terrain: { slow: 0.86, slip: 0.12, lavaDps: 0.035, darkR: 175 },
     boss: { first: 120, every: 180, warn: 30, stay: 120, pierce: 0.35 },   // pierce: 대장 공격(내려찍기·근접)의 35% 는 방어 무시
-    expMul: 0.52,                  // 속도감 패치(이동·공속·밀도 ↑) 뒤 6지역 진행 60~90분에 맞춘 경험치 배수
+    expMul: 0.47,                  // 속도감 패치(이동·공속·밀도 ↑) 뒤 6지역 진행 60~90분에 맞춘 경험치 배수
     mobLvScale: 0.06,              // 몬스터 레벨보다 내가 2 넘게 높으면 경험치 감소 (1당 6%, 최소 30%)
     respawnSafe: 4,                // 쉼터 둘레 4타일은 몬스터가 못 들어옴
 

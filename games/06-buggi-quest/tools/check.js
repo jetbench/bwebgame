@@ -74,14 +74,18 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.waitForTimeout(350);
   await shot(page, '03-levelup');
   await page.waitForTimeout(1500);
-  await page.evaluate(function () { G.debug.open('pick'); });
+  // v0.3 스킬 창: 7개 중 4칸 끼우기 + 변형
+  await page.evaluate(function () { G.debug.lv(12); G.debug.open('skills'); });
   await page.waitForTimeout(300);
-  var mk = await page.evaluate(function () { return G.debug.modal(); });
-  check('5레벨 스킬 2택1 창', mk === 'pick', mk);
+  var mk = await page.evaluate(function () { return { m: G.debug.modal(), rows: document.querySelectorAll('.skrow').length, lock: document.querySelectorAll('.skrow.lock').length, eq: G.debug.S().equip.filter(Boolean).length }; });
+  check('스킬 창: 7개 (Lv12 에 6개 열림·1개 잠김), 4칸 다 참', mk.m === 'skills' && mk.rows === 7 && mk.lock === 1 && mk.eq === 4, JSON.stringify(mk));
+  await page.click('.skc[data-slot="3"]'); await page.waitForTimeout(150);
+  await page.click('.skrow:nth-child(6) .skpick'); await page.waitForTimeout(150);
+  await page.click('.skrow:nth-child(6) .vch:nth-child(2)'); await page.waitForTimeout(200);
+  var sw = await page.evaluate(function () { var S = G.debug.S(), id = G.CONFIG.skillSets[S.cls][5]; return { slot3: S.equip[3], id: id, v: S.vars[id] | 0 }; });
+  check('스킬 바꿔 끼우기 + 변형 고르기', sw.slot3 === sw.id && sw.v === 1, JSON.stringify(sw));
   await shot(page, '04-skill-pick');
-  await page.click('.pick button');
-  var sl = await page.evaluate(function () { return G.core.slots(G.debug.S()).length; });
-  check('스킬 2개가 됨', sl === 2, String(sl));
+  await page.evaluate(function () { G.debug.close(); });
   // 쉼터 → 강화
   await page.evaluate(function () { G.debug.camp(1); G.debug.give(2000, 30); G.debug.W().mobs.length = 0; });   // 자동 공격으로 걸어 나가지 않게
   await page.waitForTimeout(500);
@@ -128,14 +132,14 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   var keys = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return !/^buggi6_/.test(k); }); });
   check('다른 게임 키 안 씀', keys.length === 0, keys.join(','));
   // ---- 회의 #15 ⑤ HUD 배치 (논리 좌표 360×640) ----
-  await page.evaluate(function () { G.debug.close(); G.debug.start('mage'); G.debug.lv(10); var S = G.debug.S(); S.picks = [G.core.pickOptions(S, 0)[0], G.core.pickOptions(S, 1)[0]]; G.debug.close(); G.debug.lv(10); G.debug.tp(78, 118); });
+  await page.evaluate(function () { G.debug.close(); G.debug.start('mage'); G.debug.lv(10); G.debug.close(); G.debug.lv(10); G.debug.tp(78, 118); });
   await page.waitForTimeout(500);
   var lay = await page.evaluate(function () {
     function box(el) { var r = el.getBoundingClientRect(), u = document.getElementById('ui').getBoundingClientRect(), k = u.width / 360; return { l: (r.left - u.left) / k, t: (r.top - u.top) / k, r: (r.right - u.left) / k, b: (r.bottom - u.top) / k }; }
-    var st = box(document.querySelector('#hud .stat')), mp = box(document.getElementById('bMap')), sk = [0, 1, 2].map(function (i) { return box(document.getElementById('sk' + i)); });
-    var nm = [0, 1, 2].map(function (i) { return box(document.querySelector('#sk' + i + ' .nm')); });
+    var st = box(document.querySelector('#hud .stat')), mp = box(document.getElementById('bMap')), sk = [0, 1, 2, 3].map(function (i) { return box(document.getElementById('sk' + i)); });
+    var nm = [0, 1, 2, 3].map(function (i) { return box(document.querySelector('#sk' + i + ' .nm')); });
     var gaps = [];
-    for (var i = 0; i < 3; i++) for (var j = i + 1; j < 3; j++) {
+    for (var i = 0; i < 4; i++) for (var j = i + 1; j < 4; j++) {
       var a = sk[i], b = sk[j], ra = (a.r - a.l) / 2, rb = (b.r - b.l) / 2, d = Math.hypot((a.l + a.r) / 2 - (b.l + b.r) / 2, (a.t + a.b) / 2 - (b.t + b.b) / 2);
       gaps.push(Math.round(d - ra - rb));
     }
@@ -151,7 +155,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // ---- 손맛·속도감·가방 (12/31 주인 요청) ----
   var hudOv = await page.evaluate(function () {
     function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
-    var els = ['sk0', 'sk1', 'sk2', 'skU', 'skD', 'pHp', 'pMp', 'pBuf'].map(function (id) { return box(document.getElementById(id)); }), n = 0;
+    var els = ['sk0', 'sk1', 'sk2', 'sk3', 'skU', 'skD', 'bSkills', 'pHp', 'pMp', 'pBuf'].map(function (id) { return box(document.getElementById(id)); }), n = 0;
     for (var i = 0; i < els.length; i++) for (var j = i + 1; j < els.length; j++) { var a = els[i], b = els[j]; if (a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t) n++; }
     return n;
   });
@@ -200,7 +204,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.evaluate(function () { var S = G.debug.S(); ['helm', 'cape', 'glove', 'boots', 'off', 'ring', 'neck', 'w', 'a'].forEach(function (sl, i) { S.bag.push({ slot: sl, tier: 1, grade: i % 3, enh: 0 }); }); G.debug.open('bag'); });
   await page.waitForTimeout(300);
   var bagUi = await page.evaluate(function () { var m = document.getElementById('modal'); return { eq: m.querySelectorAll('.eqg .cell').length, cells: m.querySelectorAll('.grid .cell').length, w: !!m.querySelector('.wbar'), use: m.querySelectorAll('[data-use]').length, undef: /undefined/.test(m.textContent) }; });
-  check('가방: 장비 10칸 · 가방 20칸 · 무게 막대 · 물약 5+두루마리 3', bagUi.eq === 10 && bagUi.cells === 20 && bagUi.w && bagUi.use === 8 && !bagUi.undef, JSON.stringify(bagUi));
+  check('가방: 장비 10칸 · 가방 20칸 (무게 없음) · 물약 5+두루마리 3', bagUi.eq === 10 && bagUi.cells === 20 && !bagUi.w && bagUi.use === 8 && !bagUi.undef, JSON.stringify(bagUi));
   await shot(page, '19-bag');
   // 반지 끼기 → 반지 칸으로
   var ring = await page.evaluate(function () { var S = G.debug.S(), i = S.bag.findIndex(function (it) { return it.slot === 'ring'; }); G.core.equip(S, i); return !!(S.gear.ringL || S.gear.ringR); });
