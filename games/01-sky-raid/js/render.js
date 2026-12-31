@@ -337,7 +337,7 @@
     var dr = UI.tDaily, di = g.dailyInfo ? g.dailyInfo() : null;
     button(c, dr, '', { color: '#FFE9A8' });
     var md = di ? di.date.slice(5).replace('-', '/') : '';
-    text(c, '☀ 오늘의 비행 ' + md, dr.x + dr.w / 2, dr.y + 17, 16, INK);
+    text(c, (di && G.daily.isNewYear(di.date) ? '☀ 새해 첫 비행 ' : '☀ 오늘의 비행 ') + md, dr.x + dr.w / 2, dr.y + 17, 16, INK);
     text(c, di && di.tries ? '오늘 최고 ' + di.best.toLocaleString() + ' · ' + di.tries + '번 도전' : '하루 한 맵 · 모두 같은 하늘', dr.x + dr.w / 2, dr.y + 36, 11, '#5A6070', 0, 'center', '800');
     button(c, UI.tSelect, '스테이지 선택 (' + g.cleared + '/12 클리어)', { size: 15 });
     var got = g.cards.filter(Boolean).length;

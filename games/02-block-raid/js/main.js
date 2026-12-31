@@ -13,22 +13,25 @@
     coins: store.getCoins(), upg: store.getUpgrades(), best: store.getBest(),
     drag: null, press: null, buttons: [],
     view: { hp: 0, shield: 0, mon: 0 },
-    anim: { clear: [], place: {}, junk: {}, monHit: 0, monAtk: 0, buggiHurt: 0, buggiHop: 0, monDie: 0 },
+    anim: { clear: [], place: {}, junk: {}, monHit: 0, monAtk: 0, buggiHurt: 0, buggiHop: 0, monDie: 0, legend: [0, 0, 0, 0] },
     timers: [], banner: null, settingsOpen: false, showHint: false,
-    overInfo: null, lastStars: 0, friendJoined: false, monDead: false, charmTip: null, menuArm: 0
+    overInfo: null, lastStars: 0, friendJoined: false, monDead: false, charmTip: null, menuArm: 0,
+    tut: null   // 튜토리얼 { step 0~2, replay, t(단계 시간), trail, bad, end } (v0.2)
   };
+  var TUT = C.tutorial;
 
   function later(t, fn) { S.timers.push({ t: t, fn: fn }); }
   function banner(textStr, sub, color, dur) { S.banner = { text: textStr, sub: sub, color: color, t: dur || 1.3, max: dur || 1.3 }; }
   function syncView() { var r = S.run; S.view.hp = r.hp; S.view.shield = r.shield; S.view.mon = r.monster.hp; S.tgt = { hp: r.hp, shield: r.shield, mon: r.monster.hp }; }
   function resetAnim() {
-    S.anim.clear = []; S.anim.place = {}; S.anim.junk = {}; S.anim.monHit = S.anim.monAtk = S.anim.buggiHurt = S.anim.buggiHop = S.anim.monDie = 0;
+    S.anim.clear = []; S.anim.place = {}; S.anim.junk = {}; S.anim.legend = [0, 0, 0, 0]; S.anim.monHit = S.anim.monAtk = S.anim.buggiHurt = S.anim.buggiHop = S.anim.monDie = 0;
     S.timers = []; S.monDead = false; S.drag = null; G.fx.clear();
   }
   function setScreen(s) { S.screen = s; S.screenT = 0; }
   function save() {
+    if (S.tut) return;   // 튜토리얼 판은 저장 안 함 (끝나면 일반 판으로 이어짐)
     if (S.run && (S.run.phase === 'play' || S.run.phase === 'reward')) store.setRun(S.run);
-    else store.clearRun();
+    else if (S.run) store.clearRun();   // 처음 화면(S.run 없음)에서 떠날 때 이어하기 저장을 지우지 않음 (v0.2 고침)
   }
   function bumpBest(n) { if (n > S.best) { S.best = n; store.setBest(n); } }
 
@@ -45,19 +48,66 @@
     if (run.stats.turns === 0 && run.floor === 1) run.bestBefore = S.best;
     syncView();
     bumpBest(run.floor);
-    S.showHint = !store.isOnboarded() && run.floor === 1 && run.stats.turns === 0;
+    S.showHint = false;   // v0.2: 손 힌트 대신 3수 튜토리얼 (startTutorial)
     setScreen(run.phase === 'reward' ? 'reward' : 'play');
     S.friendJoined = false; S.lastStars = 0;
     if (S.screen === 'play') floorIntro();
     save();
   }
-  function newGame() { startRun(K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot })); }
+  function newGame() {
+    if (!store.isOnboarded()) return startTutorial(false);
+    S.tut = null;
+    startRun(K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot }));
+  }
+
+  // ───── 첫 판 3수 튜토리얼 (v0.2) ─────
+  function tutPiece(k) { var st = TUT.steps[k]; return [{ s: st.s, c: st.c }, null, null]; }
+  /** replay = 설정에서 다시 보기 (끝나면 처음 화면, 저장 안 건드림) */
+  function startTutorial(replay) {
+    var run = K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot });
+    for (var i = 0; i < N * N; i++) run.board[i] = K.EMPTY;
+    TUT.fire.forEach(function (x) { run.board[7 * N + x] = K.FIRE; });
+    TUT.shield.forEach(function (x) { run.board[6 * N + x] = K.SHIELD; });
+    run.monster.hp += TUT.hpBonus; run.monster.maxHp += TUT.hpBonus;
+    run.tray = tutPiece(0);
+    S.tut = { step: 0, replay: !!replay, t: 0, trail: null, bad: 0, end: 0 };
+    startRun(run);
+  }
+  function tutTarget() { var st = S.tut && TUT.steps[S.tut.step]; return st && !S.tut.end ? st : null; }
+  /** 튜토리얼 끝 (마지막 수 또는 건너뛰기) */
+  function endTutorial(skip) {
+    var replay = S.tut && S.tut.replay;
+    store.setOnboarded();
+    if (replay) { S.tut = null; resetAnim(); S.run = null; S.saved = store.getRun(); setScreen('title'); return; }
+    S.tut = null;
+    if (skip) { newGame(); return; }
+    save();
+  }
+  function tutAfterPlace(ev) {
+    var T = S.tut, k = T.step;
+    if (k === 1 && ev.lines) {   // ② 줄에서 몬스터로 빛 궤적 0.35초 → 피해 숫자
+      var y = C.boardY + 7.5 * CELL;
+      T.trail = { x0: C.boardX + 4 * CELL, y0: y, x1: 268, y1: 124, t: 0, dmg: ev.dmg };
+    }
+    T.step++; T.t = 0;
+    if (T.step < TUT.steps.length && !ev.over && !ev.killed) S.run.tray = tutPiece(T.step);
+    else {
+      T.end = 1;
+      later(ev.acts && ev.acts.length ? 1.3 : 0.6, function () {
+        if (!S.tut) return;
+        banner(TUT.done, S.tut.replay ? '처음 화면으로 돌아가요' : '이제 마음대로 놓아 봐요', C.hintColor, 1.4);
+        if (S.tut.replay) later(1.5, function () { if (S.tut) endTutorial(false); });
+        else endTutorial(false);
+      });
+    }
+  }
 
   // ───── 결과 연출 ─────
   function onPlaced(ev) {
     var A = S.anim, run = S.run;
     G.audio.place();
     ev.placed.forEach(function (i) { A.place[i] = 0; });
+    if (ev.lines && ev.cnt) [1, 2, 3].forEach(function (c) { if (ev.cnt[c]) A.legend[c] = C.legend.popSec; });   // 범례 칩 톡
     if (S.showHint) { S.showHint = false; store.setOnboarded(); }
     var mx = 268, my = 124, bx = 62, byy = 130;
     var tgtHp = run.hp + (ev.playerHit || 0), tgtSh = run.shield + (ev.blocked || 0);
@@ -196,7 +246,15 @@
     if (id === 'menu') {
       // 판 도중엔 두 번 눌러야 처음 화면으로 (판은 저장됨 → 이어하기)
       if (S.screen === 'play' && S.menuArm <= 0) { S.menuArm = 2; banner('한 번 더 누르면 처음 화면', '판은 저장돼요 (이어하기)', P.paper, 1.4); return; }
-      save(); S.saved = store.getRun(); resetAnim(); S.run = null; setScreen('title'); return;
+      if (S.tut) S.tut = null; else save();   // 튜토리얼 판은 저장하지 않고 나감
+      S.saved = store.getRun(); resetAnim(); S.run = null; setScreen('title'); return;
+    }
+    if (id === 'tutSkip') { if (S.tut) endTutorial(true); return; }
+    if (id === 'tutorial') {   // 설정: 튜토리얼 다시 보기 (지금 판은 저장해 두고)
+      S.settingsOpen = false;
+      if (S.tut && !S.tut.replay) { startTutorial(false); return; }
+      if (S.run) save();   // 처음 화면에서는 저장을 건드리지 않음 (S.run 없음 → save() 가 지워 버리지 않게)
+      startTutorial(true); return;
     }
     if (id === 'new') { newGame(); return; }
     if (id === 'continue') { if (S.saved) startRun(S.saved); return; }
@@ -259,7 +317,9 @@
     if (S.drag && e.pointerId === S.drag.id) {
       updateDrag(p[0], p[1]);
       var d = S.drag; S.drag = null;
-      if (d.ok) { var ev = K.place(S.run, d.ti, d.gx, d.gy); if (ev) onPlaced(ev); }
+      var tg = tutTarget();
+      if (tg && d.ok && (d.gx !== tg.x || d.gy !== tg.y)) { d.ok = false; S.tut.bad = 0.4; }   // 튜토리얼: 점선 칸에만
+      if (d.ok) { var ev = K.place(S.run, d.ti, d.gx, d.gy); if (ev) { onPlaced(ev); if (S.tut) tutAfterPlace(ev); } }
       else G.audio.bad();
       return;
     }
@@ -292,6 +352,11 @@
     for (var q in A.junk) { if (A.junk[q] < -0.5) continue; A.junk[q] += dt; if (A.junk[q] > 0.35) { delete A.junk[q]; G.fx.burst(R.cellCenter(+q)[0], R.cellCenter(+q)[1] + 14, '#c7cbe0', 3, 60, 3); } }
     ['monHit', 'monAtk', 'buggiHurt', 'buggiHop', 'monDie'].forEach(function (n) { if (A[n] > 0) A[n] = Math.max(0, A[n] - dt); });
     if (S.drag) S.drag.age += dt;
+    for (var lg = 1; lg <= 3; lg++) if (A.legend[lg] > 0) A.legend[lg] = Math.max(0, A.legend[lg] - dt);
+    if (S.tut && !frozen) {
+      S.tut.t += dt; if (S.tut.bad > 0) S.tut.bad = Math.max(0, S.tut.bad - dt);
+      var tr = S.tut.trail; if (tr) { tr.t += dt; if (tr.t > TUT.trailSec + 0.5) S.tut.trail = null; }
+    }
     if (S.banner) { S.banner.t -= dt; if (S.banner.t <= 0) S.banner = null; }
     if (S.run && S.tgt) {
       var f = Math.min(1, dt * 8);
@@ -338,6 +403,7 @@
     S: S,
     newGame: newGame,
     press: onButton,
+    startTutorial: startTutorial,
     /** 놓기 (봇 플레이용): 화면 입력과 같은 경로로 처리 */
     place: function (ti, gx, gy) { var ev = K.place(S.run, ti, gx, gy); if (ev) onPlaced(ev); return ev; }
   };

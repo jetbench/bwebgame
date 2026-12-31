@@ -256,8 +256,18 @@ function saveTest() {
   check('수정: 같은 저장 다시하기는 3번까지, 4번째 죽음에서 저장 삭제', retries === SV.Save.MAX_RETRY && !st.get(K.save), '다시하기 ' + retries + '번, 저장 ' + (st.get(K.save) ? '남음' : '지움'));
   // 다시하기 없이 이어하기만(죽지 않음)은 세지 않음
   st = memStore(); SV.Save.onArrive(st, base);
-  for (var j = 0; j < 5; j++) SV.Save.load(st, 'save', j);
-  check('수정: 죽지 않고 이어하기만 하면 횟수를 쓰지 않음', SV.Save.info(st).save.left === SV.Save.MAX_RETRY);
+  SV.Save.load(st, 'save', 1);
+  check('수정: 도착 저장을 처음 이어하기는 횟수를 쓰지 않음', SV.Save.info(st).save.left === SV.Save.MAX_RETRY && SV.Save.info(st).save.live);
+  // 2-b2) v0.2.1 진행 중 표시: 불러온 뒤 새로고침해서 다시 불러오면 1번 차감 → 재섞기로 3번 제한 우회 불가
+  SV.Save.load(st, 'save', 2);
+  check('수정(v0.2.1): 새로고침 뒤 다시 불러오면 다시하기 1번 차감', SV.Save.info(st).save.left === SV.Save.MAX_RETRY - 1);
+  for (var j = 0; j < 5; j++) SV.Save.load(st, 'save', 3 + j);
+  check('수정(v0.2.1): 새로고침을 거듭해도 0번 아래로 안 내려감', SV.Save.info(st).save.left === 0);
+  var dd = SV.Save.onDeath(st);
+  check('수정(v0.2.1): 다 쓴 칸은 다음 죽음에서 삭제', !dd.save && !st.get(K.save));
+  st = memStore(); SV.Save.onArrive(st, base); SV.Save.markLive(st);
+  SV.Save.load(st, 'save', 4);
+  check('수정(v0.2.1): 출발(진행 중) 뒤 새로고침해서 이어하기도 1번 차감', SV.Save.info(st).save.left === SV.Save.MAX_RETRY - 1);
 
   // 2-c) 막다른 도착: 다음 구간을 못 버티는 궤도 → 경고 + 이전 궤도 저장 보존
   st = memStore(); SV.Save.onArrive(st, base);

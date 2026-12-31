@@ -89,14 +89,19 @@
     SV.scene = { kind: 'title', t0: now() };
     hud(false);
     var save = ST.getSave(), best = ST.getBest(), dexN = Object.keys(ST.getDex()).length;
+    var si = SV.Save.info(ST.raw), sm = save ? si.save : null, pvOnly = !save && si.prev ? si.prev : null;
+    var contSub = save ? SV.STOPS[save.stop].name + ' 궤도 · ' + save.day + '일째' + (sm && (sm.live || sm.died) ? ' · 다시하기 1번 씀 (' + Math.max(0, sm.left - 1) + '번 남음)' : '') : '';
     el('<div class="title"><div class="logo">버기 별길 항해<small>BUGGI STAR VOYAGE</small></div></div>' +
       '<div class="menu">' +
-      (save ? '<button class="btn pri" id="bCont" data-primary data-k="1"><span class="ic">▶</span><span class="bd">이어하기<small>' + SV.STOPS[save.stop].name + ' 궤도 · ' + save.day + '일째</small></span></button>' : '') +
-      '<button class="btn ' + (save ? '' : 'pri') + '" id="bNew" ' + (save ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
+      (save ? '<button class="btn pri" id="bCont" data-primary data-k="1"><span class="ic">▶</span><span class="bd">이어하기<small>' + contSub + '</small></span></button>' : '') +
+      // 이어하기 저장이 지워지고 이전 궤도 저장만 남았을 때 (v0.2.1)
+      (pvOnly ? '<button class="btn pri" id="bPrevT" data-primary data-k="1"><span class="ic">↩</span><span class="bd">이전 궤도(' + SV.STOPS[pvOnly.stop].name + ')에서 다시<small>' + pvOnly.day + '일째 상태 · 사건은 새로 섞여요 · 다시하기 ' + Math.max(0, pvOnly.left - (pvOnly.live || pvOnly.died ? 1 : 0)) + '번 남음</small></span></button>' : '') +
+      '<button class="btn ' + (save || pvOnly ? '' : 'pri') + '" id="bNew" ' + (save || pvOnly ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
       '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
       '<button class="btn" id="bHub" data-esc style="justify-content:center;font-size:13px;background:transparent;border-color:transparent">⌂ 버기 게임랜드로</button></div>');
     on('#bCont', function () { loadSlot('save'); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
-    on('#bNew', function () { if (!save) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
+    on('#bPrevT', function () { loadSlot('prev'); toast('↩ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
+    on('#bNew', function () { if (!save && !pvOnly) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
     on('#bDex', function () { dex(false); });
     on('#bSet', settings);
     on('#bHub', goHub);
@@ -324,6 +329,7 @@
   /* ───────── 항해 ───────── */
   function travel() {
     if (S.phase !== 'travel') return orbit();
+    SV.Save.markLive(ST.raw);   // 저장한 궤도를 떠남 → 진행 중 (새로고침 뒤 다시 불러오면 다시하기 1번)
     busy = false;
     SV.scene = { kind: 'travel', t0: now() };
     hud(true);
@@ -428,6 +434,7 @@
   function doSleep() {
     var from = S.travel ? S.travel.to - 1 : S.stop, before = JSON.parse(JSON.stringify(S.res));
     var r = Sim.sleep(S); if (!r) return;
+    SV.Save.markLive(ST.raw);
     busy = true;
     if (SV.audio) SV.audio.sleep();
     SV.scene = { kind: 'sleep', t0: now(), days: r.days, day0: S.day - r.days };

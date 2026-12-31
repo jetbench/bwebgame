@@ -62,7 +62,7 @@
       shake: 'buggi3_shake',        // 'on' | 'off' (없으면 prefers-reduced-motion 따름)
       onboard: 'buggi3_onboard',
       run: 'buggi3_run',            // 진행 중인 판 (이어하기)
-      daily: 'buggi3_daily'         // 오늘의 지층: { date, plays, best: {score, depth, sets, gems} } (v0.2)
+      daily: 'buggi3_daily'         // 오늘의 지층: { date, plays, best: {score, depth, sets, gems, ok} } (v0.2) · v0.2.1: best = 그날 첫 판(연습 판은 안 적음). 허브가 읽기만 함
     },
 
     // 오늘의 지층 (v0.2): KST 날짜 → 시드, 하루 한 지층. 강화 없이(Lv0) 모두 같은 조건, 이어하기 없음, 코인 없음(기록만)

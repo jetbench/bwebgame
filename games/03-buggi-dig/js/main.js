@@ -27,14 +27,30 @@
   // ───── 오늘의 지층 (v0.2) ─────
   var LV0 = { o2: 0, pick: 0, helm: 0 };
   function dailyInfo() { var d = G.daily.today(); if (!S.dailyRec || S.dailyRec.date !== d) S.dailyRec = store.getDaily(d); return S.dailyRec; }
+  /** 하루 첫 판만 「오늘 기록」(최고 기록·공유 대상). 같은 날 다시 하기는 「연습」: 기록·공유 없음.
+   * 기록 날짜 = 판을 시작한 KST 날짜(run.daily) → 자정을 넘겨 끝나도 시작한 날로 적힌다. */
   function startDaily() {
     var date = G.daily.today(), run = K.newRun(G.daily.seedFor(date), LV0);
     run.daily = date;
-    var rec = dailyInfo(); rec.plays++; store.setDaily(rec);
+    S.dailyRec = null;
+    var rec = dailyInfo();
+    run.practice = rec.plays > 0 || !!rec.best;
+    rec.plays++; store.setDaily(rec);
     beginDive(run, true);
   }
+  /** 오늘 기록(첫 판) 적기. 그사이 저장이 더 늦은 날짜로 바뀌었으면(다른 탭) 건드리지 않음 */
+  function recordDaily(run, best) {
+    if (!run.daily || run.practice) return null;
+    var sd = store.getDailyDate();
+    if (sd && sd > run.daily) return null;
+    var rec = store.getDaily(run.daily);
+    if (rec.best) return null;
+    rec.plays = Math.max(1, rec.plays); rec.best = best; store.setDaily(rec);
+    S.dailyRec = null; dailyInfo();
+    return rec;
+  }
   function doShare() {
-    if (!S.run || !S.run.daily) return;
+    if (!S.run || !S.run.daily || S.run.practice) return;   // 연습 판은 공유 안 됨
     G.share.send(G.share.text(S.run, S.run.daily), function (how) {
       S.shareMsg = { t: 1.6, s: how === 'copied' ? '복사됨! 카톡에 붙여 넣어요' : how === 'shared' ? '공유했어요!' : how === 'cancel' ? '' : '복사가 막혔어요' };
       if (G.debug) G.debug.lastShare = how;
@@ -101,8 +117,9 @@
     if (run.phase === 'dig' && run.py > 0 && run.o2 - S.need <= C.lowO2 && !S.lowWarned) {
       S.lowWarned = true; pyo('cheer', 2.0); G.fx.pop(180, 150, '산소 확인! 돌아갈 때', P.gold, 18, 0, 1.4);
     }
-    if (ev.settle) { store.clearRun(); setTimeout0(0.35, onSettle); }
-    else if (ev.fail) { store.clearRun(); setTimeout0(0.7, onFail); }
+    // 오늘의 지층이 끝나도 일반 판 이어하기 저장은 그대로 (clearRun 은 일반 판일 때만)
+    if (ev.settle) { if (!run.daily) store.clearRun(); setTimeout0(0.35, onSettle); }
+    else if (ev.fail) { if (!run.daily) store.clearRun(); setTimeout0(0.7, onFail); }
     else saveRun();
   }
 
@@ -151,18 +168,19 @@
     var notes = [], names = [];
     R0.rares.forEach(function (k) { if (!S.dex[k]) { S.dex[k] = true; names.push(C.rares[k].name); } });
     if (names.length) { store.setDex(S.dex); notes.push('도감 등록! ' + names.join(', ')); }
-    var rec = dailyInfo(), score = R0.coins, best = rec.best;
-    if (!best || score > best.score) { rec.best = { score: score, depth: R0.depth, sets: R0.sets, gems: R0.gems }; store.setDaily(rec); notes.push(best ? '오늘 새 기록! (전 ' + best.score + '점)' : '오늘 첫 기록!'); }
-    else notes.push('오늘 최고 ' + best.score + '점');
+    var score = R0.coins, first = false;
+    if (run.practice) { var pr = store.getDaily(run.daily).best; notes.push('연습 판 · 기록 안 됨' + (pr ? ' (오늘 기록 ' + pr.score + '점)' : '')); }
+    else { first = !!recordDaily(run, { score: score, depth: R0.depth, sets: R0.sets, gems: R0.gems, ok: true }); notes.push('오늘 기록 ' + score + '점!'); }
     notes.push('가장 깊은 곳 ' + R0.depth + 'm · ' + R0.turns + '턴');
     S.settleNotes = notes.slice(0, 3); S.newDexNames = names;
     S.settleMultAt = 0.3 + Math.min(run.bag.length, 40) * 0.09 + 0.3;
-    S.settleTicks = 0; S.settleStage = 0; S.settleBig = !best || score > best.score;
+    S.settleTicks = 0; S.settleStage = 0; S.settleBig = first;
     pyo(S.settleBig ? 'congrats' : 'good', 99);
     S.screen = 'settle'; S.cam = -250;
   }
   function onFail() {
     S.result = S.run.result; S.settleT = 0;
+    if (S.run.daily && !S.run.practice) recordDaily(S.run, { score: 0, depth: S.result.depth, sets: S.run.sets, gems: S.run.bag.length, ok: false });
     S.screen = 'fail'; G.audio.over(); pyo('sorry', 99);
   }
 
@@ -189,7 +207,7 @@
     if (id === 'resume') { S.paused = false; return; }
     if (id === 'giveup') {
       if (S.giveArm <= 0) { S.giveArm = 2.5; return; }
-      S.giveArm = 0; S.paused = false; store.clearRun();
+      S.giveArm = 0; S.paused = false; if (!S.run.daily) store.clearRun();
       K.giveUp(S.run); onFail(); return;
     }
     if (id === 'again') { if (S.run && S.run.daily) { startDaily(); return; } previewRun(); beginDive(S.run, true); return; }
@@ -325,13 +343,18 @@
     window.addEventListener('pagehide', saveRun);
     window.addEventListener('keydown', onKey);
     requestAnimationFrame(loop);
+    // 허브 「오늘의 버기」 띠에서 #daily 로 오면 오늘의 지층 바로 시작 (캠프의 버튼과 같은 길, 잠금 없음)
+    if (/^#daily$/.test(window.location.hash || '')) {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* 무시 */ }
+      startDaily();
+    }
   }
 
   // 테스트용 (로컬·file:// 에서만)
   var host = (window.location && window.location.hostname) || '';
   if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
     G.debug = {
-      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo,
+      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo, startDaily: startDaily,
       dirs: DIRV
     };
   }

@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.1',
+    version: 'v0.2',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -58,6 +58,24 @@
       onboard: 'buggi2_onboard'
     },
     masterVolume: 0.5,
+
+    // 첫 판 3수 튜토리얼 (v0.2, 회의 #11). buggi2_onboard 가 없을 때 첫 판만, 설정 「튜토리얼 다시 보기」로 다시.
+    // 판 = 맨 아래 줄 빨강(가운데 3칸 빔) + 그 위 줄 파랑(오른쪽 2칸 빔). 조각은 한 번에 하나, 정해진 칸에만 놓인다.
+    //  ① 1칸 빨강 → (2,7)  ② 2칸 빨강 → (3,7) 빨간 줄 지움 → 빛 궤적 + 피해  ③ 2칸 파랑 → (5,6) 파란 줄 → 다음 턴 공격을 막음
+    // 박쥐 HP 는 튜토리얼 판에서만 +hpBonus (①②③ 피해 24+10 으로 쓰러지면 ③의 「막기」를 못 보여 줌 → 6 남김)
+    tutorial: {
+      hpBonus: 12,
+      fire: [0, 1, 5, 6, 7], shield: [0, 1, 2, 3, 4, 7],   // 미리 채울 칸 (x): 7줄 빨강(2·3·4 빔), 6줄 파랑(5·6 빔)
+      steps: [
+        { s: 0, c: 1, x: 2, y: 7, text: '조각을 끌어 놓아요' },
+        { s: 1, c: 1, x: 3, y: 7, text: '빨간 줄을 채워요!' },
+        { s: 1, c: 2, x: 5, y: 6, text: '방패 줄로 막아요' }
+      ],
+      done: '잘했어요! 계속해요', trailSec: 0.35, fingerSec: 0.4
+    },
+    // 줄 색 범례 칩 (v0.2): 공격·방어·회복. 지울 때 0.25초 1→1.18→1
+    legend: { atk: '#FF6B5A', def: '#5AB8FF', heal: '#7BE08A', line: '#FFF4E0', popSec: 0.25 },
+    hintColor: '#FFB547', warnLine: '#FF5A6E',
 
     palette: {
       night: '#141A33', shade: '#2B3A6B', lantern: '#FFB547', danger: '#FF4F5E', paper: '#F2E8D5', ink: '#10151C',

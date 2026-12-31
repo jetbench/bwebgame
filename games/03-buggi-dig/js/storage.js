@@ -78,6 +78,8 @@
       } catch (e) { /* 빈 기록 */ }
       return { date: date, plays: 0, best: null };
     },
+    /** 저장된 오늘의 지층 날짜 (없으면 null) */
+    getDailyDate: function () { try { var o = JSON.parse(rawGet(K.daily) || 'null'); return o && typeof o.date === 'string' ? o.date : null; } catch (e) { return null; } },
     setDaily: function (d) { try { return rawSet(K.daily, JSON.stringify(d)); } catch (e) { return false; } },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
     setOnboarded: function () { return rawSet(K.onboard, '1'); }
