@@ -24,7 +24,7 @@
   function slotName(k) { return k === 'off' ? C.gear.offName[S().cls] : C.gear.slotName[k]; }
 
   // ---------- 능력 비교 ----------
-  var CMPK = ['atk', 'def', 'hp', 'mp', 'spd', 'aspd', 'evade', 'skDmg', 'cdr', 'crit', 'hpReg', 'gold'];
+  var CMPK = ['atk', 'def', 'hp', 'mp', 'spd', 'aspd', 'evade', 'skDmg', 'cdr', 'crit', 'hpReg', 'gold', 'boomR', 'chainN', 'blinkCd'];
   var CMPN = { atk: '공격', def: '방어', hp: '체력', mp: '마나', spd: '걷기', aspd: '공속', evade: '피하기' };
   function statName(k) { return CMPN[k] || C.gear.affix[k].name; }
   function fmtV(k, v) { var A = C.gear.affix[k]; return (A && A.pct) || k === 'aspd' || k === 'evade' ? Math.round(v * 1000) / 10 + '%' : k === 'hpReg' ? (Math.round(v * 10) / 10) + '' : Math.round(v) + ''; }
@@ -126,6 +126,11 @@
     h += '<div class="pw">전투력 <b>' + K.power(s) + '</b></div><div class="tabs2"><button data-ctab="stat" class="' + (ctab === 'stat' ? 'on' : '') + '">능력치</button><button data-ctab="rec" class="' + (ctab === 'rec' ? 'on' : '') + '">기록</button></div>';
     var rows = ctab === 'stat' ? [['공격', st.atk], ['방어', st.def], ['체력', st.hp], ['마나', st.mp], ['공격 간격', st.aspd.toFixed(2) + '초'], ['걷기', Math.round(st.spd)], ['피하기', pc(st.evade)], ['치명타', pc(C.crit + (st.crit || 0))], ['스킬 위력', '+' + pc(st.skDmg || 0)], ['대기시간 줄임', pc(st.cdr || 0)], ['초당 체력 회복', st.hpRegen.toFixed(1)], ['골드 더 얻기', '+' + pc(st.gold || 0)]] :
       [['처치', s.stats.kills], ['대장', s.stats.bossKills], ['던전 클리어', s.stats.dgClear + ' / ' + s.stats.dgTry], ['「' + C.dungeon.ch.name + '」 최고', s.stats.chBest ? K.fmtT(s.stats.chBest) : '—'], ['최고 강화', '+' + K.bestEnh(s)], ['쓰러짐', s.stats.deaths], ['노는 시간', Math.round(s.stats.playSec / 60) + '분']];
+    if (ctab === 'stat') {   // v0.4 세팅 요약: 어떤 스킬이 얼마나 커졌나
+      var bl = []; if (st.boomR) bl.push('광역 범위 +' + pc(st.boomR)); if (st.chainN) bl.push('연쇄 +' + st.chainN); if (st.blinkCd) bl.push(C.dodge[s.cls].name + ' 대기 −' + pc(st.blinkCd)); if (st.skDmg) bl.push('스킬 위력 +' + pc(st.skDmg)); if (st.cdr) bl.push('대기 −' + pc(st.cdr));
+      var A = C.alert[(s.alert || 1) - 1];
+      rows = rows.concat([['세팅', bl.length ? bl.join(' · ') : '아직 없음'], ['격리 경보', '<span style="color:' + A.col + '">' + A.name + '</span>'], ['인장석', s.sigils || 0]]);
+    }
     h += '<div class="stab">' + rows.map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>'; }).join('') + '</div></div>';
     dockL.innerHTML = h; dockL.classList.remove('hidden');
   }

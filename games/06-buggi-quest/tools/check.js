@@ -217,7 +217,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
       var d1 = await page.evaluate(function () { var p = G.debug.W().p; return { x: p.x, y: p.y, cd: p.dgCd }; });
       best = Math.max(best, Math.hypot(d1.x - d0.x, d1.y - d0.y)); dcd = d1.cd;
     }
-    check(cls3 + ' 이동기: 80px 넘게 움직이고 쿨 4~6초', best > 80 && dcd > 3, Math.round(best) + 'px');
+    check(cls3 + ' 이동기: 80px 넘게 움직이고 쿨 ' + (cls3 === 'mage' ? '1~2초 (순간이동)' : '4~6초'), best > 80 && dcd > (cls3 === 'mage' ? 0.8 : 3), Math.round(best) + 'px · 쿨 ' + dcd.toFixed(1));
   }
   await page.evaluate(function () { G.debug.region(0); var W = G.debug.W(); W.chunks = {}; }); await page.waitForTimeout(1200);
   var feel = await page.evaluate(function () {
@@ -575,6 +575,74 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.evaluate(function () { G.debug.close(); G.debug.open('char'); }); await page.waitForTimeout(250); await shot(page, '29-char-1920');
   await page.evaluate(function () { G.debug.close(); G.debug.open('bag'); }); await page.waitForTimeout(250); await shot(page, '30-bag-full');
   await page.evaluate(function () { G.debug.close(); G.debug.region(1); }); await page.waitForTimeout(1800); await shot(page, '32-field-dark-1920');
+  // ---------- v0.4 다크 판타지 · 격리 경보 · 마법사 순간이동 + 먹불 번짐 · 부드러운 화면 ----------
+  var v4 = await page.evaluate(function () {
+    var K = G.core, C = G.CONFIG, out = {};
+    G.debug.close(); G.debug.start('mage'); G.debug.region(0); G.debug.lv(26);
+    var S = G.debug.S(), W = G.debug.W(), p = W.p;
+    out.max = K.alertMax(S); var n1 = 0; K.setAlert(S, W, 5); out.al = S.alert; out.reset = Object.keys(W.chunks).length === 0;
+    // 순간이동: 커서 쪽으로, 마나 씀, 짧은 쿨
+    W.mobs.length = 0; p.dgCd = 0; p.mp = 100; var x0 = p.x, y0 = p.y, ev = [];
+    K.step(S, W, C.step, { mx: 0, my: 0, dodge: true, aim: { x: p.x, y: p.y - 400 } }); ev = W.ev.map(function (e) { return e.k; });
+    out.blink = { dy: Math.round(p.y - y0), dx: Math.round(p.x - x0), mp: 100 - Math.round(p.mp), cd: +p.dgCd.toFixed(2), ev: ev.indexOf('dodge') >= 0 };
+    // 먹불 번짐: 마법사가 잡으면 옆으로 연쇄 폭발
+    out.chain = (function () {
+      var mobs0 = W.mobs.length; K.step(S, W, C.step, { mx: 0, my: 0 });
+      W.mobs.length = 0; W.chunks = {}; for (var t = 0; t < 30; t++) K.step(S, W, C.step, { mx: 0, my: 0 });
+      var near = W.mobs.filter(function (o) { return !o.boss; }).slice(0, 10); near.forEach(function (o, i) { o.x = p.x + 90 + (i % 5) * 26; o.y = p.y + Math.floor(i / 5) * 24; o.hp = Math.min(o.hp, 1); o.st = 'idle'; o.aggro = false; });
+      var booms = 0, kills = 0, s0 = S.stats.kills; K.hitMob(S, W, near[0], 99999, {});
+      for (var t2 = 0; t2 < 30; t2++) { K.step(S, W, C.step, { mx: 0, my: 0 }); W.ev.forEach(function (e) { if (e.k === 'chainBoom') booms++; }); }
+      return { booms: booms, kills: S.stats.kills - s0, n: near.length };
+    })();
+    // 경보 단계: 몬스터 체력·보상 배수 · 수 (청크 다시 깔기)
+    var cnt = function (al) { K.setAlert(S, W, al); W.mobs.length = 0; W.chunks = {}; for (var q = 0; q < 20; q++) K.step(S, W, C.step, { mx: 0, my: 0 }); var hp = 0, n = 0; W.mobs.forEach(function (o) { if (!o.boss) { n++; hp += o.max / K.MD(o.type).hp; } }); return { n: n, hpX: +(hp / Math.max(1, n)).toFixed(2) }; };
+    out.t1 = cnt(1); out.t5 = cnt(5);
+    // 줍기 거르기 · 인장석 다시 굴리기 · 저장 왕복
+    S.hideCommon = true; S.sigils = 2; var it = S.gear.w; it.af = [['crit', 0.02]]; var ok = K.reroll(S, it, Math.random); out.reroll = { ok: ok, left: S.sigils, lines: it.af.length };
+    var S2 = K.validate(JSON.parse(JSON.stringify(S))); out.save = { al: S2.alert, sg: S2.sigils, hc: S2.hideCommon };
+    out.affix = ['boomR', 'chainN', 'blinkCd'].every(function (k) { return !!C.gear.affix[k]; }); var st = K.stats(S); out.statKeys = 'boomR' in st && 'chainN' in st && 'blinkCd' in st;
+    out.names = [C.ult.knight.name, C.ult.mage.name, C.ult.fairy.name, C.dodge.mage.name].join(',');
+    out.dark = Object.keys(C.mobs).map(function (k) { return C.mobs[k].name; }).join(',');
+    return out;
+  });
+  check('격리 경보 1~5: Lv26 = 5단계 열림 · 바꾸면 들판 무리 새로 깔림', v4.max === 5 && v4.al === 5 && v4.reset, JSON.stringify({ max: v4.max, al: v4.al, reset: v4.reset }));
+  check('격리 경보: 5단계 = 몬스터 더 많고(×1.5 이상) 체력 ×3', v4.t5.n >= v4.t1.n * 1.5 && v4.t5.hpX > 2.8 && v4.t1.hpX < 1.2, JSON.stringify([v4.t1, v4.t5]));
+  check('마법사 그림자 도약: 커서 쪽으로 순간이동 · 마나 7 · 쿨 1.4초', v4.blink.dy < -150 && Math.abs(v4.blink.dx) < 30 && v4.blink.mp === 7 && v4.blink.cd > 1.2 && v4.blink.cd < 1.6 && v4.blink.ev, JSON.stringify(v4.blink));
+  check('먹불 번짐: 한 마리를 잡으면 곁의 무리가 연쇄로 터짐', v4.chain.booms >= 3 && v4.chain.kills >= 5, JSON.stringify(v4.chain));
+  check('인장석 옵션 다시 굴리기 · 흔한 장비 거르기 · 경보 단계 저장 왕복', v4.reroll.ok && v4.reroll.left === 1 && v4.reroll.lines === 1 && v4.save.al === 5 && v4.save.sg === 1 && v4.save.hc === true, JSON.stringify([v4.reroll, v4.save]));
+  check('세팅 옵션: 광역 범위 · 연쇄 + · 이동기 대기 (능력치까지)', v4.affix && v4.statKeys);
+  check('이름: 귀여운 이름 없음 (궁극기·몬스터)', !/별가르기|은하|숲바람|도토리|버섯|토끼|펭귄|여우|두더지|거북|게\b|선인장|솜뭉치/.test(v4.names + v4.dark), v4.names);
+  // 1920×1080 무리 사냥 프레임 (마법사 · 격리 경보 5 · 몹 60마리): 평균 · 1% 낮은 · 가장 긴 프레임
+  await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); G.debug.close(); G.core.setAlert(S, W, 5); W.mobs.length = 0; W.chunks = {}; S.pots.hp = 99; });
+  await page.waitForTimeout(1200);
+  var hf = await page.evaluate(function () { return new Promise(function (ok) {
+    var W = G.debug.W(), p = W.p, n = 0; W.mobs.forEach(function (o, i) { if (o.boss || n >= 60) return; var a = i * 2.39996, r = 120 + (i % 9) * 30; o.x = p.x + Math.cos(a) * r * 1.4; o.y = p.y + Math.sin(a) * r * 0.85; o.st = 'chase'; o.aggro = true; n++; });
+    var a2 = [], l = performance.now(), t0 = l;
+    (function f() { var now = performance.now(); a2.push(now - l); l = now; W.p.hp = Math.max(W.p.hp, 9999); if (now - t0 < 4000) requestAnimationFrame(f); else { a2 = a2.slice(20); var srt = a2.slice().sort(function (x, y) { return y - x; }), k = Math.max(1, Math.floor(a2.length / 100)), w = srt.slice(0, k).reduce(function (s, v) { return s + v; }, 0) / k; ok({ mobs: n, avg: +(a2.length / a2.reduce(function (s, v) { return s + v; }, 0) * 1000).toFixed(1), low1: +(1000 / w).toFixed(1), maxMs: +srt[0].toFixed(1), parts: G.render.fx.parts.length }); } })();
+  }); });
+  check('1920×1080 몹 60마리 무리: 평균 45fps 이상 (헤드리스) · 가장 긴 프레임 100ms 밑', hf.mobs >= 40 && hf.avg >= 45 && hf.maxMs < 100, JSON.stringify(hf));
+  await shot(page, '40-horde-1920');
+  // 지역 6곳 1920×1080 (색조·안개·땅 소품)
+  for (var r6 = 0; r6 < 6; r6++) {
+    await page.evaluate(function (i) { var W = G.debug.W(); G.core.setAlert(G.debug.S(), W, 1); G.debug.region(i); W.chunks = {}; }, r6);
+    await page.waitForTimeout(r6 === 3 ? 1600 : 1100); await shot(page, '41-region-1920-' + ['meadow', 'forest', 'desert', 'cave', 'ice', 'volcano'][r6]);
+  }
+  // 직업 3 · 몬스터 · 정예/대장 그림 (1920×1080 한 장씩)
+  for (var pv = 0; pv < 3; pv++) {
+    await page.evaluate(function (what) {
+      var c = document.getElementById('v4prev'); if (!c) { c = document.createElement('canvas'); c.id = 'v4prev'; c.width = 1920; c.height = 1080; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; document.body.appendChild(c); }
+      var g = c.getContext('2d'), C = G.CONFIG, A = G.art; g.fillStyle = '#1A1820'; g.fillRect(0, 0, 1920, 1080); g.font = '20px sans-serif'; g.fillStyle = '#CFC8D8';
+      if (what === 'heroes') {
+        var cls = ['knight', 'mage', 'fairy'], st = [{ t: 0.3 }, { t: 0.5, walk: true }, { t: 0.2, atk: 0.2 }, { t: 0.2, atk: 0.6 }, { t: 0.4, cast: 0.5 }], K = G.core, r = function () { return 0.5; };
+        cls.forEach(function (k, i) { g.fillText(C.classes[k].name, 40, 140 + i * 340); st.forEach(function (s, j) { G.heroes.draw(g, k, 260 + j * 270, 300 + i * 340, s, 3); }); var S = K.newChar(k, 1); G.heroes.draw(g, k, 1700, 300 + i * 340, { t: 0.3, gear: { w: K.newItem(S, 'w', 5, 3, r), a: K.newItem(S, 'a', 5, 3, r), helm: K.newItem(S, 'helm', 4, 2, r), cape: K.newItem(S, 'cape', 3, 2, r), off: K.newItem(S, 'off', 3, 2, r) } }, 3); });
+      } else {
+        var boss = what === 'boss', types = Object.keys(C.mobs).filter(function (k) { return !!C.mobs[k].boss === boss; }), cols = boss ? 3 : 6;
+        types.forEach(function (ty, i) { var sp = A.mobSprite(ty), sc = boss ? 1.9 : 2.6, x = (boss ? 320 : 170) + (i % cols) * (boss ? 640 : 316), y = (boss ? 470 : 300) + Math.floor(i / cols) * (boss ? 500 : 255); g.drawImage(sp.cv, x - sp.ax * sc, y - sp.ay * sc, sp.w * sc, sp.h * sc); g.fillStyle = '#CFC8D8'; g.fillText(C.mobs[ty].name, x - 70, y + 34); });
+      }
+    }, ['heroes', 'mobs', 'boss'][pv]);
+    await page.waitForTimeout(150); await shot(page, ['42-classes-1920', '43-monsters-1920', '44-elites-bosses-1920'][pv]);
+  }
+  await page.evaluate(function () { var c = document.getElementById('v4prev'); if (c) c.remove(); });
   var mctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), mp2 = await mctx.newPage();
   await mp2.goto(GAME, { waitUntil: 'load' }); await mp2.waitForTimeout(500);
   var pcOnly = await mp2.evaluate(function () { var e = document.getElementById('pcOnly'); return !e.classList.contains('hidden') && /PC에서 플레이/.test(e.textContent); });
@@ -583,7 +651,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // 허브 카드 6장 (5번 그대로)
   await page.goto('file:///' + ROOT.replace(/\\/g, '/') + '/index.html', { waitUntil: 'load' }); await page.waitForTimeout(600);
   var cards = await page.evaluate(function () { return { n: document.querySelectorAll('.card').length, t: Array.prototype.map.call(document.querySelectorAll('.card'), function (c) { return c.textContent.replace(/\s+/g, ' ').slice(0, 40); }) }; });
-  check('허브 카드 6장 (5번 블록 직소 포함)', cards.n === 6 && cards.t.some(function (s) { return /블록 직소/.test(s); }) && cards.t.some(function (s) { return /모험단/.test(s); }), cards.n + ' ' + cards.t.join(' | '));
+  check('허브 카드 6장 이상 (5번 블록 직소 포함)', cards.n >= 6 && cards.t.some(function (s) { return /블록 직소/.test(s); }) && cards.t.some(function (s) { return /모험단/.test(s); }), cards.n + ' ' + cards.t.join(' | '));
   await shot(page, '18-hub');
   check('콘솔 에러 0', errs.length === 0, errs.slice(0, 5).join(' | '));
   await browser.close();
