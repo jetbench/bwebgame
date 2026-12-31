@@ -1,0 +1,204 @@
+/* 6번 자동 확인 (Playwright, file://, 375×667 헤드리스 Chromium). 준비물은 tools/smoke.js 와 같음 (PW_CORE, CHROME).
+ * 실행: node games/06-buggi-quest/tools/check.js [--shots docs/buggi-quest-shots] [--url https://.../games/06-buggi-quest/]
+ *  - 첫 화면 → 직업 고르기 → 직업 3종 시작 (콘솔 에러 0)
+ *  - 사냥 20초 (자동 공격으로 몬스터를 잡음) · 60fps 측정 (requestAnimationFrame 간격)
+ *  - 레벨업 연출 · 5레벨 스킬 2택1 · 쉼터(상점·강화·가방) · 강화 성공/실패 창 · 전체 지도(안개) · 지역 6곳 걸어서 가 보기(순간이동 없이 BFS 길)
+ *  - 375px 가로 잘림 없음 (DOM 층이 화면 안), 게임랜드 버튼 44px
+ *  - 운영 주소(--url)에서는 G.debug 가 없어야 함 */
+'use strict';
+var path = require('path'), fs = require('fs');
+function loadPw() { var t = [process.env.PW_CORE, 'playwright-core', 'playwright'].filter(Boolean); for (var i = 0; i < t.length; i++) { try { return require(t[i]); } catch (e) { /* 다음 */ } } console.error('playwright-core 없음 (PW_CORE)'); process.exit(2); }
+function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  var base = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
+  try { var ds = fs.readdirSync(base).filter(function (d) { return /^chromium-\d+$/.test(d); }).sort().reverse(); for (var i = 0; i < ds.length; i++) { var p = path.join(base, ds[i], 'chrome-win64', 'chrome.exe'); if (fs.existsSync(p)) return p; } } catch (e) { /* 없음 */ }
+  return undefined;
+}
+var args = process.argv.slice(2);
+function arg(k, d) { var i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; }
+var ROOT = path.resolve(__dirname, '..', '..', '..'), SHOTS = arg('--shots', null), URL = arg('--url', null);
+var GAME = URL || 'file:///' + ROOT.replace(/\\/g, '/') + '/games/06-buggi-quest/index.html';
+var results = [];
+function check(name, ok, info) { results.push([name, !!ok]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
+async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOTS), { recursive: true }); await page.screenshot({ path: path.resolve(ROOT, SHOTS, n + '.png') }); } }
+
+(async function () {
+  var pw = loadPw();
+  var browser = await pw.chromium.launch({ executablePath: findChrome(), headless: true });
+  var ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  var page = await ctx.newPage(), errs = [];
+  page.on('console', function (m) { if (m.type() === 'error') errs.push(m.text()); });
+  page.on('pageerror', function (e) { errs.push('pageerror: ' + e.message); });
+  var res = await page.goto(GAME, { waitUntil: 'load' });
+  await page.waitForTimeout(900);
+  check('열림', !res || res.status() === 0 || res.status() === 200, 'status ' + (res ? res.status() : 0));
+  if (URL) {
+    var dbg = await page.evaluate(function () { return typeof window.G.debug; });
+    check('운영 주소에서 G.debug 없음', dbg === 'undefined', dbg);
+    check('콘솔 에러 0', errs.length === 0, errs.join(' | '));
+    await shot(page, 'live-title');
+    await browser.close(); process.exit(results.every(function (r) { return r[1]; }) ? 0 : 1);
+  }
+  await shot(page, '00-title');
+  var home = await page.evaluate(function () { var r = document.getElementById('homeT').getBoundingClientRect(); return { w: r.width, h: r.height, x: r.left, y: r.top }; });
+  check('게임랜드 버튼 44px 이상', home.h >= 44 && home.w >= 96, JSON.stringify(home));
+  await page.click('#bNew'); await page.waitForTimeout(500);
+  await shot(page, '01-class-select');
+  var over = await page.evaluate(function () { var u = document.getElementById('ui').getBoundingClientRect(); return { l: u.left, r: u.right, w: window.innerWidth, sw: document.documentElement.scrollWidth }; });
+  check('375px 잘림 없음', over.l >= -1 && over.r <= over.w + 1 && over.sw <= over.w + 1, JSON.stringify(over));
+  var classes = ['knight', 'mage', 'fairy'];
+  for (var ci = 0; ci < classes.length; ci++) {
+    var cls = classes[ci];
+    await page.evaluate(function (c) { G.debug.start(c); }, cls);
+    await page.waitForTimeout(300);
+    // 초원으로 조금 걸어 나가 사냥 (손 떼면 자동) — 20초
+    await page.evaluate(function () { G.debug.tp(78, 118); });
+    var k0 = await page.evaluate(function () { return G.debug.S().stats.kills; });
+    for (var w = 0; w < (ci === 0 ? 30 : 15); w++) { await page.evaluate(function () { G.debug.seek(); }); await page.waitForTimeout(600); }   // 사람처럼 가까운 몬스터 쪽으로 걸어감
+    var k1 = await page.evaluate(function () { return G.debug.S().stats.kills; });
+    check(cls + ': 자동 공격으로 몬스터를 잡음', k1 > k0, (k1 - k0) + '마리');
+    if (ci === 0) {
+      var fps = await page.evaluate(function () { return new Promise(function (ok) { setTimeout(function () { var n = 0, t0 = performance.now(); (function f() { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else ok(n / ((performance.now() - t0) / 1000)); })(); }, 1000); }); });
+      check('프레임 (헤드리스 기준 55fps 이상)', fps >= 55, fps.toFixed(1) + 'fps');
+      await shot(page, '02-hunting');
+    }
+    if (ci === 1) await shot(page, '02b-hunting-mage');
+    if (ci === 2) await shot(page, '02c-hunting-fairy');
+  }
+  // 레벨업 연출
+  await page.evaluate(function () { G.debug.start('knight'); G.debug.tp(80, 128); });
+  await page.waitForTimeout(400);
+  await page.evaluate(function () { G.debug.lv(4); var S = G.debug.S(); S.exp = G.CONFIG.expNeed(4) - 1; G.core.addExp(S, G.debug.W(), 2); });
+  // addExp 는 W.ev 에 넣는데 step 이 지우므로 연출만 직접
+  await page.evaluate(function () { G.debug.lvupFx(); });
+  await page.waitForTimeout(350);
+  await shot(page, '03-levelup');
+  await page.waitForTimeout(1500);
+  await page.evaluate(function () { G.debug.open('pick'); });
+  await page.waitForTimeout(300);
+  var mk = await page.evaluate(function () { return G.debug.modal(); });
+  check('5레벨 스킬 2택1 창', mk === 'pick', mk);
+  await shot(page, '04-skill-pick');
+  await page.click('.pick button');
+  var sl = await page.evaluate(function () { return G.core.slots(G.debug.S()).length; });
+  check('스킬 2개가 됨', sl === 2, String(sl));
+  // 쉼터 → 강화
+  await page.evaluate(function () { G.debug.camp(1); G.debug.give(2000, 30); });
+  await page.waitForTimeout(500);
+  var act = await page.evaluate(function () { return !document.getElementById('bAct').classList.contains('hidden'); });
+  check('쉼터 가까이에서 버튼', act);
+  await page.evaluate(function () { G.debug.open('camp', 'forge'); });
+  await page.waitForTimeout(300);
+  await shot(page, '05-forge');
+  await page.click('[data-a=enh]'); await page.waitForTimeout(1500);
+  await shot(page, '06-enhance-result');
+  var e1 = await page.evaluate(function () { return G.debug.S().gear.w.enh; });
+  check('강화 +1 (안전 구간)', e1 === 1, '+' + e1);
+  await page.evaluate(function () { G.debug.close(); var S = G.debug.S(); S.gear.w.enh = 6; G.debug.enh('w', 0.99); });
+  await page.waitForTimeout(300);
+  var e2 = await page.evaluate(function () { return G.debug.S().gear.w.enh; });
+  check('+7 실패 → +5 (한 단계만, 사라지지 않음)', e2 === 5, '+' + e2);
+  await shot(page, '07-enhance-fail');
+  await page.evaluate(function () { G.debug.close(); G.debug.open('camp', 'shop'); });
+  await page.waitForTimeout(200); await shot(page, '08-shop');
+  await page.evaluate(function () { G.debug.close(); });
+  // 지역 6곳: 걸어서 이어짐 (실제 이동 코드로 BFS 길을 따라 화산까지) — 빠른 확인은 순간 이동 대신 world-check.js 가 BFS 로 함. 여기선 화면만
+  var regions = ['meadow', 'forest', 'desert', 'cave', 'ice', 'volcano'];
+  for (var ri = 0; ri < 6; ri++) {
+    await page.evaluate(function (i) { G.debug.region(i); G.debug.lv(G.CONFIG.regions[i].lv[0]); }, ri);
+    await page.waitForTimeout(ri === 3 ? 1600 : 900);
+    await shot(page, '10-region-' + regions[ri]);
+  }
+  var fps2 = await page.evaluate(function () { return new Promise(function (ok) { setTimeout(function () { var n = 0, t0 = performance.now(); (function f() { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else ok(n / ((performance.now() - t0) / 1000)); })(); }, 1000); }); });
+  check('화산 프레임 55fps 이상', fps2 >= 55, fps2.toFixed(1) + 'fps');
+  await page.evaluate(function () { G.debug.open('map'); });
+  await page.waitForTimeout(300); await shot(page, '11-worldmap');
+  await page.evaluate(function () { G.debug.close(); G.debug.camp(0); });
+  await page.waitForTimeout(400);
+  await page.evaluate(function () { G.debug.tp(95, 142); });
+  await page.waitForTimeout(500);
+  await page.evaluate(function () { G.debug.open('stone'); });
+  await page.waitForTimeout(200); await shot(page, '12-daily');
+  await page.click('[data-a=go]'); await page.waitForTimeout(3000);
+  await shot(page, '13-daily-fight');
+  await page.evaluate(function () { G.debug.open('pause'); }); await page.waitForTimeout(200); await shot(page, '14-pause');
+  await page.evaluate(function () { G.debug.close(); G.debug.open('share'); }); await page.waitForTimeout(200); await shot(page, '15-share');
+  var saved = await page.evaluate(function () { G.debug.close(); return !!localStorage.getItem('buggi6_save'); });
+  check('저장 키 buggi6_save', saved);
+  var keys = await page.evaluate(function () { return Object.keys(localStorage).filter(function (k) { return !/^buggi6_/.test(k); }); });
+  check('다른 게임 키 안 씀', keys.length === 0, keys.join(','));
+  // ---- 회의 #15 ⑤ HUD 배치 (논리 좌표 360×640) ----
+  await page.evaluate(function () { G.debug.close(); G.debug.start('mage'); G.debug.lv(10); var S = G.debug.S(); S.picks = [G.core.pickOptions(S, 0)[0], G.core.pickOptions(S, 1)[0]]; G.debug.close(); G.debug.lv(10); G.debug.tp(78, 118); });
+  await page.waitForTimeout(500);
+  var lay = await page.evaluate(function () {
+    function box(el) { var r = el.getBoundingClientRect(), u = document.getElementById('ui').getBoundingClientRect(), k = u.width / 360; return { l: (r.left - u.left) / k, t: (r.top - u.top) / k, r: (r.right - u.left) / k, b: (r.bottom - u.top) / k }; }
+    var st = box(document.querySelector('#hud .stat')), mp = box(document.getElementById('bMap')), sk = [0, 1, 2].map(function (i) { return box(document.getElementById('sk' + i)); });
+    var nm = [0, 1, 2].map(function (i) { return box(document.querySelector('#sk' + i + ' .nm')); });
+    var gaps = [];
+    for (var i = 0; i < 3; i++) for (var j = i + 1; j < 3; j++) {
+      var a = sk[i], b = sk[j], ra = (a.r - a.l) / 2, rb = (b.r - b.l) / 2, d = Math.hypot((a.l + a.r) / 2 - (b.l + b.r) / 2, (a.t + a.b) / 2 - (b.t + b.b) / 2);
+      gaps.push(Math.round(d - ra - rb));
+    }
+    var nmOver = 0; nm.forEach(function (n, i) { sk.forEach(function (c, j) { if (i !== j && n.l < c.r && n.r > c.l && n.t < c.b && n.b > c.t) nmOver++; }); if (n.t < sk[i].b - 1) nmOver++; });
+    var fs = getComputedStyle(document.querySelector('#sk0 .nm')).fontSize;
+    return { hudGap: Math.round(mp.l - st.r), gaps: gaps, nmOver: nmOver, fs: fs, goal: document.getElementById('goal').textContent };
+  });
+  check('HP/MP 상자가 지도 버튼 앞 12px 에서 끝남', lay.hudGap >= 12, lay.hudGap + 'px');
+  check('스킬 원 사이 12px 이상', Math.min.apply(null, lay.gaps) >= 12, lay.gaps.join(','));
+  check('스킬 이름은 원 아래 바깥 13px, 겹침 없음', lay.fs === '13px' && lay.nmOver === 0, lay.fs + ' 겹침 ' + lay.nmOver);
+  check('다음 목표 한 줄', lay.goal.length > 3, lay.goal);
+  await shot(page, '16-hud-skills');
+  // ---- 회의 #15 ⑦ 저장 복원: 탭 숨김 · 새로고침 · 게임랜드 버튼 뒤 레벨·장비·위치 ----
+  await page.evaluate(function () { var S = G.debug.S(); S.gear.w.enh = 4; S.gear.a.enh = 2; G.debug.tp(77, 121); });   // 걸을 수 있는 초원 칸
+  await page.waitForTimeout(400);
+  var want = await page.evaluate(function () { var W = G.debug.W(); document.dispatchEvent(new Event('visibilitychange')); Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return { lv: G.debug.S().lv, w: G.debug.S().gear.w.enh, a: G.debug.S().gear.a.enh, x: W.p.x, y: W.p.y }; });
+  var afterHide = await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('buggi6_save')); return { lv: o.lv, w: o.gear.w.enh, x: o.pos.x, y: o.pos.y, v: o.v }; });
+  check('탭 숨김 → 바로 저장 (v:1, 레벨·장비·위치)', afterHide.v === 1 && afterHide.lv === want.lv && afterHide.w === want.w && Math.hypot(afterHide.x - want.x, afterHide.y - want.y) < 40, JSON.stringify(afterHide));
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(700);
+  await page.click('#bCont'); await page.waitForTimeout(600);
+  await page.evaluate(function () { G.debug.close(); });
+  var got = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); return { lv: S.lv, w: S.gear.w.enh, a: S.gear.a.enh, x: W.p.x, y: W.p.y }; });
+  check('새로고침 → 이어하기: 레벨·장비·위치 그대로', got.lv === want.lv && got.w === want.w && got.a === want.a && Math.hypot(got.x - want.x, got.y - want.y) < 40, JSON.stringify(got));
+  await page.evaluate(function () { G.debug.open('pause'); }); await page.waitForTimeout(200);
+  await page.click('[data-a=hub]'); await page.waitForTimeout(900);
+  var hubUrl = page.url();
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(600);
+  await page.click('#bCont'); await page.waitForTimeout(600); await page.evaluate(function () { G.debug.close(); });
+  var got2 = await page.evaluate(function () { var S = G.debug.S(), W = G.debug.W(); return { lv: S.lv, w: S.gear.w.enh, x: W.p.x, y: W.p.y }; });
+  check('게임랜드 버튼 → 허브 → 다시 와도 그대로', /index\.html$/.test(hubUrl) && !/06-buggi-quest/.test(hubUrl) && got2.lv === want.lv && got2.w === want.w && Math.hypot(got2.x - want.x, got2.y - want.y) < 40, hubUrl.split('/').slice(-2).join('/') + ' ' + JSON.stringify(got2));
+  // 막힌 칸에 저장된 위치 → 마을 (떠날 때 저장이 덮지 않게, 새 문서가 열릴 때 init 스크립트로 넣음)
+  var blockedSave = await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('buggi6_save')), Wd = G.core.worldData(); for (var i = 0; i < Wd.T.length; i++) if (Wd.T[i] >= 10 && Wd.T[i] < 13) { o.pos = { x: (i % Wd.cols + 0.5) * 32, y: (Math.floor(i / Wd.cols) + 0.5) * 32 }; break; } return JSON.stringify(o); });
+  await page.addInitScript(function (v) { if (!sessionStorage.getItem('t_blk')) { sessionStorage.setItem('t_blk', '1'); localStorage.setItem('buggi6_save', v); } }, blockedSave);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600); await page.click('#bCont'); await page.waitForTimeout(500); await page.evaluate(function () { G.debug.close(); });
+  var inTown = await page.evaluate(function () { var W = G.debug.W(); return G.core.regionAt(W.p.x, W.p.y); });
+  check('막힌 칸 위치로 저장돼 있으면 마을에서 시작', inTown === 6, 'region ' + inTown);
+  // 깨진 JSON → 덮어쓰지 않고 백업 키로
+  await page.addInitScript(function () { if (!sessionStorage.getItem('t_brk')) { sessionStorage.setItem('t_brk', '1'); localStorage.setItem('buggi6_save', '{"cls":"knight","lv":'); localStorage.removeItem('buggi6_save_bak'); } });
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600);
+  var bak = await page.evaluate(function () { return { bak: localStorage.getItem('buggi6_save_bak'), save: localStorage.getItem('buggi6_save'), cont: !document.getElementById('bCont').classList.contains('hidden') }; });
+  check('깨진 저장 → buggi6_save_bak 로 옮김 (지우지 않음)', bak.bak === '{"cls":"knight","lv":' && !bak.save && !bak.cont, JSON.stringify(bak).slice(0, 160));
+  // ?devnow 날짜만
+  await page.goto(GAME + '?devnow=2027-01-01', { waitUntil: 'load' }); await page.waitForTimeout(400);
+  var dn = await page.evaluate(function () { return G.daily.today(); });
+  check('?devnow=날짜만 → 그날 (KST)', dn === '2027-01-01', dn);
+  await page.goto(GAME + '?devnow=2026-12-31T23:59:50', { waitUntil: 'load' }); await page.waitForTimeout(400);
+  var dn2 = await page.evaluate(function () { return new Promise(function (ok) { var a = G.daily.today(); setTimeout(function () { ok([a, G.daily.today()]); }, 10500); }); });
+  check('?devnow 23:59:50 → 10초 뒤 날짜가 바뀜', dn2[0] === '2026-12-31' && dn2[1] === '2027-01-01', dn2.join('→'));
+  // 360×640 에서도 잘림 없음 + HUD
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500);
+  await page.evaluate(function () { G.debug.start('fairy'); G.debug.tp(78, 118); }); await page.waitForTimeout(600);
+  var o360 = await page.evaluate(function () { var u = document.getElementById('ui').getBoundingClientRect(); return { l: u.left, r: u.right, t: u.top, b: u.bottom, w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }; });
+  check('360×640 잘림 없음', o360.l >= -1 && o360.r <= o360.w + 1 && o360.b <= o360.h + 1 && o360.sw <= o360.w + 1, JSON.stringify(o360));
+  await shot(page, '17-360x640');
+  // 허브 카드 6장 (5번 그대로)
+  await page.goto('file:///' + ROOT.replace(/\\/g, '/') + '/index.html', { waitUntil: 'load' }); await page.waitForTimeout(600);
+  var cards = await page.evaluate(function () { return { n: document.querySelectorAll('.card').length, t: Array.prototype.map.call(document.querySelectorAll('.card'), function (c) { return c.textContent.replace(/\s+/g, ' ').slice(0, 40); }) }; });
+  check('허브 카드 6장 (5번 블록 직소 포함)', cards.n === 6 && cards.t.some(function (s) { return /블록 직소/.test(s); }) && cards.t.some(function (s) { return /모험단/.test(s); }), cards.n + ' ' + cards.t.join(' | '));
+  await shot(page, '18-hub');
+  check('콘솔 에러 0', errs.length === 0, errs.slice(0, 5).join(' | '));
+  await browser.close();
+  var fail = results.filter(function (r) { return !r[1]; }).length;
+  console.log(fail ? fail + '개 실패' : '모두 통과 (' + results.length + ')');
+  process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

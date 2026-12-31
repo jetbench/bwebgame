@@ -1,0 +1,78 @@
+{
+ "version": "v0.1",
+ "tries": 10000,
+ "rows": [
+  {
+   "to": 1,
+   "shown": 100,
+   "real": 100,
+   "failTo": null,
+   "ok": true
+  },
+  {
+   "to": 2,
+   "shown": 100,
+   "real": 100,
+   "failTo": null,
+   "ok": true
+  },
+  {
+   "to": 3,
+   "shown": 100,
+   "real": 100,
+   "failTo": null,
+   "ok": true
+  },
+  {
+   "to": 4,
+   "shown": 80,
+   "real": 79.91,
+   "failTo": 3,
+   "ok": true
+  },
+  {
+   "to": 5,
+   "shown": 70,
+   "real": 70.35,
+   "failTo": 3,
+   "ok": true
+  },
+  {
+   "to": 6,
+   "shown": 60,
+   "real": 59.77,
+   "failTo": 4,
+   "ok": true
+  },
+  {
+   "to": 7,
+   "shown": 50,
+   "real": 50.11,
+   "failTo": 5,
+   "ok": true
+  },
+  {
+   "to": 8,
+   "shown": 40,
+   "real": 40.25,
+   "failTo": 6,
+   "ok": true
+  },
+  {
+   "to": 9,
+   "shown": 30,
+   "real": 29.67,
+   "failTo": 7,
+   "ok": true
+  },
+  {
+   "to": 10,
+   "shown": 20,
+   "real": 20.46,
+   "failTo": 8,
+   "ok": true
+  }
+ ],
+ "blocked": true,
+ "ok": true
+}
