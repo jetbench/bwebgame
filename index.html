@@ -94,7 +94,7 @@
 
   /* 「오늘의 버기」 띠: 1번 오늘의 비행 · 3번 오늘의 지층 했음/안 했음 + 오늘 기록 (각 게임 저장을 읽기만)
    * v0.2.1(회의 #12): 머리글 한 줄 + 아래 줄(두 칸 + 복사). 375px 에서 제목 14px·안내 12px 가 한 줄로 다 보이게 */
-  .today { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px 8px; margin: 4px 0 16px; padding: 6px 8px 8px;
+  .today { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px 8px; margin: 4px 0 16px; padding: 6px 8px 8px;
     background: rgba(255,246,229,.86); border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 4px 0 rgba(16,21,28,.85); }
   .today .hd { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
   .today .lbl { font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; padding-left: 2px; }
@@ -118,7 +118,19 @@
   .today-box div { background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; padding: 14px; width: min(340px, 100%); font-weight: 800; font-size: 14px; color: var(--ink); }
   .today-box textarea { width: 100%; height: 96px; margin: 8px 0; font: 700 14px var(--font); border: 2px solid var(--ink); border-radius: 10px; padding: 8px; background: #fff; color: var(--ink); resize: none; }
   .today-box button { width: 100%; min-height: 44px; border: 2px solid var(--ink); border-radius: 12px; background: var(--buggi); font: 900 15px var(--font); color: var(--ink); }
-  @media (max-width: 400px) { .today { gap: 5px 6px; padding: 5px 6px 7px; } .today a.dly { padding: 4px 6px; } }
+  /* v0.2.5 (회의 #16): 5번 칸 추가 → 3칸 + 복사. 400px 이하는 3칸 한 줄 + 복사 버튼을 머리글로, 제목은 짧게(🛩️ 비행 · ⛏️ 지층 · 🧩 그림) */
+  .today .hd .rt { display: flex; align-items: center; gap: 6px; }
+  .today button.cp.hdcp { display: none; width: auto; min-height: 34px; padding: 0 10px; border-radius: 999px; font-size: 12px; box-shadow: 0 2px 0 var(--ink); }
+  .today .t .sm { display: none; }
+  @media (max-width: 520px) {
+    .today { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 5px; padding: 5px 6px 7px; }
+    .today a.dly { padding: 4px 5px; }
+    .today button.cp.rowcp { display: none; }
+    .today button.cp.hdcp { display: inline-block; }
+    .today .t .lg { display: none; }
+    .today .t .sm { display: inline; }
+  }
+  @media (max-width: 340px) { .today { padding: 5px 5px 7px; gap: 5px 4px; } .today a.dly { padding: 4px 4px; } .today .t { font-size: 13px; } .today .s { font-size: 11px; padding: 1px 5px; } }
 
   /* 1/1 하루 새해 허브 (회의 #12, KST 2027-01-01 만, body.ny). 흔들림 없음 */
   body.ny header.hero { background: linear-gradient(160deg, #FFF6E5 0%, #FFE3B8 100%); }
@@ -193,6 +205,7 @@
  *   1/1(KST) 하루 새해 허브: body.ny (배지·문구·표하슬핑·꽃가루 1회). 1/1~1/7 도장판 body.nyweek.
  *   허브 자기 키(게임 키 아님): buggi_hub_fx ('off' = 꽃가루 끔), buggi_hub_stamp (새해 도장 날짜 목록).
  *   v0.2.4 (회의 #14): 소급 도장(게임 기록의 시작 날짜 칸), 지켜주기 1장(계산만, 저장 키 없음), 7칸 다 차면 표하슬핑 축하.
+ *   v0.2.5 (회의 #16): 5번 buggi5_daily(done === true 만 ✓·도장, date 로 소급) · buggi5_run_daily(오늘 공식 판 이어하기)도 읽음. 3칸 + 복사.
  * 개발용 (file://·localhost·127.0.0.1 에서만): ?devnow=YYYY-MM-DD[THH:MM] (KST) → 그 시각부터 흐름. 게임 링크에도 그대로 넘김. */
 (function () {
   'use strict';
@@ -231,20 +244,28 @@
     }
     // v0.2.3 (회의 #13): 3번도 1번처럼 판이 끝나야(best) 「했음」·도장. 시작만 한 판(plays>0, 기록 없음)은 이어하기/안 했음
     if (!s3.done && br && br.daily === d && (br.turn | 0) > 0) s3 = { done: false, mid: true };   // 첫 판이 끊김 → 이어하기
-    return { date: d, ny: ny, s1: s1, s3: s3 };
+    // v0.2.5 (회의 #16): 5번 오늘의 그림 — buggi5_daily 가 오늘 날짜이고 done === true(공식 첫 판 완성)일 때만 ✓.
+    // 이어하기 = buggi5_run_daily 가 오늘 공식 판(연습 판 제외)이고 조각을 놓았거나 시간이 흘렀을 때
+    var c5 = read('buggi5_daily'), r5 = read('buggi5_run_daily'), s5 = { done: false };
+    if (c5 && c5.date === d && c5.done === true) {
+      s5 = { done: true, stars: Array.isArray(c5.stars) ? c5.stars.filter(Boolean).length : 0, time: Math.max(0, +c5.time || 0) };
+    } else if (r5 && r5.daily === d && !r5.practice && ((+r5.t || 0) > 0 || (Array.isArray(r5.place) && r5.place.some(Boolean)))) s5 = { done: false, mid: true };
+    return { date: d, ny: ny, s1: s1, s3: s3, s5: s5 };
   }
+  function mmss(t) { t = Math.round(t); return Math.floor(t / 60) + ':' + pad(t % 60); }
   function shareText(st) {
     var l1 = '🛩️ ' + (st.s1.done ? fmt(st.s1.score) + '점' : '아직'), r = st.s3.rec;
     var l3 = '⛏️ ' + (!st.s3.done ? '아직' : !r ? '도전함' : r.ok ? fmt(r.score) + '점 💎' + r.gems : '귀환 못 함 💎' + r.gems);
+    var l5 = '🧩 ' + (st.s5.done ? '⭐' + st.s5.stars + ' ' + mmss(st.s5.time) : '아직');
     var md = (+st.date.slice(5, 7)) + '/' + (+st.date.slice(8));
-    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + l1 + '\n' + l3 + '\n' + URL_HUB;
+    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + l1 + '\n' + l3 + '\n' + l5 + '\n' + URL_HUB;
   }
 
   // ───── 새해 (1/1 하루 꾸밈 + 1/1~1/7 도장판) ─────
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function fxOn() { return raw('buggi_hub_fx') !== 'off'; }
   function stamps() { try { var a = JSON.parse(raw('buggi_hub_stamp') || '[]'); return Array.isArray(a) ? a.filter(function (x) { return NYW.indexOf(x) >= 0; }) : []; } catch (e) { return []; } }
-  /** 1·3번 데일리 중 하나라도 끝낸 날이면 도장 (게임 기록은 읽기만).
+  /** 1·3·5번 데일리 중 하나라도 끝낸 날이면 도장 (게임 기록은 읽기만).
    * v0.2.4 (회의 #14) 소급 도장: 오늘 화면만 보지 않고, 허브가 열릴 때 게임 기록의 date(= 판을 시작한 KST 날짜)가 1/1~1/7 이고
    * 판이 끝났으면 그 날짜 칸에 찍는다 → 1/1 23:58 시작 · 1/2 00:03 끝 = 1/1 도장, 그날 허브를 안 열었어도 다음에 열면 남음. */
   function stampToday(st) {
@@ -254,7 +275,9 @@
       if (d1) add.push(r1.date);
     }
     if (r3 && typeof r3.date === 'string' && r3.best && typeof r3.best === 'object') add.push(r3.date);
-    if (st.s1.done || st.s3.done) add.push(st.date);
+    var r5 = read('buggi5_daily');   // 5번: 공식 첫 판을 완성(done === true)한 날 = 판을 시작한 KST 날짜(date)
+    if (r5 && typeof r5.date === 'string' && r5.done === true) add.push(r5.date);
+    if (st.s1.done || st.s3.done || st.s5.done) add.push(st.date);
     var ch = false;
     add.forEach(function (d) { if (NYW.indexOf(d) >= 0 && d <= st.date && a.indexOf(d) < 0) { a.push(d); ch = true; } });
     if (ch) put('buggi_hub_stamp', JSON.stringify(a.sort()));
@@ -294,7 +317,10 @@
     shown = st; theme(st); stampToday(st);
     var sub1 = st.s1.done ? '✓ ' + fmt(st.s1.score) + '점' : '▶ 지금 시작';
     var sub3 = st.s3.done ? (r ? (r.ok ? '✓ ' + fmt(r.score) + '점' : '✓ 귀환 못 함') : '✓ 도전함') : st.s3.mid ? '▶ 이어하기' : '▶ 지금 시작';
-    var n1 = st.ny ? '새해 첫 비행' : '오늘의 비행', n3 = st.ny ? '새해 첫 지층' : '오늘의 지층';
+    var sub5 = st.s5.done ? '✓ ⭐' + st.s5.stars + ' ' + mmss(st.s5.time) : st.s5.mid ? '▶ 이어하기' : '▶ 시작';
+    var n1 = st.ny ? '새해 첫 비행' : '오늘의 비행', n3 = st.ny ? '새해 첫 지층' : '오늘의 지층', n5 = st.ny ? '새해 첫 그림' : '오늘의 그림';
+    function tt(done, emo, long, short) { return '<span class="t">' + (done ? '✓ ' : emo + ' ') + '<span class="lg">' + long + '</span><span class="sm">' + short + '</span></span>'; }
+    var cpBtn = function (cls) { return '<button class="cp ' + cls + '" type="button" aria-label="오늘 기록 이모지 한 줄 복사">' + (cls === 'hdcp' ? '📋 복사' : '📋<br>복사') + '</button>'; };
     var got = stamps(), stampHtml = '';
     if (NYW.indexOf(st.date) >= 0) {
       var kd = keepDay(st.date, got), full = got.length + (kd ? 1 : 0) >= NYW.length;
@@ -308,11 +334,12 @@
         '</div>';
     }
     nav.innerHTML =
-      '<div class="hd"><span class="lbl">' + (st.ny ? '🎉 새해 첫 버기' : '☀ 오늘의 버기') + '</span>' +
-        (st.ny && !reduce ? '<button class="fx" type="button" aria-pressed="' + fxOn() + '">' + (fxOn() ? '✨ 끔' : '✨ 켬') + '</button>' : '') + '</div>' +
-      '<a class="dly' + (st.s1.done ? ' done' : '') + '" href="games/01-sky-raid/index.html' + q + '#daily" aria-label="1번 ' + n1 + ', ' + esc(st.s1.done ? '했음 ' + sub1 : '안 했음') + '"><span class="t">' + (st.s1.done ? '✓ ' : '🛩️ ') + n1 + '</span><span class="s">' + esc(sub1) + '</span></a>' +
-      '<a class="dly' + (st.s3.done ? ' done' : st.s3.mid ? ' mid' : '') + '" href="games/03-buggi-dig/index.html' + q + '#daily" aria-label="3번 ' + n3 + ', ' + esc(st.s3.done ? '했음 ' + sub3 : st.s3.mid ? '이어하기' : '안 했음') + '"><span class="t">' + (st.s3.done ? '✓ ' : '⛏️ ') + n3 + '</span><span class="s">' + esc(sub3) + '</span></a>' +
-      '<button class="cp" type="button" aria-label="오늘 기록 이모지 한 줄 복사">📋<br>복사</button>' + stampHtml;
+      '<div class="hd"><span class="lbl">' + (st.ny ? '🎉 새해 첫 버기' : '☀ 오늘의 버기') + '</span><span class="rt">' +
+        (st.ny && !reduce ? '<button class="fx" type="button" aria-pressed="' + fxOn() + '">' + (fxOn() ? '✨ 끔' : '✨ 켬') + '</button>' : '') + cpBtn('hdcp') + '</span></div>' +
+      '<a class="dly' + (st.s1.done ? ' done' : '') + '" href="games/01-sky-raid/index.html' + q + '#daily" aria-label="1번 ' + n1 + ', ' + esc(st.s1.done ? '했음 ' + sub1 : '안 했음') + '">' + tt(st.s1.done, '🛩️', n1, '비행') + '<span class="s">' + esc(sub1) + '</span></a>' +
+      '<a class="dly' + (st.s3.done ? ' done' : st.s3.mid ? ' mid' : '') + '" href="games/03-buggi-dig/index.html' + q + '#daily" aria-label="3번 ' + n3 + ', ' + esc(st.s3.done ? '했음 ' + sub3 : st.s3.mid ? '이어하기' : '안 했음') + '">' + tt(st.s3.done, '⛏️', n3, '지층') + '<span class="s">' + esc(sub3) + '</span></a>' +
+      '<a class="dly' + (st.s5.done ? ' done' : st.s5.mid ? ' mid' : '') + '" href="games/05-block-jigsaw/index.html' + q + '#daily" aria-label="5번 ' + n5 + ', ' + esc(st.s5.done ? '했음 ' + sub5 : st.s5.mid ? '이어하기' : '안 했음') + '">' + tt(st.s5.done, '🧩', n5, '그림') + '<span class="s">' + esc(sub5) + '</span></a>' +
+      cpBtn('rowcp') + stampHtml;
   }
   nav.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('button');
@@ -362,7 +389,7 @@
   render();
   // 게임에서 돌아오면(뒤로 가기 캐시 포함)·다른 탭에서 바뀌면·1분마다(켜 둔 채 자정 넘김) 다시 그리기
   window.addEventListener('pageshow', render);
-  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|_hub_)/.test(e.key)) render(); });
+  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|5_daily|5_run(_daily)?|_hub_)/.test(e.key)) render(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   setInterval(function () { if (JSON.stringify(state()) !== JSON.stringify(shown)) render(); }, 60000);
 })();

@@ -173,7 +173,8 @@
       mute: 'buggi5_mute',       // '1' = 소리 끔
       shake: 'buggi5_shake',     // 'on' / 'off'
       onboard: 'buggi5_onboard', // '1' = 첫 판 손 안내를 봤음
-      run: 'buggi5_run',         // 하던 판 (이어하기)
+      run: 'buggi5_run',         // 하던 판 (이어하기) — 일반 그림만
+      runDaily: 'buggi5_run_daily', // 하던 오늘의 그림 (v0.1.1 회의 #16: 일반 판과 따로, 다른 그림을 해도 안 덮임)
       daily: 'buggi5_daily'      // 오늘의 그림 {date, done, stars, time, hint, plays}
     }
   };

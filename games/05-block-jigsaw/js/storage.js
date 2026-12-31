@@ -47,9 +47,10 @@
       return 'on';
     },
     setShake: function (v) { return rawSet(K.shake, v === 'on' ? 'on' : 'off'); },
-    getRun: function () { try { return G.core.validate(JSON.parse(rawGet(K.run) || 'null')); } catch (e) { return null; } },
-    setRun: function (run) { try { return rawSet(K.run, JSON.stringify(run)); } catch (e) { return false; } },
-    clearRun: function () { rawDel(K.run); },
+    /** 이어하기 판. key = K.run(일반, 기본) 또는 K.runDaily(오늘의 그림) — 회의 #16 에서 둘로 나눔 */
+    getRun: function (key) { try { return G.core.validate(JSON.parse(rawGet(key || K.run) || 'null')); } catch (e) { return null; } },
+    setRun: function (run, key) { try { return rawSet(key || K.run, JSON.stringify(run)); } catch (e) { return false; } },
+    clearRun: function (key) { rawDel(key || K.run); },
     /** 오늘의 그림 기록 (그날 것만, 날이 바뀌면 빈 기록). done = 첫 완성 기록이 있음 */
     getDaily: function (date) {
       try {

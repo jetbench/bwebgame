@@ -5,8 +5,9 @@
   var C = G.CONFIG, U = C.ui, K = G.core, R = G.render, A = G.audio, store = G.storage;
   var N = C.pictures.length;
 
+  var KEY = C.keys;
   var S = G.S = {
-    screen: 'title', time: 0, run: null, saved: store.getRun(),
+    screen: 'title', time: 0, run: null, saved: store.getRun(KEY.run), savedDaily: store.getRun(KEY.runDaily), ask: null,
     stars: store.getStars(), best: store.getBest(), dex: store.getDex(), dailyRec: null,
     buttons: [], press: null, pd: null, drag: null, trayPage: 0,
     hint: null, reveal: null, result: null, paused: false, confirm: null, dexOpen: -1,
@@ -17,7 +18,29 @@
   function newSeed() { return ((Date.now() & 0x7fffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0; }
   function toast(msg, t) { S.toast = { msg: msg, t: t || 1.8 }; }
   function dailyInfo() { var d = G.daily.today(); if (!S.dailyRec || S.dailyRec.date !== d) S.dailyRec = store.getDaily(d); return S.dailyRec; }
-  function saveRun() { if (S.run && S.screen === 'play' && !S.run.done) { store.setRun(S.run); S.saved = S.run; } }
+  // 옛 저장(v0.1): 오늘의 그림도 buggi5_run 하나에 있었음 → buggi5_run_daily 로 옮김 (아무것도 안 지움)
+  if (S.saved && S.saved.daily) {
+    if (!S.savedDaily) { store.setRun(S.saved, KEY.runDaily); S.savedDaily = S.saved; }
+    store.clearRun(KEY.run); S.saved = null;
+  }
+  /** 오늘의 그림은 buggi5_run_daily, 일반 그림은 buggi5_run (서로 안 덮음) */
+  function saveRun() {
+    if (!S.run || S.screen !== 'play' || S.run.done) return;
+    if (S.run.daily) { store.setRun(S.run, KEY.runDaily); S.savedDaily = S.run; }
+    else { store.setRun(S.run, KEY.run); S.saved = S.run; }
+  }
+  function placedCells(run) {
+    var pz = K.puzzle(run), n = 0, all = 0;
+    pz.pieces.forEach(function (p, i) { all += p.cells.length; if (run.place[i]) n += p.cells.length; });
+    return [n, all];
+  }
+  /** 이어하던 판이 정말 사라질 만한지 (조각을 놓았거나 힌트를 씀) */
+  function hasProgress(run) { return !!run && !run.done && (K.placedCount(run) > 0 || run.hintUsed); }
+  /** 새 판이 이어하던 일반 판을 덮어쓸 때: 확인 창 (브라우저 confirm 대신 캔버스 카드). 아무것도 안 지우면 바로 시작 */
+  function guard(go) {
+    if (hasProgress(S.saved)) { S.ask = { run: S.saved, go: go }; return; }
+    go();
+  }
 
   // ───── 판 시작 ─────
   function begin(run) {
@@ -28,12 +51,13 @@
   }
   function startPic(pid, seed) {
     if (seed == null) seed = S.stars[pid] > 0 ? newSeed() : K.baseSeed(pid);
-    begin(K.newRun(pid, seed, null));
-    A.click();
+    guard(function () { begin(K.newRun(pid, seed, null)); A.click(); });
   }
+  /** 오늘의 그림: 따로 저장된 오늘 판이 있으면 언제 와도(다른 그림을 하고 와도) 같은 판·같은 힌트·같은 시간으로 이어서.
+   * 공식 기록은 첫 판만 (끝난 뒤는 연습 판). 일반 판(buggi5_run)은 건드리지 않음 → 허브 #daily 진입이 아무것도 안 지움 */
   function startDaily() {
     var date = G.daily.today(), dz = G.daily.puzzleFor(date), rec = dailyInfo();
-    if (S.saved && S.saved.daily === date) { begin(S.saved); return; }   // 하던 오늘의 그림 이어서
+    if (S.savedDaily && S.savedDaily.daily === date) { begin(S.savedDaily); return; }   // 하던 오늘의 그림 이어서
     var run = K.newRun(dz.pid, dz.seed, date);
     run.practice = !!rec.done;
     rec.plays++; store.setDaily(rec);
@@ -42,7 +66,8 @@
   }
   /** 날이 바뀐 오늘의 그림 이어하기는 버린다 (기록 없음 — 실패 보상·위로 없음) */
   function staleCheck() {
-    if (S.saved && S.saved.daily && S.saved.daily !== G.daily.today() && !(S.screen === 'play' && S.run === S.saved)) { store.clearRun(); S.saved = null; }
+    var sd = S.savedDaily;
+    if (sd && sd.daily !== G.daily.today() && !(S.screen === 'play' && S.run === sd)) { store.clearRun(KEY.runDaily); S.savedDaily = null; }
   }
 
   // ───── 기록 ─────
@@ -62,7 +87,7 @@
         store.setDaily(rec); S.dailyRec = null; daily = rec;
       }
     }
-    store.clearRun(); S.saved = null;
+    if (run.daily) { store.clearRun(KEY.runDaily); S.savedDaily = null; } else { store.clearRun(KEY.run); S.saved = null; }
     S.result = { stars: st, n: n, t: t, firstCard: firstCard, newBest: newBest && !firstCard, daily: daily, practice: !!run.practice };
     if (S.onboard) { S.onboard = false; store.setOnboarded(); }
   }
@@ -182,8 +207,10 @@
     var k = trayList().indexOf(i); if (k >= 0) S.trayPage = Math.floor(k / PER);
     A.hint(); saveRun();
   }
+  /** 처음부터: 조각만 트레이로. 힌트 사용(hintUsed·hintPiece)·흐른 시간·오늘의 그림 날짜는 그대로 (회의 #16 — 힌트 쓰고 처음부터 해서 「힌트 없이」 별 얻기 막음) */
   function restart() {
     var run = S.run, fresh = K.newRun(run.pid, run.seed, run.daily); fresh.practice = run.practice;
+    fresh.hintUsed = run.hintUsed; fresh.hintPiece = run.hintPiece; fresh.t = run.t; fresh.moves = run.moves;
     begin(fresh); A.click();
   }
 
@@ -192,6 +219,10 @@
   function onButton(id) {
     A.click();
     var m;
+    if (id === 'askKeep') { var ar = S.ask && S.ask.run; S.ask = null; if (ar) begin(ar); return; }
+    if (id === 'askNew') { var go = S.ask && S.ask.go; S.ask = null; if (go) go(); return; }
+    if (id === 'askClose') { S.ask = null; return; }
+    if (id === 'askCard') return;
     if (id === 'home') { G.home.press(goHub); return; }
     if (id === 'start') { var first = S.stars.every(function (v) { return !v; }); if (first) startPic(0); else S.screen = 'select'; return; }
     if (id === 'continue') { if (S.saved) begin(S.saved); return; }
@@ -228,7 +259,7 @@
     for (var i = S.buttons.length - 1; i >= 0; i--) { var b = S.buttons[i]; if (x >= b.x && x < b.x + b.w && y >= b.y - 2 && y < b.y + b.h + 4) return b; }
     return null;
   }
-  function modal() { return S.paused || S.confirm || S.reveal || S.dexOpen >= 0; }
+  function modal() { return S.ask || S.paused || S.confirm || S.reveal || S.dexOpen >= 0; }
   function onDown(e) {
     A.unlock();
     var p = R.toLogical(e.clientX, e.clientY);
@@ -274,6 +305,7 @@
   }
   function onKey(e) {
     var k = e.key;
+    if (S.ask) { if (k === 'Enter' || k === ' ') { e.preventDefault(); onButton('askKeep'); } else if (k === 'Escape') onButton('askClose'); return; }
     if (k === 'm' || k === 'M') { A.toggleMute(); return; }
     if (S.screen === 'play' && S.run && !S.run.done) {
       if (k === 'Escape' || k === 'p' || k === 'P') { if (S.confirm) S.confirm = null; else { S.paused = !S.paused; saveRun(); } return; }
@@ -295,7 +327,7 @@
   var c;
   function btn(id, x, y, w, h, label, o) {
     o = o || {};
-    var b = { id: id, x: x, y: y, w: w, h: h, label: label, fill: o.fill, size: o.size, sub: o.sub, color: o.color, dim: o.dim, r: o.r };
+    var b = { id: id, x: x, y: y, w: w, h: h, label: label, fill: o.fill, size: o.size, sub: o.sub, color: o.color, dim: o.dim, r: o.r, lw: o.lw };
     if (!o.noHit) S.buttons.push(b);
     if (!o.noDraw) R.button(b, S.press === id);
     return b;
@@ -322,11 +354,11 @@
     R.buggi(180, 186 + Math.sin(t * 2) * 3, 150);
     R.text('버기 블록 직소', 180, 314, 34, U.cream, 'center', 900, 6);
     R.text('조각을 맞추면 그림이 짠!', 180, 350, 15, '#f2d6a2', 'center', 800);
-    var y = 376, d = dailyInfo(), got = S.dex.filter(Boolean).length;
-    if (S.saved) { btn('continue', 40, y, 280, 52, '이어하기 · ' + C.pictures[S.saved.pid].name + (S.saved.daily ? ' ☀' : ''), { fill: '#bff5d5', size: 17 }); y += 62; }
+    var y = 376, d = dailyInfo(), got = S.dex.filter(Boolean).length, dMid = !d.done && S.savedDaily && S.savedDaily.daily === d.date;
+    if (S.saved) { btn('continue', 40, y, 280, 52, '이어하기 · ' + C.pictures[S.saved.pid].name, { fill: '#bff5d5', size: 17 }); y += 62; }
     var first = S.stars.every(function (v) { return !v; });
     btn('start', 40, y, 280, 56, first ? '시작!' : '그림 고르기', { fill: U.gold, size: 21 }); y += 66;
-    btn('daily', 40, y, 280, 52, (d.done ? '✓ ' : '☀ ') + '오늘의 그림' + (d.done ? '  ' + '⭐'.repeat(d.stars.filter(Boolean).length) + ' ' + mmss(d.time) : ''), { fill: d.done ? '#e8dccb' : '#ffe9a8', size: 17 }); y += 62;
+    btn('daily', 40, y, 280, 52, (d.done ? '✓ ' : '☀ ') + '오늘의 그림' + (dMid ? ' · 이어하기' : '') + (d.done ? '  ' + '⭐'.repeat(d.stars.filter(Boolean).length) + ' ' + mmss(d.time) : ''), { fill: d.done ? '#e8dccb' : '#ffe9a8', size: 17 }); y += 62;
     btn('dex', 40, y, 280, 48, '📒 도감 ' + got + ' / ' + N, { size: 16 }); y += 58;
     toggles(Math.min(y, 584));
     R.text(C.version + ' (가제)', 348, 632, 10, 'rgba(242,214,162,0.55)', 'right', 700);
@@ -476,7 +508,8 @@
     if (S.confirm) {
       dim(0.5); panel(40, 230, 280, 170);
       R.text('처음부터 할까요?', 180, 274, 20, U.ink, 'center', 900);
-      R.text('놓은 조각이 모두 트레이로 돌아가요', 180, 304, 13, U.sub, 'center', 800);
+      R.text('놓은 조각이 모두 트레이로 돌아가요', 180, 300, 13, U.sub, 'center', 800);
+      R.text('시간·힌트는 그대로예요', 180, 318, 12, U.sub, 'center', 800);
       btn('no', 60, 330, 110, 48, '아니요', { size: 16 });
       btn('yes', 190, 330, 110, 48, '네', { fill: U.gold, size: 16 });
     }
@@ -555,6 +588,26 @@
     homeBtn('menuHome', 64, 444, '게임랜드로 (판은 저장돼요)', 232);
   }
 
+  /** 확인 창 「이어하던 그림이 있어요」 (디자이너안, 회의 #16): 카드 300px #fff6e5 · 테두리 #10151c 3px · 모서리 18px.
+   * 「이어하기」 48px #00e07a(기본 포커스, Enter) · 「새로 시작」 44px 흰 바탕 2px · × 44px · 배경 탭 = 취소(Esc) */
+  function drawAsk() {
+    var run = S.ask.run, P = C.pictures[run.pid], pc = placedCells(run), x = 30, w = 300, y0 = 180, h = 276;
+    S.buttons = [];
+    btn('askClose', 0, 0, C.W, C.H, '', { noDraw: true });                      // 배경 탭 = 취소
+    dim(0.55);
+    btn('askCard', x, y0, w, h, '', { noDraw: true });                          // 카드 몸통은 눌러도 그대로
+    R.rr(c, x, y0 + 4, w, h, 18); c.fillStyle = U.ink; c.fill();
+    R.rr(c, x, y0, w, h, 18); c.fillStyle = '#fff6e5'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#10151c'; c.stroke();
+    R.text('이어하던 그림이 있어요', 180, y0 + 66, 20, '#10151c', 'center', 900);
+    R.text(P.name + ' · ' + C.diffs[P.diff].name + ' · ' + pc[0] + '/' + pc[1] + '칸 · ' + mmss(run.t), 180, y0 + 98, 14, '#10151c', 'center', 800);
+    R.text('새로 시작하면 이어하던 판은 사라져요', 180, y0 + 124, 13, '#10151c', 'center', 800);
+    var kb = btn('askKeep', x + 24, y0 + 146, w - 48, 48, '이어하기', { fill: '#00e07a', size: 18 });
+    R.rr(c, kb.x - 4, kb.y - 4, kb.w + 8, kb.h + 11, 17); c.lineWidth = 3; c.strokeStyle = '#ff4f9a'; c.stroke();   // 기본 포커스 표시
+    btn('askNew', x + 24, y0 + 208, w - 48, 44, '새로 시작', { fill: '#ffffff', size: 16, lw: 2 });
+    btn('askClose', x + w - 48, y0 + 4, 44, 44, '×', { fill: '#fff6e5', size: 22, lw: 2 });
+    if (G.debug) G.debug.ask = { title: '이어하던 그림이 있어요', info: P.name + ' · ' + C.diffs[P.diff].name + ' · ' + pc[0] + '/' + pc[1] + '칸 · ' + mmss(run.t) };
+  }
+
   function drawToast() {
     if (!S.toast || S.toast.t <= 0 || !S.toast.msg) return;
     var a = Math.min(1, S.toast.t / 0.3), w = R.measure(S.toast.msg, 14, 900) + 36;
@@ -607,6 +660,7 @@
     else if (S.screen === 'dex') drawDex();
     else if (S.screen === 'play') drawPlay(dt);
     if (S.screen === 'play') drawParts(); else S.parts.length = 0;
+    if (S.ask) drawAsk(); else if (G.debug) G.debug.ask = null;
     drawToast();
     if (G.debug) G.debug.frames++;
     requestAnimationFrame(loop);
