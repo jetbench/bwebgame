@@ -160,7 +160,7 @@ function runChar(cls, seed) {
     if (s % (30 * 60) === 0) {
       S.pos = { x: W.p.x, y: W.p.y }; K.saveFog(S, W);
       var j1 = JSON.stringify(S), S2 = K.validate(JSON.parse(j1)), j2 = JSON.stringify(S2);
-      if (j1 !== j2) { roundTripFail++; if (roundTripFail < 3) console.log('저장 왕복 다름', cls, seed, (t / 60).toFixed(0), j1.length, j2.length); }
+      if (j1 !== j2) { roundTripFail++; if (roundTripFail < 3) { var di = 0; while (j1[di] === j2[di]) di++; console.log("저장 왕복 다름", cls, seed, (t / 60).toFixed(0), j1.slice(Math.max(0, di - 80), di + 60), "||", j2.slice(Math.max(0, di - 80), di + 60)); } }
       else { roundTrips++; S = S2; W.p.x = S.pos.x; W.p.y = S.pos.y; }
     }
     if (kStep > (out.maxMulti || 0)) out.maxMulti = kStep;

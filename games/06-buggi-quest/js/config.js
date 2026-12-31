@@ -179,10 +179,41 @@
       grades: [
         { name: '일반', color: '#C9C2B4', mult: 1.0 },
         { name: '희귀', color: '#4FA3E8', mult: 1.35 },
-        { name: '영웅', color: '#B66BE8', mult: 1.75 }
+        { name: '영웅', color: '#B66BE8', mult: 1.75 },
+        { name: '전설', color: '#F29A2E', mult: 2.1 }
       ],
-      dropGrade: [0.80, 0.17, 0.03],      // 일반 몬스터 (장비 나올 확률은 dropRate)
-      bossGrade: [0.0, 0.72, 0.28],       // 필드 보스 (장비 1개 확정)
+      dropGrade: [0.795, 0.17, 0.03, 0.005],  // 일반 몬스터 (장비 나올 확률은 dropRate)
+      bossGrade: [0.0, 0.66, 0.27, 0.07],     // 필드 보스 (장비 1개 확정)
+      // v0.3 랜덤 옵션: 등급마다 줄 수 (전설 = 3줄 + 스킬을 바꾸는 고유 효과 1줄 = 4줄)
+      lines: [1, 2, 3, 3],
+      // 옵션 풀: b = 기본값, t = 단계(tier)마다 더함, 굴림 0.7~1.3배. pct = 화면에 % 로
+      affix: {
+        atk: { name: '공격', b: 1, t: 1.2 },
+        hp: { name: '체력', b: 6, t: 7 },
+        def: { name: '방어', b: 1, t: 0.9 },
+        mp: { name: '마나', b: 4, t: 5 },
+        aspd: { name: '공속', b: 0.025, t: 0.004, pct: 1 },
+        spd: { name: '걷기', b: 3, t: 0.6 },
+        evade: { name: '피하기', b: 0.012, t: 0.003, pct: 1 },
+        skDmg: { name: '스킬 위력', b: 0.05, t: 0.012, pct: 1 },
+        cdr: { name: '대기시간 줄임', b: 0.03, t: 0.006, pct: 1 },
+        crit: { name: '치명타 확률', b: 0.015, t: 0.004, pct: 1 },
+        hpReg: { name: '초당 체력 회복', b: 0.3, t: 0.35, dec: 1 },
+        gold: { name: '골드 더 얻기', b: 0.06, t: 0.02, pct: 1 }
+      },
+      affixCap: { aspd: 0.3, evade: 0.2, skDmg: 0.8, cdr: 0.35, crit: 0.3, gold: 1.5 },
+      // 전설 고유 효과: 직업 스킬 하나를 바꿈 (m 곱하기 · add 더하기 · f 특별 효과, 변형 위에 얹힘)
+      uniques: {
+        k_whirl: { cls: 'knight', sk: 'whirl', name: '소용돌이 심장', m: { r: 1.25 }, f: { pull: 1 }, desc: '회전 베기가 둘레 몬스터를 끌어당기고 범위 +25%' },
+        k_dash: { cls: 'knight', sk: 'dash', name: '불씨 박차', m: { cd: 0.6 }, f: { burn: 1 }, desc: '돌진 베기 자리에 불길이 남고 대기시간 −40%' },
+        k_quake: { cls: 'knight', sk: 'quake', name: '메아리 망치', f: { twice: 1 }, desc: '대지 내려찍기가 한 번 더 울려요' },
+        m_fire: { cls: 'mage', sk: 'fireball', name: '해돋이 씨앗', m: { r: 1.5 }, f: { burn: 1 }, desc: '불꽃 구슬 폭발 +50%, 땅을 태워요' },
+        m_chain: { cls: 'mage', sk: 'chain', name: '천둥 방울', add: { n: 4 }, f: { leech: 0.04 }, desc: '번개 사슬 +4마리, 준 피해 4% 만큼 체력 회복' },
+        m_frost: { cls: 'mage', sk: 'frost', name: '겨울 숨결', m: { mult: 1.6 }, f: { pull: 1 }, desc: '얼음 고리가 끌어당기고 위력 +60%' },
+        f_triple: { cls: 'fairy', sk: 'triple', name: '다섯 깃 활시위', add: { n: 2 }, m: { mult: 1.15 }, desc: '세 갈래 화살이 5발, 위력 +15%' },
+        f_rain: { cls: 'fairy', sk: 'rain', name: '먹구름 깃털', f: { twice: 1 }, desc: '화살비가 한 번 더 쏟아져요' },
+        f_pierce: { cls: 'fairy', sk: 'pierce', name: '별똥 화살촉', f: { endBoom: 1 }, m: { len: 1.2 }, desc: '꿰뚫는 화살이 더 멀리 가서 끝에서 터져요' }
+      },
       weapon: [5, 11, 19, 30, 44, 62], armorDef: [3, 7, 12, 18, 26, 36], armorHp: [12, 30, 60, 100, 150, 220],
       names: {
         knight: { w: ['참나무 검', '이끼강철 검', '노을 곡검', '수정날 검', '서리 장검', '불씨 대검'], a: ['누빈 조끼', '나무껍질 갑옷', '모래빛 갑옷', '수정 비늘 갑옷', '눈꽃 판금 갑옷', '흑요석 갑옷'] },
@@ -197,7 +228,7 @@
       tierWord: ['풀잎', '이끼', '노을', '수정', '서리', '불씨'],
       dropSlot: { w: 15, a: 15, helm: 10, cape: 10, glove: 10, boots: 10, off: 10, ring: 12, neck: 8 },
       dropRate: 0.05,
-      sell: [6, 18, 45],                  // 팔 때 골드 (× (tier+1))
+      sell: [6, 18, 45, 120],                  // 팔 때 골드 (× (tier+1))
       bag: 20
     },
 
@@ -235,7 +266,7 @@
     feel: {
       pack: [3, 6], eliteAt: 0.14, elite: { hp: 4, atk: 1.5, spd: 1.08, exp: 4, gold: 4 },
       eliteWords: ['성난', '단단한', '번쩍이는', '커다란', '날쌘', '심술난'],
-      eliteDrops: 2, eliteGrade: [0.45, 0.42, 0.13],
+      eliteDrops: 2, eliteGrade: [0.45, 0.415, 0.125, 0.01],
       kb: 5, kbCrit: 11, kbSkill: 16, kbUlt: 34,
       orb: { hp: 0.1, mp: 0.1, mpMage: 0.18, heal: 0.05, mana: 0.08, r: 30, magnet: 120, life: 14 },
       packAggro: 3

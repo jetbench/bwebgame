@@ -359,8 +359,8 @@
     }
     h += '</div><div class="sklist">';
     C.skillSets[S.cls].forEach(function (id, idx) {
-      var open = un.indexOf(id) >= 0, sk = C.skills[id], v = S.vars[id] | 0, eq = S.equip.indexOf(id), real = K.skillOf(id, v);
-      h += '<div class="skrow' + (open ? '' : ' lock') + (eq >= 0 ? ' on' : '') + '"><button class="skpick" data-sk="' + id + '"' + (open ? '' : ' disabled') + '><b>' + (glyph[id] || '✦') + '</b></button><div class="skd"><b>' + sk.name + (eq >= 0 ? ' <span class="eqn">' + (eq + 1) + '번 칸</span>' : '') + '</b><small>' + (open ? sk.desc + ' · 쿨 ' + (+real.cd.toFixed(1)) + '초 · 마나 ' + Math.round(real.mp) : 'Lv' + C.unlockLv[idx] + ' 에 열려요') + '</small>';
+      var uq = K.uniqOf(S), open = un.indexOf(id) >= 0, sk = C.skills[id], v = S.vars[id] | 0, eq = S.equip.indexOf(id), real = K.skillOf(id, v, uq[id]);
+      h += '<div class="skrow' + (open ? '' : ' lock') + (eq >= 0 ? ' on' : '') + '"><button class="skpick" data-sk="' + id + '"' + (open ? '' : ' disabled') + '><b>' + (glyph[id] || '✦') + '</b></button><div class="skd"><b>' + sk.name + (eq >= 0 ? ' <span class="eqn">' + (eq + 1) + '번 칸</span>' : '') + '</b><small>' + (open ? sk.desc + ' · 쿨 ' + (+real.cd.toFixed(1)) + '초 · 마나 ' + Math.round(real.mp) : 'Lv' + C.unlockLv[idx] + ' 에 열려요') + '</small>' + (uq[id] ? '<small class="uq">★ ' + C.gear.uniques[uq[id]].name + ': ' + C.gear.uniques[uq[id]].desc + '</small>' : '');
       if (open && C.vars[id]) h += '<div class="vrow">' + C.vars[id].map(function (va, vi) { return '<button class="vch' + (vi === v ? ' on' : '') + '" data-var="' + id + ':' + vi + '"><b>' + va.n + '</b><small>' + va.d + '</small></button>'; }).join('') + '</div>';
       h += '</div></div>';
     });
@@ -425,10 +425,34 @@
   function itemLine(it) {
     var v = K.gearVal(it, S.cls), o = [];
     if (v.atk) o.push('공격 +' + v.atk); if (v.def) o.push('방어 +' + v.def); if (v.hp) o.push('체력 +' + v.hp); if (v.mp) o.push('마나 +' + v.mp);
-    if (v.spd) o.push('걷기 +' + Math.round(v.spd * 100) + '%'); if (v.aspd) o.push('공속 +' + Math.round(v.aspd * 100) + '%'); if (v.evade) o.push('피하기 +' + Math.round(v.evade * 100) + '%');
+    if (v.spd) o.push('걷기 +' + v.spd); if (v.aspd) o.push('공속 +' + Math.round(v.aspd * 100) + '%'); if (v.evade) o.push('피하기 +' + Math.round(v.evade * 100) + '%');
     return o.join(' · ') || '없음';
   }
-  function itemBox(it, extra) { if (!it) return '<div class="item"><div class="ic"></div><div style="flex:1"><b>비어 있어요</b></div></div>'; var gr = C.gear.grades[it.grade]; return '<div class="item" style="--g:' + gr.color + '"><div class="ic">' + itemIcon(it) + '</div><div style="flex:1"><b>' + esc(K.itemName(S, it)) + '</b><small><span style="color:' + gr.color + ';text-shadow:0 1px 0 #2B2118">' + gr.name + '</span> · ' + C.regions[it.tier].name + ' · ' + itemLine(it) + '</small></div>' + (extra || '') + '</div>'; }
+  var CMPK = ['atk', 'def', 'hp', 'mp', 'spd', 'aspd', 'evade', 'skDmg', 'cdr', 'crit', 'hpReg', 'gold'];
+  var CMPN = { atk: '공격', def: '방어', hp: '체력', mp: '마나', spd: '걷기', aspd: '공속', evade: '피하기' };
+  function statName(k) { return CMPN[k] || C.gear.affix[k].name; }
+  function fmtV(k, v) { var A = C.gear.affix[k]; return (A && A.pct) || k === 'aspd' || k === 'evade' ? Math.round(v * 1000) / 10 + '%' : k === 'hpReg' ? (Math.round(v * 10) / 10) + '' : Math.round(v) + ''; }
+  /** 장비 하나의 모든 능력 (기본 + 랜덤 옵션) */
+  function totOf(it) { var o = {}; if (!it) return o; var v = K.gearVal(it, S.cls), a = K.affOf(it), k; for (k in v) if (v[k]) o[k] = v[k]; for (k in a) o[k] = (o[k] || 0) + a[k]; return o; }
+  function affHtml(it) {
+    var h = (it.af || []).map(function (a) { return '<i class="af">◆ ' + statName(a[0]) + ' +' + fmtV(a[0], a[1]) + '</i>'; }).join('');
+    if (it.u) { var U = C.gear.uniques[it.u]; h += '<i class="af uq">★ ' + U.name + ' — ' + U.desc + '</i>'; }
+    return h;
+  }
+  /** 비교 툴팁: 새 장비 − 지금 장비. 초록 ▲ 좋아짐 / 빨강 ▼ 나빠짐 */
+  function cmpHtml(it, cur) {
+    var a = totOf(it), b = totOf(cur), rows = [];
+    CMPK.forEach(function (k) {
+      var x = a[k] || 0, y = b[k] || 0; if (!x && !y) return;
+      var d = x - y, cls = Math.abs(d) < 1e-6 ? 'eq' : d > 0 ? 'upg' : 'dn';
+      rows.push('<div class="' + cls + '"><span>' + statName(k) + '</span><b>' + fmtV(k, x) + '</b><em>' + (cls === 'eq' ? '=' : (d > 0 ? '▲ +' : '▼ −') + fmtV(k, Math.abs(d))) + '</em></div>');
+    });
+    if (it.u) rows.push('<div class="upg"><span>★ 고유</span><b>' + C.gear.uniques[it.u].name + '</b><em>▲ 새 효과</em></div>');
+    if (cur && cur.u && cur.u !== it.u) rows.push('<div class="dn"><span>★ 고유</span><b>' + C.gear.uniques[cur.u].name + '</b><em>▼ 잃음</em></div>');
+    var sd = K.itemScore(it, S.cls) - K.itemScore(cur, S.cls);
+    return '<div class="cmp"><p>' + (cur ? '비교: 지금 낀 <b>' + esc(K.itemName(S, cur)) + '</b>' : '빈 칸에 끼워요') + ' · <b class="' + (sd >= 0 ? 'upg' : 'dn') + '">' + (sd >= 0 ? '▲ 더 좋아요' : '▼ 더 약해요') + '</b></p>' + rows.join('') + '</div>';
+  }
+  function itemBox(it, extra) { if (!it) return '<div class="item"><div class="ic"></div><div style="flex:1"><b>비어 있어요</b></div></div>'; var gr = C.gear.grades[it.grade]; return '<div class="item" style="--g:' + gr.color + '"><div class="ic">' + itemIcon(it) + '</div><div style="flex:1"><b>' + esc(K.itemName(S, it)) + '</b><small><span style="color:' + gr.color + ';text-shadow:0 1px 0 #2B2118">' + gr.name + '</span> · ' + C.regions[it.tier].name + ' · ' + itemLine(it) + '</small>' + affHtml(it) + '</div>' + (extra || '') + '</div>'; }
   G.ui = { itemIcon: itemIcon };
   function forgeHtml() {
     var it = S.gear[enhSlot], c = K.enhCost(it), E = C.enhance;
@@ -503,7 +527,7 @@
     var sel = S.bag[bagSel];
     if (sel) {
       var cur = S.gear[K.slotKey(S, sel)];
-      h += '<div style="margin-top:8px">' + itemBox(sel) + '<p class="note">지금: ' + (cur ? esc(K.itemName(S, cur)) + ' · ' + itemLine(cur) : slotLabel(K.slotKey(S, sel)) + ' 칸 비어 있음') + '</p><div class="row"><button class="btn small gold" data-a="eq">끼기</button><button class="btn small" data-a="sell"' + (atCamp ? '' : ' disabled') + '>팔기 · ' + K.sellPrice(sel) + '골드</button></div>' + (atCamp ? '' : '<p class="note">팔기는 쉼터에서만 돼요</p>') + '</div>';
+      h += '<div style="margin-top:8px">' + itemBox(sel) + cmpHtml(sel, cur) + '<div class="row"><button class="btn small gold" data-a="eq">끼기</button><button class="btn small" data-a="sell"' + (atCamp ? '' : ' disabled') + '>팔기 · ' + K.sellPrice(sel) + '골드</button></div>' + (atCamp ? '' : '<p class="note">팔기는 쉼터에서만 돼요</p>') + '</div>';
     }
     if (atCamp && S.bag.length) h += '<div class="row" style="margin-top:8px"><button class="btn small" data-a="sellN">더 안 좋은 일반 장비 모두 팔기</button></div>';
     // 물약·두루마리: 눌러서 바로 쓰기
