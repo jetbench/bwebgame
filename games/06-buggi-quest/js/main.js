@@ -320,7 +320,7 @@
         case 'kill': {
           var d = C.mobs[e.type];
           R.corpse(e, d);   // 날아가며 터지는 몸 + 젤리 조각
-          R.burst(e.x, e.y - d.r, d.color, e.boss ? 40 : e.elite ? 24 : 10, e.boss ? 200 : 130, e.boss ? 0.9 : 0.5, 40);
+          R.burst(e.x, e.y - d.r, C.mood && C.mood.on ? C.mood.ink[1] : d.color, e.boss ? 40 : e.elite ? 24 : 10, e.boss ? 200 : 130, e.boss ? 0.9 : 0.5, 40);
           killN++; hitStop = Math.max(hitStop, e.boss || e.elite ? 0.09 : 0.03);
           combo.n++; combo.t = 3; if (combo.n > combo.best) combo.best = combo.n;
           if ([10, 25, 50, 100, 200].indexOf(combo.n) >= 0) { R.banner(['', '', '우르르 ', '쓸어 담기 ', '폭풍 사냥 ', '전설의 사냥 '][[0, 0, 10, 25, 50, 100].indexOf(combo.n) + 1 || 5] + combo.n + '연속!', '#FFD23F', 1.6); AU.success(); }

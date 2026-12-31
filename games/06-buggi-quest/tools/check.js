@@ -115,6 +115,18 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   }
   var fps2 = await page.evaluate(function () { return new Promise(function (ok) { setTimeout(function () { var n = 0, t0 = performance.now(); (function f() { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else ok(n / ((performance.now() - t0) / 1000)); })(); }, 1000); }); });
   check('화산 프레임 55fps 이상', fps2 >= 55, fps2.toFixed(1) + 'fps');
+  // v0.3 6단계: 어두운 분위기 — 땅 색 빠짐(채도) · 지역별 어둠 + 빛 원 · 먹물 자국/빛 조각(피 없음) · 낮은 바람 소리
+  var md = await page.evaluate(function () {
+    var W = G.debug.W(), S = G.debug.S(), K = G.core, A = G.art, cv = A.chunk(W.wd, Math.floor(W.p.x / (W.wd.chunk * W.wd.tile)), Math.floor(W.p.y / (W.wd.chunk * W.wd.tile)));
+    var g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data, sat = 0, n = 0;
+    for (var i = 0; i < d.length; i += 4 * 97) { var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); sat += mx ? (mx - mn) / mx : 0; n++; }
+    var type = W.mobs.filter(function (q) { return !q.boss; })[0].type, d0 = G.CONFIG.mobs[type]; G.render.corpse({ x: W.p.x + 60, y: W.p.y, kx: 1, ky: 0, type: type, elite: true }, d0); void S; void K;
+    return { on: !!G.CONFIG.mood.on, sat: Math.round(sat / n * 100) };
+  });
+  await page.waitForTimeout(120);
+  var md2 = await page.evaluate(function () { var fx = G.render.fx; return { stains: fx.stains.length, shards: fx.parts.filter(function (q) { return q.sh; }).length, amb: G.audio.ambOn() }; });
+  check('어두운 분위기: 땅 채도 낮음 · 처치 = 먹물 자국 + 빛 조각 (피 없음)', md.on && md.sat < 45 && md2.stains >= 1 && md2.shards >= 3, JSON.stringify([md, md2]));
+  await page.evaluate(function () { G.debug.region(1); }); await page.waitForTimeout(1500); await shot(page, '27-field-dark');
   await page.evaluate(function () { G.debug.open('map'); });
   await page.waitForTimeout(300); await shot(page, '11-worldmap');
   await page.evaluate(function () { G.debug.close(); G.debug.camp(0); });
