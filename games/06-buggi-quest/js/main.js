@@ -98,7 +98,7 @@
     var box = $('cards'); box.innerHTML = '';
     ['knight', 'mage', 'fairy'].forEach(function (id) {
       var c = C.classes[id], b = document.createElement('button'); b.className = 'ccard';
-      var hp = Math.min(100, c.hp[0] / 1.4), atk = Math.min(100, c.atk[0] / c.aspd * 5.5), rng = Math.min(100, c.range / 1.8), spd = Math.min(100, (c.spd - 70) * 2.6);
+      var hp = Math.min(100, c.hp[0] / 1.4), atk = Math.min(100, c.atk[0] / c.aspd * 4.2), rng = Math.min(100, c.range / 1.8), spd = Math.min(100, (c.spd - 90) * 1.9);
       b.innerHTML = '<canvas width="184" height="240"></canvas><div><h3>' + c.icon + ' ' + c.name + '</h3><p>' + esc(c.desc) + '</p><div class="st">' +
         '<span>체력</span><i style="--v:' + hp + '%"></i><span>공격</span><i style="--v:' + atk + '%"></i><span>사거리</span><i style="--v:' + rng + '%"></i><span>빠르기</span><i style="--v:' + spd + '%"></i></div>' +
         '<div class="skl" style="font-size:11px;font-weight:700;color:#5A4A3A;margin-top:3px">첫 스킬: ' + C.skills[c.base].name + ' · 5레벨: ' + c.tree[0].map(function (s) { return C.skills[s].name; }).join(' / ') + '</div></div>';
