@@ -42,4 +42,4 @@
 - 2026-12-31 회의 #13 ②③ (로컬 file://): `tools/sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS · 2번 봇 1000판 처음 39.7% / 잘함 71.5% / 무작위 2.1%, 1층 99.8%, 최대 층 낙폭 7.6pp · 부적 표 처음 봇 격차 2.4pp.
 - 2026-12-31 회의 #14 ① (로컬 file://): `tools/sprint14-check.js` (A)~(H) 30/30 · `sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS.
 - 2026-12-31 회의 #14 ② (로컬 file://): `tools/sprint14-check.js` 49/49 (① 30 + ② 19) · `sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS.
-- 2026-12-31 5번 v0.1 (로컬 file://): `tools/smoke.js` 6/6(허브 + 5게임) · `sprint12-check.js` 52/52 · `sprint13-check.js` 28/28 · `sprint14-check.js` (아래 실행 기록 참고) · 5번 `verify.js` 3,977 퍼즐 · `bot-sim.js` 쉬움 첫 판 90% 65s · `play-check.js` 21/21.
+- 2026-12-31 5번 v0.1 (로컬 file://): `tools/smoke.js` 6/6(허브 + 5게임) · `sprint12-check.js` 52/52 · `sprint13-check.js` 28/28 · `sprint14-check.js` 49/49 · 5번 `verify.js` 3,977 퍼즐 · `bot-sim.js` 쉬움 첫 판 90% 65s · `play-check.js` 21/21.
