@@ -284,7 +284,7 @@
     // 깊이
     var z = K.zoneOf(run.py);
     text(run.py + 'm', 262, 20, 16, P.hl, 'center', 900, 3);
-    text((run.daily ? '☀ ' : '') + (z < 0 ? '지상' : C.zones[z].name), 262, 36, 10, run.daily ? P.gold : P.sand, 'center', 800);   // ☀ = 오늘의 지층
+    text((run.daily ? (run.practice ? '연습 ' : '☀ ') : '') + (z < 0 ? '지상' : C.zones[z].name), 262, 36, 10, run.daily ? P.gold : P.sand, 'center', 800);   // ☀ = 오늘의 지층
     // 일시정지
     button(S, 'pause', 308, 4, 48, 44, '', { fill: P.sand, r: 10, icon: function (x, y) { c.fillStyle = P.ink; c.fillRect(x - 7, y - 9, 5, 18); c.fillRect(x + 2, y - 9, 5, 18); } });
     // 하트·헬멧 막기
@@ -384,8 +384,11 @@
     var pk = S.pyo && S.pyo.t > 0 ? S.pyo.kind : 'good';
     drawPyoCard(S, 262, 178, 84, pk);
     // 오늘의 지층 (v0.2): 하루 한 지층, 모두 같은 조건(강화 없음)
-    var dr = S.dailyRec, best = dr && dr.best;
-    button(S, 'daily', 30, 334, 300, 58, '☀ 오늘의 지층', { fill: P.gold, size: 20, sub: best ? '오늘 최고 ' + best.score + '점 · ' + best.depth + 'm · 세트 ' + best.sets : (dr && dr.plays ? '오늘 ' + dr.plays + '번 도전 · 아직 귀환 기록 없음' : '매일 같은 지층 · 강화 없이 모두 같은 조건'), subColor: P.deep });
+    // v0.2.1: 하루 첫 판만 오늘 기록, 같은 날 다시 하기는 연습
+    var dr = S.dailyRec, best = dr && dr.best, ny = G.daily.isNewYear(dr && dr.date);
+    var dsub = best ? '오늘 기록 ' + (best.ok === false ? '귀환 못 함' : best.score + '점 · ' + best.depth + 'm') + ' · 다시 하면 연습'
+      : (dr && dr.plays ? '오늘 도전함 · 다시 하면 연습' : '하루 첫 판이 오늘 기록 · 모두 같은 조건');
+    button(S, 'daily', 30, 334, 300, 58, ny ? '☀ 새해 첫 지층' : '☀ 오늘의 지층', { fill: P.gold, size: 20, sub: dsub, subColor: P.deep });
     // 아래 판
     panel(14, 402, 332, 228, 18, 'rgba(90,58,41,.94)');
     var sv = !!S.saved, yy = sv ? 526 : 492, yb = sv ? 578 : 568;
@@ -475,7 +478,7 @@
     if (t > tm + 0.6) {
       var u2 = Math.min(1, (t - tm - 0.6) / 0.6), shownCoins = Math.round(R.coins * u2 * (2 - u2));
       panel(60, y0 + 104, 240, 58, 14, '#7a3b1f');
-      text(daily ? '오늘 ' + shownCoins + '점' : '+' + shownCoins + ' 코인', 180, y0 + 134, 30, P.gold, 'center', 900, 4);
+      text(daily ? (S.run.practice ? '연습 ' : '오늘 ') + shownCoins + '점' : '+' + shownCoins + ' 코인', 180, y0 + 134, 30, P.gold, 'center', 900, 4);
     }
     if (t > tm + 1.3) {
       var ly = y0 + 180;
@@ -504,16 +507,22 @@
     }
     text('보석 ' + gems.length + '개 · 값 ' + R.lost + ' × ' + R.lostMult.toFixed(1) + ' 모두 잃음', 180, y0 + 14, 14, P.hl, 'center', 900, 3);
     text('이번 판 보상 없음', 180, y0 + 40, 13, P.sand, 'center', 800);
-    text('닿은 깊이 ' + R.depth + 'm (기록은 귀환해야 남아요)', 180, y0 + 64, 12, P.sand, 'center', 800);
+    text('닿은 깊이 ' + R.depth + 'm' + (S.run.daily ? (S.run.practice ? ' · 연습 판(기록 안 됨)' : ' · 오늘 기록: 귀환 못 함') : ' (기록은 귀환해야 남아요)'), 180, y0 + 64, 12, P.sand, 'center', 800);
     text('다음엔: 위쪽 「귀환 필요」 숫자보다 산소가 많을 때 돌아가요', 180, y0 + 92, 11, P.teal, 'center', 800);
     drawPyoCard(S, 262, 22, 84, 'sorry');
     if (t > 0.6) resultButtons(S, !!S.run.daily);
   }
   /** 결과 버튼: 일반 = 다시 출발·캠프로, 오늘의 지층 = 다시 도전·공유·캠프로 */
   function resultButtons(S, daily) {
+    if (daily && S.run.practice) {   // 연습 판: 기록·공유 없음
+      text('☀ 오늘의 지층 ' + S.run.daily.slice(5).replace('-', '/') + ' · 연습 (기록·공유 안 됨)', 180, 532, 12, P.gold, 'center', 900, 3);
+      button(S, 'again', 30, 548, 146, 56, '다시 연습', { fill: P.teal, size: 19 });
+      button(S, 'toCamp', 184, 548, 146, 56, '캠프로', { fill: P.sand, size: 19 });
+      return;
+    }
     if (daily) {
-      text('☀ 오늘의 지층 ' + S.run.daily.slice(5).replace('-', '/') + ' · 코인 없이 기록만', 180, 532, 12, P.gold, 'center', 900, 3);
-      button(S, 'again', 26, 548, 98, 56, '다시 도전', { fill: P.teal, size: 16 });
+      text('☀ 오늘의 지층 ' + S.run.daily.slice(5).replace('-', '/') + ' · 오늘 기록 (다시 하면 연습)', 180, 532, 12, P.gold, 'center', 900, 3);
+      button(S, 'again', 26, 548, 98, 56, '연습하기', { fill: P.teal, size: 16 });
       button(S, 'share', 131, 548, 98, 56, '공유', { fill: P.gold, size: 19 });
       button(S, 'toCamp', 236, 548, 98, 56, '캠프로', { fill: P.sand, size: 16 });
       if (S.shareMsg && S.shareMsg.t > 0 && S.shareMsg.s) {

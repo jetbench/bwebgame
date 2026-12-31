@@ -222,20 +222,92 @@
     } });
   }
 
+  /** 예고 말풍선 (v0.2: 높이 28→40, 숫자 굵게 20px, 공격 직전엔 #FF5A6E 테두리. 깜빡임은 흔들림 켬일 때만) */
   function intentBubble(S, it, x, y, ti) {
-    var w = 104, h = 34;
+    var w = 104, h = 40;
     var danger = it.k === 'atk' && it.t <= 1;
-    var pulse = danger ? 0.5 + 0.5 * Math.sin(S.time * 10) : 0;
-    paper(x - w / 2, y, w, h, 10, danger ? (pulse > 0.5 ? P.danger : '#ff8a94') : P.paper);
+    var pulse = danger && G.settings.shake === 'on' ? 0.5 + 0.5 * Math.sin(S.time * 10) : 1;
+    paper(x - w / 2, y, w, h, 10, danger ? (pulse > 0.5 ? '#ffd0d4' : '#ffb3ba') : P.paper);
+    if (danger) { rr(x - w / 2, y, w, h, 10); c.lineWidth = 3; c.strokeStyle = C.warnLine; c.stroke(); }
     // 꼬리
-    c.fillStyle = danger ? P.danger : P.paper; c.beginPath(); c.moveTo(x - 6, y + h - 1); c.lineTo(x, y + h + 7); c.lineTo(x + 6, y + h - 1); c.fill();
+    c.fillStyle = danger ? C.warnLine : P.paper; c.beginPath(); c.moveTo(x - 6, y + h - 1); c.lineTo(x, y + h + 7); c.lineTo(x + 6, y + h - 1); c.fill();
     var ix = x - w / 2 + 16, iy = y + h / 2;
     if (it.k === 'atk') iconSword(ix, iy, 11, P.ink);
     else if (it.k === 'junk') { c.fillStyle = P.junk; rr(ix - 9, iy - 9, 18, 18, 4); c.fill(); c.lineWidth = 1.5; c.strokeStyle = P.ink; c.stroke(); iconJunk(ix, iy, 5); }
     else iconShield(ix, iy, 10, P.shieldDark);
-    var label = it.k === 'atk' ? '공격 ' + it.v : it.k === 'junk' ? '방해 ' + it.v : '막기 ' + it.v;
-    text(label, ix + 13, iy - 6, 13, P.ink, 'left', 900);
-    text(it.t <= 1 ? '다음 턴!' : it.t + '턴 뒤', ix + 13, iy + 8, 11, danger ? P.ink : '#4a5262', 'left', 800);
+    var label = it.k === 'atk' ? '공격' : it.k === 'junk' ? '방해' : '막기';
+    text(label, ix + 13, iy - 8, 12, P.ink, 'left', 800);
+    text(String(it.v), ix + 46, iy - 8, 20, it.k === 'atk' ? '#c8102e' : P.ink, 'left', 900);
+    text(it.t <= 1 ? '다음 턴!' : it.t + '턴 뒤', ix + 13, iy + 11, 11, danger ? '#8a0f1f' : '#4a5262', 'left', 900);
+  }
+
+  // ───── 줄 색 범례 칩 (v0.2): SVG 24 격자 아이콘(Path2D) + 크림 외곽선 2px, 지울 때 0.25초 1→1.18→1 ─────
+  var LEG_ICONS = {
+    atk: 'M19 3h2v2L10.5 15.5l-2-2z M5.5 12.5l6 6-1.5 1.5-2-2-2.5 2.5-1.5-1.5 2.5-2.5-2-2z',   // 검
+    def: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z',                                                 // 방패
+    heal: 'M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z'                 // 하트
+  };
+  var legPaths = {};
+  function legPath(k) { if (!(k in legPaths)) { try { legPaths[k] = typeof Path2D !== 'undefined' ? new Path2D(LEG_ICONS[k]) : null; } catch (e) { legPaths[k] = null; } } return legPaths[k]; }
+  function legendChips(S) {
+    var L = C.legend, items = [['atk', '공격', 1], ['def', '방어', 2], ['heal', '회복', 3]];
+    for (var k = 0; k < 3; k++) {
+      var it = items[k], x = 172 + k * 60, y = 200, w = 56, h = 22;
+      var a = S.anim.legend[it[2]] || 0, u = a > 0 ? 1 - a / L.popSec : 0, sc = a > 0 ? 1 + 0.18 * Math.sin(u * Math.PI) : 1;
+      c.save(); c.translate(x + w / 2, y + h / 2); c.scale(sc, sc); c.translate(-w / 2, -h / 2);
+      rr(0, 0, w, h, 11); c.fillStyle = L[it[0]]; c.fill(); c.lineWidth = 2; c.strokeStyle = L.line; c.stroke();
+      var p = legPath(it[0]);
+      if (p) { c.save(); c.translate(5, 3); c.scale(16 / 24, 16 / 24); c.fillStyle = P.ink; c.fill(p); c.restore(); }
+      text(it[1], 37, h / 2 + 1, 11, P.ink, 'center', 900);
+      c.restore();
+    }
+  }
+
+  // ───── 첫 판 3수 튜토리얼 (v0.2) ─────
+  function hand(x, y) {
+    c.save(); c.translate(x, y);
+    c.fillStyle = P.paper; c.strokeStyle = P.ink; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(5, -14); c.quadraticCurveTo(9, -18, 11, -12); c.lineTo(9, -2); c.lineTo(20, 0); c.quadraticCurveTo(26, 4, 22, 14); c.lineTo(8, 20); c.quadraticCurveTo(0, 18, 0, 0); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
+  function tutorial(S) {
+    var T = S.tut, TU = C.tutorial; if (!T) return;
+    var st = !T.end ? TU.steps[T.step] : null, calm = G.settings.shake !== 'on', bx = C.boardX, by = C.boardY;
+    if (st) {
+      var sh = K.SHAPES[st.s];
+      // 놓을 칸: #FFB547 점선, 숨쉬기 (흔들림 끔이면 멈춤)
+      var al = calm ? 1 : 0.55 + 0.45 * Math.sin(T.t * Math.PI * 2 / 1.2);
+      c.save(); c.globalAlpha = al; c.setLineDash([6, 4]); c.lineWidth = 3; c.strokeStyle = C.hintColor;
+      for (var m = 0; m < sh.c.length; m++) { rr(bx + (st.x + sh.c[m][0]) * CELL + 3, by + (st.y + sh.c[m][1]) * CELL + 3, CELL - 6, CELL - 6, 8); c.stroke(); }
+      c.restore(); c.setLineDash([]);
+      // 손가락 고스트: 조각 칸 → 놓을 칸 0.4초, 잠깐 멈췄다가 다시
+      if (!S.drag) {
+        var u = T.t % 1.4;
+        if (u < 1.0) {
+          var e = Math.min(1, u / TU.fingerSec); e = e * e * (3 - 2 * e);
+          var x0 = 66, y0 = C.trayY + C.trayH / 2, x1 = bx + (st.x + sh.wd / 2) * CELL, y1 = by + (st.y + sh.ht / 2) * CELL;
+          var x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+          c.globalAlpha = 0.55; drawPiece({ s: st.s, c: st.c }, x, y, 20 + (CELL - 20) * e, 0.6); c.globalAlpha = 1;
+          hand(x + 8, y + 14);
+        }
+      }
+    }
+    // 빛 궤적: 지운 줄 → 몬스터 0.35초
+    var tr = T.trail;
+    if (tr) {
+      var p = Math.min(1, tr.t / TU.trailSec), fade = tr.t > TU.trailSec ? Math.max(0, 1 - (tr.t - TU.trailSec) / 0.5) : 1;
+      var hx = tr.x0 + (tr.x1 - tr.x0) * p, hy = tr.y0 + (tr.y1 - tr.y0) * p;
+      c.save(); c.globalAlpha = fade; c.lineCap = 'round';
+      c.lineWidth = 10; c.strokeStyle = 'rgba(255,181,71,.35)'; c.beginPath(); c.moveTo(tr.x0, tr.y0); c.lineTo(hx, hy); c.stroke();
+      c.lineWidth = 4; c.strokeStyle = '#fff2c4'; c.beginPath(); c.moveTo(tr.x0, tr.y0); c.lineTo(hx, hy); c.stroke();
+      c.beginPath(); c.arc(hx, hy, 7, 0, 7); c.fillStyle = C.hintColor; c.fill();
+      c.restore();
+    }
+    // 안내 한 줄 + 건너뛰기
+    paper(16, 232, 248, 44, 12, P.paper);
+    text(st ? (T.step + 1) + '/3 · ' + st.text : TU.done, 140, 255, 16, P.ink, 'center', 900);
+    if (T.bad > 0) text('점선 칸에 놓아요', 140, 290, 14, C.warnLine, 'center', 900, 3);
+    if (!T.end) button(S, 'tutSkip', 270, 232, 76, 44, '건너뛰기', { fill: '#c7cbe0', size: 13 });
   }
 
   function battle(S) {
@@ -305,7 +377,7 @@
       var glow = 0.5 + 0.5 * Math.sin(S.time * 4);
       c.globalAlpha = 0.3 * glow; rr(bx - 3, by - 3, bw + 6, bh + 6, 14); c.fillStyle = P.yellow; c.fill(); c.globalAlpha = 1;
       button(S, 'skill', bx, by, bw, bh, '노란 버기 도움! (1회)', { fill: P.yellow, size: 13, r: 13 });
-    } else if (S.tip) text(S.tip, 348, 211, 11, '#aab4dd', 'right', 700);
+    } else legendChips(S);
   }
 
   function board(S) {
@@ -487,15 +559,16 @@
 
   function settings(S) {
     overlayBg();
-    paper(30, 170, 300, 270, 20, P.night);
-    text(S.screen === 'play' || S.screen === 'reward' ? '일시정지 · 설정' : '설정', 180, 200, 22, P.paper, 'center', 900);
+    paper(30, 150, 300, 340, 20, P.night);
+    text(S.screen === 'play' || S.screen === 'reward' ? '일시정지 · 설정' : '설정', 180, 196, 22, P.paper, 'center', 900);
     text('화면 흔들림', 52, 273, 14, P.paper, 'left', 800);
     var on = G.settings.shake === 'on';
     button(S, 'shakeToggle', 138, 256, 172, 34, on ? '켜짐 (끄기)' : '꺼짐 (켜기)', { size: 14, fill: on ? P.lantern : P.paper });
     text(on ? '살짝만 흔들려요 (최대 ' + C.shake.on + 'px)' : '흔들리지 않아요', 180, 304, 11, '#aab4dd', 'center', 700);
     text('소리', 52, 336, 14, P.paper, 'left', 800);
     button(S, 'mute2', 138, 320, 172, 34, G.audio.isMuted() ? '꺼짐 (켜기)' : '켜짐 (끄기)', { size: 14, fill: G.audio.isMuted() ? P.paper : P.lantern });
-    button(S, 'closeSettings', 110, 380, 140, 40, '닫기', { size: 16 });
+    button(S, 'tutorial', 70, 370, 220, 44, '튜토리얼 다시 보기', { size: 15, fill: P.paper });
+    button(S, 'closeSettings', 110, 426, 140, 44, '닫기', { size: 16 });
   }
 
   function frame(S) {
@@ -509,6 +582,7 @@
       battle(S); charmsRow(S); board(S);
       if (S.screen === 'play') tray(S);
       if (S.showHint && S.screen === 'play' && !S.drag) hint(S);
+      if (S.tut && S.screen === 'play') tutorial(S);
       G.fx.draw(c);
       if (S.banner && S.banner.t > 0) {
         var a = Math.min(1, S.banner.t / 0.3, (S.banner.max - S.banner.t) / 0.2 + 0.0001);

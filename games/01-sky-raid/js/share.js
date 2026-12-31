@@ -27,7 +27,8 @@
     t('버기 스카이 레이드', 180, 42, 30, '#fff', 6);
     var sub = info.daily ? '☀ 오늘의 비행 · ' + dateKo(info.date)
       : '스테이지 ' + info.stage + (info.clear ? ' 클리어!' : ' 도전') + ' · ' + dateKo(info.date);
-    t(sub, 180, 78, 15, P.scarf, 4);
+    if (G.daily.isNewYear(info.date)) { sub = '2027 첫 기록 · ' + sub; t(sub, 180, 78, 13, P.scarf, 4); }   // 2027-01-01 하루만
+    else t(sub, 180, 78, 15, P.scarf, 4);
     // 버기 비행기 (소품: 비행기·고글·스카프 꼬리. 버기 몸은 그대로, 같은 비율로 키우기만)
     c.save(); c.translate(180, 168); c.scale(2.4, 2.4); A.plane(c, 0, 0, 0.35, 0, 1); c.restore();
     // 기록 판
@@ -65,7 +66,7 @@
   }
   function text(info) {
     var what = info.daily ? '오늘의 비행(' + info.date + ')' : '스테이지 ' + info.stage + (info.clear ? ' 클리어' : '');
-    return '버기 스카이 레이드 ' + what + ' · 점수 ' + fmt(info.score) + ' · 강탈 ' + info.steals + '개 · 도감 ' + info.dex + '/12\n' + C.shareUrl;
+    return (G.daily.isNewYear(info.date) ? '🎉 2027 첫 기록 · ' : '') + '버기 스카이 레이드 ' + what + ' · 점수 ' + fmt(info.score) + ' · 강탈 ' + info.steals + '개 · 도감 ' + info.dex + '/12\n' + C.shareUrl;
   }
 
   function close() { if (overlay) { overlay.remove(); overlay = null; } }

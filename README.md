@@ -14,7 +14,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 번호 | 게임 | 경로 |
 |---|---|---|
 | 01 | 버기 스카이 레이드 (Buggi Sky Raid) v0.2 | `games/01-sky-raid/index.html` (옛 주소 `games/01-buggi-squad/`는 이리로 이동) |
-| 02 | 버기 블록 레이드 (Buggi Block Raid) v0.1 | `games/02-block-raid/index.html` |
+| 02 | 버기 블록 레이드 (Buggi Block Raid) v0.2 | `games/02-block-raid/index.html` |
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.2 | `games/03-buggi-dig/index.html` |
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
 

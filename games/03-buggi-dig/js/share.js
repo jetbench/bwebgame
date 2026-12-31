@@ -24,7 +24,8 @@
       rows.push(cells.join(''));
     }
     var score = ok ? Math.round(G.core.bagTotal(run) * G.core.mult(run)) : 0;
-    return '⛏ 버기 땅굴 탐험대 · 오늘의 지층 ' + dateKo(date) + '\n' + rows.join('\n') + '\n' +
+    var head = G.daily && G.daily.isNewYear(date) ? '🎉 2027 첫 기록 · ' : '';   // 2027-01-01 하루만
+    return head + '⛏ 버기 땅굴 탐험대 · 오늘의 지층 ' + dateKo(date) + '\n' + rows.join('\n') + '\n' +
       '깊이 ' + run.maxDepth + '행 · 귀환 ' + (ok ? '✅' : '❌') + ' · 세트 ×' + run.sets + '\n' +
       (ok ? '점수 ' + score + ' · 보석 ' + run.bag.length + '개' : '보석 ' + run.bag.length + '개를 들고 있었어요') + '\n' + C.daily.url;
   }

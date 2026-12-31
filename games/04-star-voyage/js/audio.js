@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var SV = window.SV;
-  var MASTER = 0.32, BGM = 0.22;          // 기본 작게. 효과음은 master 에, 배경음은 bgm 버스(→ 저역 필터 → master)
+  var MASTER = 0.24, BGM = 0.13;          // 기본 작게 (v0.2.1: 0.32/0.22 → 0.24/0.13, 끄기 기본은 아님). 효과음은 master 에, 배경음은 bgm 버스(→ 저역 필터 → master)
   var ac = null, master = null, bgm = null, lp = null, noiseBuf = null, drone = [];
   var muted = SV.store.getMute(), mood = 'normal', bellT = null, started = false;
 

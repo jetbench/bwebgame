@@ -413,5 +413,10 @@
   /* ?stage=N: 깬 스테이지+1 까지만 (넘으면 허용 최대로). 숫자가 아니면 무시 */
   var qs = intParam(params.stage);
   if (qs != null) startStage(Math.max(1, Math.min(maxStage(), qs)));
+  /* #daily: 허브 「오늘의 버기」 띠에서 바로 오늘의 비행 (타이틀 버튼과 같은 길, 잠금 없음). 새로고침 반복을 막으려 해시는 지움 */
+  else if (/^#daily$/.test(location.hash || '')) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 무시 */ }
+    startDaily();
+  }
   requestAnimationFrame(loop);
 })();

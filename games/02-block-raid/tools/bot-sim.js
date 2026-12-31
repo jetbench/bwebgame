@@ -1,0 +1,180 @@
+/* 헤드리스 봇 시뮬레이터 (node). 게임의 js/config.js + js/core.js 를 그대로 vm 에 올려 돌린다 (DOM 없음).
+ * 1번 games/01-sky-raid/tools/bot-sim.js 의 vm 방식을 따름 (3번 땅굴 봇과 같은 틀).
+ * 사용: node games/02-block-raid/tools/bot-sim.js [판 수=1000] [--json docs/bot/block-raid.json] [--set a.b=값 ...] [--seed0 N]
+ *  봇 3종 (강화 없음, 처음 시작한 사람 조건):
+ *   random  — 손에 든 조각 중 아무거나, 놓을 수 있는 아무 칸에
+ *   novice  — 처음 하는 사람: 줄이 지워지는 자리를 찾으면 거기(색·예고는 안 봄), 없으면 아래·왼쪽부터 채움. 25%는 아무 데나(실수)
+ *   expert  — 잘하는 사람: 모든 조각·자리를 따져 공격·방어·회복 값 + 판 모양(구멍·막힘)을 점수로. 공격 예고가 다음 턴이면 방어색을 더 쳐 줌
+ *  보고: 첫 층 클리어율, 평균 도달 층, 5층 클리어율, 첫 줄 지우기까지 수, 층별 패배 원인. */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm');
+var ROOT = path.join(__dirname, '..', 'js');
+var ctx = { Math: Math, console: console, JSON: JSON };
+ctx.globalThis = ctx;
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8'), ctx, { filename: 'config.js' });
+var G = ctx.G, C = G.CONFIG;
+// --set a.b.c=값 (튜닝용). 설정을 바꾼 뒤 core 를 올린다 (core 가 시작할 때 CONFIG 를 읽음)
+process.argv.forEach(function (a, i) {
+  if (a !== '--set') return;
+  var kv = process.argv[i + 1].split('='), ks = kv[0].split('.'), o = C;
+  for (var k = 0; k < ks.length - 1; k++) o = o[ks[k]];
+  o[ks[ks.length - 1]] = JSON.parse(kv[1]);
+  console.log('set', kv[0], '=', kv[1]);
+});
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'core.js'), 'utf8'), ctx, { filename: 'core.js' });
+var K = G.core, N = K.N, SH = K.SHAPES;
+var args = process.argv.slice(2);
+var GAMES = parseInt(args[0], 10) || 1000;
+var ji = args.indexOf('--json'), JSON_OUT = ji >= 0 ? args[ji + 1] : null;
+var si = args.indexOf('--seed0'), SEED0 = si >= 0 ? parseInt(args[si + 1], 10) : 1;
+
+function mkRand(seed) { var s = seed >>> 0 || 1; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/** 놓을 수 있는 모든 (조각, x, y) */
+function moves(run) {
+  var out = [];
+  for (var ti = 0; ti < 3; ti++) {
+    var p = run.tray[ti]; if (!p) continue;
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (K.fits(run.board, p.s, x, y)) out.push({ ti: ti, x: x, y: y });
+  }
+  return out;
+}
+/** 놓은 뒤 판과 지운 칸 색 수 (core.place 를 흉내 낸 가벼운 계산) */
+function simulate(run, m) {
+  var b = run.board.slice(), p = run.tray[m.ti], s = SH[p.s];
+  s.c.forEach(function (q) { b[(m.y + q[1]) * N + m.x + q[0]] = p.c; });
+  var rows = [], cols = [], x, y;
+  for (y = 0; y < N; y++) { var f = true; for (x = 0; x < N; x++) if (!b[y * N + x]) { f = false; break; } if (f) rows.push(y); }
+  for (x = 0; x < N; x++) { var g = true; for (y = 0; y < N; y++) if (!b[y * N + x]) { g = false; break; } if (g) cols.push(x); }
+  var seen = {}, cnt = [0, 0, 0, 0, 0];
+  rows.forEach(function (yy) { for (var xx = 0; xx < N; xx++) seen[yy * N + xx] = 1; });
+  cols.forEach(function (xx) { for (var yy = 0; yy < N; yy++) seen[yy * N + xx] = 1; });
+  Object.keys(seen).forEach(function (k) { cnt[b[+k]]++; b[+k] = 0; });
+  return { board: b, lines: rows.length + cols.length, cnt: cnt, cells: Object.keys(seen).length };
+}
+/** 판 모양 나쁨 정도: 사방이 막힌 빈칸, 빈칸-찬칸 경계 길이 */
+function roughness(b) {
+  var holes = 0, edges = 0;
+  for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+    var i = y * N + x, e = !b[i];
+    if (x < N - 1 && e !== !b[i + 1]) edges++;
+    if (y < N - 1 && e !== !b[i + N]) edges++;
+    if (e) {
+      var nb = 0;
+      if (x === 0 || b[i - 1]) nb++; if (x === N - 1 || b[i + 1]) nb++;
+      if (y === 0 || b[i - N]) nb++; if (y === N - 1 || b[i + N]) nb++;
+      if (nb === 4) holes++;
+    }
+  }
+  return holes * 3 + edges * 0.35;
+}
+function nextAtk(run) {
+  var best = null;
+  for (var ti = 0; ti < run.monster.tracks.length; ti++) { var it = K.intentOf(run, ti); if (it.k === 'atk' && (!best || it.t < best.t)) best = it; }
+  return best;
+}
+
+var bots = {
+  random: {
+    move: function (run, R) { var ms = moves(run); return ms[Math.floor(R() * ms.length)]; },
+    charm: function (run, R) { return Math.floor(R() * run.reward.length); },
+    skill: function () { return false; }
+  },
+  novice: {
+    miss: 0.25,
+    move: function (run, R) {
+      var ms = moves(run);
+      if (R() < this.miss) return ms[Math.floor(R() * ms.length)];   // 실수
+      var best = null, bs = -1e9;
+      ms.forEach(function (m) {
+        var r = simulate(run, m), sc = r.lines * 100 + m.y * 2 - m.x * 0.5 + R() * 0.5;   // 줄 지우기 > 아래·왼쪽부터
+        if (sc > bs) { bs = sc; best = m; }
+      });
+      return best;
+    },
+    charm: function () { return 0; },                          // 첫 번째 부적
+    skill: function (run) { return run.skill === 1; }           // 생기면 바로 씀
+  },
+  expert: {
+    move: function (run, R) {
+      var ms = moves(run), atk = nextAtk(run), soon = atk && atk.t <= 1, low = run.hp < run.maxHp * 0.5;
+      var best = null, bs = -1e9;
+      ms.forEach(function (m) {
+        var r = simulate(run, m), c = r.cnt, mult = r.lines ? 1 + C.lineBonus * (r.lines - 1) : 0;
+        var dmg = (r.cells + c[1] * C.dmgFireExtra) * mult, sh = c[2] * mult, heal = c[3] * C.healPerCell * mult;
+        var need = soon ? Math.max(0, atk.v - run.shield) : 0;
+        var sc = dmg * 1.0 + Math.min(sh, need + 4) * (soon ? 1.6 : 0.4) + heal * (low ? 1.4 : 0.3) + r.lines * 6 - roughness(r.board) * 1.2 + R() * 0.1;
+        if (sc > bs) { bs = sc; best = m; }
+      });
+      return best;
+    },
+    charm: function (run) {
+      var pref = ['fire', 'lantern', 'wall', 'thorn', 'sprout', 'broom'];
+      var bi = 0, bp = 99;
+      run.reward.forEach(function (id, i) { var p = pref.indexOf(id); if (p < bp) { bp = p; bi = i; } });
+      return bi;
+    },
+    skill: function (run) {
+      if (run.skill !== 1) return false;
+      var junk = run.board.filter(function (v) { return v === K.JUNK; }).length;
+      return junk >= 4 || run.monster.hp <= C.skillDamage;
+    }
+  }
+};
+
+function play(botName, seed) {
+  var bot = bots[botName], R = mkRand(seed * 2654435761 + 7), run = K.newRun({ seed: seed });
+  var res = { floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [] };
+  var ft = 0, guard = 0;
+  while (guard++ < 2000) {
+    if (run.phase === 'reward') { K.chooseReward(run, bot.charm(run, R)); res.floorTurns.push(ft); ft = 0; continue; }
+    if (run.phase !== 'play') break;
+    if (bot.skill(run)) { K.useSkill(run); continue; }
+    var m = bot.move(run, R);
+    if (!m) { run.phase = 'over'; run.cause = '놓을 자리가 없어요'; break; }
+    var ev = K.place(run, m.ti, m.x, m.y);
+    if (!ev) { run.phase = 'over'; run.cause = 'bot 오류'; break; }
+    ft++; res.turns++;
+    if (ev.lines && res.firstClearTurn == null) res.firstClearTurn = res.turns;
+    if (ev.killed && run.floor === 1) res.floor1Clear = true;
+  }
+  res.floor = run.floor; res.win = run.phase === 'win'; res.cause = run.phase === 'over' ? (run.cause || '?') : '';
+  if (res.win) res.floorTurns.push(ft);
+  if (res.floor > 1) res.floor1Clear = true;
+  return res;
+}
+
+function summarize(name) {
+  var n = GAMES, f1 = 0, wins = 0, floors = 0, firsts = [], reach = [0, 0, 0, 0, 0, 0], causes = {}, f1turns = [], turns = 0;
+  for (var g = 0; g < n; g++) {
+    var r = play(name, SEED0 + g);
+    if (r.floor1Clear) { f1++; f1turns.push(r.floorTurns[0]); }
+    if (r.win) wins++;
+    var reached = r.win ? 6 : r.floor;
+    floors += Math.min(5, r.floor); for (var k = 1; k <= Math.min(5, reached - (r.win ? 0 : 0)); k++) reach[k]++;
+    if (r.firstClearTurn != null) firsts.push(r.firstClearTurn);
+    if (r.cause) { var key = '층' + r.floor + ' ' + r.cause.replace(/\d+$/, '').trim(); causes[key] = (causes[key] || 0) + 1; }
+    turns += r.turns;
+  }
+  function avg(a) { return a.length ? +(a.reduce(function (x, y) { return x + y; }, 0) / a.length).toFixed(1) : null; }
+  function med(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
+  return {
+    bot: name, games: n,
+    floor1ClearPct: +(f1 / n * 100).toFixed(1),
+    winPct: +(wins / n * 100).toFixed(1),
+    avgFloor: +(floors / n).toFixed(2),
+    reachPct: reach.slice(1, 6).map(function (v) { return +(v / n * 100).toFixed(1); }),
+    firstClearTurnMedian: med(firsts), firstClearTurnAvg: avg(firsts),
+    floor1TurnsAvg: avg(f1turns), avgTurns: +(turns / n).toFixed(1),
+    topCauses: Object.keys(causes).sort(function (a, b) { return causes[b] - causes[a]; }).slice(0, 5).map(function (k) { return k + ' ' + (causes[k] / n * 100).toFixed(1) + '%'; })
+  };
+}
+
+// 참고용: 실수가 절반인 처음 하는 사람 (기준은 novice)
+bots.novice50 = Object.create(bots.novice); bots.novice50.miss = 0.5;
+var out = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, floor1: { hp: K.MONSTERS[0].hp, tracks: K.MONSTERS[0].tracks }, bots: ['random', 'novice', 'expert', 'novice50'].map(summarize) };
+out.bots.forEach(function (b) {
+  console.log(b.bot.padEnd(7) + ' 첫 층 ' + String(b.floor1ClearPct).padStart(5) + '%  5층 클리어 ' + String(b.winPct).padStart(5) + '%  평균 층 ' + b.avgFloor + '  층별 도달 ' + b.reachPct.join('/') + '  첫 줄 ' + b.firstClearTurnMedian + '수(중앙)  첫 층 ' + b.floor1TurnsAvg + '수  ' + b.topCauses.join(', '));
+});
+if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2)); console.log('저장', JSON_OUT); }
