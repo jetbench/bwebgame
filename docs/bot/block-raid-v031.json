@@ -1,0 +1,122 @@
+{
+  "game": "buggi-block-raid",
+  "version": "v0.3.1",
+  "games": 1000,
+  "seed0": 1,
+  "floor1": {
+    "hp": 28,
+    "tracks": [
+      [
+        {
+          "k": "atk",
+          "t": 3,
+          "v": 5
+        },
+        {
+          "k": "atk",
+          "t": 3,
+          "v": 6
+        }
+      ]
+    ]
+  },
+  "bots": [
+    {
+      "bot": "random",
+      "games": 1000,
+      "floor1ClearPct": 70.3,
+      "winPct": 2.1,
+      "avgFloor": 2.37,
+      "reachPct": [
+        100,
+        70.3,
+        42.5,
+        16.6,
+        7.3
+      ],
+      "firstClearTurnMedian": 11,
+      "firstClearTurnAvg": 10.2,
+      "floor1TurnsAvg": 14,
+      "avgTurns": 34.6,
+      "topCauses": [
+        "층1 놓을 자리가 없어요 29.7%",
+        "층2 놓을 자리가 없어요 27.7%",
+        "층3 놓을 자리가 없어요 23.2%",
+        "층4 놓을 자리가 없어요 8.0%",
+        "층5 구김 종이용의 공격 3.2%"
+      ]
+    },
+    {
+      "bot": "novice",
+      "games": 1000,
+      "floor1ClearPct": 99.8,
+      "winPct": 39.7,
+      "avgFloor": 4.73,
+      "reachPct": [
+        100,
+        99.8,
+        97.8,
+        90.2,
+        85.1
+      ],
+      "firstClearTurnMedian": 1,
+      "firstClearTurnAvg": 1.5,
+      "floor1TurnsAvg": 8.4,
+      "avgTurns": 64.6,
+      "topCauses": [
+        "층5 구김 종이용의 공격 34.2%",
+        "층5 놓을 자리가 없어요 11.2%",
+        "층3 놓을 자리가 없어요 7.6%",
+        "층4 놓을 자리가 없어요 4.4%",
+        "층2 놓을 자리가 없어요 2.0%"
+      ]
+    },
+    {
+      "bot": "expert",
+      "games": 1000,
+      "floor1ClearPct": 100,
+      "winPct": 71.5,
+      "avgFloor": 5,
+      "reachPct": [
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "firstClearTurnMedian": 1,
+      "firstClearTurnAvg": 1,
+      "floor1TurnsAvg": 6.7,
+      "avgTurns": 57.4,
+      "topCauses": [
+        "층5 구김 종이용의 공격 25.7%",
+        "층5 놓을 자리가 없어요 2.8%"
+      ]
+    },
+    {
+      "bot": "novice50",
+      "games": 1000,
+      "floor1ClearPct": 97.6,
+      "winPct": 23,
+      "avgFloor": 4.15,
+      "reachPct": [
+        100,
+        97.6,
+        89.4,
+        71,
+        57.4
+      ],
+      "firstClearTurnMedian": 1,
+      "firstClearTurnAvg": 2.6,
+      "floor1TurnsAvg": 10.3,
+      "avgTurns": 59.5,
+      "topCauses": [
+        "층5 구김 종이용의 공격 24.3%",
+        "층3 놓을 자리가 없어요 18.1%",
+        "층4 놓을 자리가 없어요 11.4%",
+        "층5 놓을 자리가 없어요 10.1%",
+        "층2 놓을 자리가 없어요 8.2%"
+      ]
+    }
+  ]
+}

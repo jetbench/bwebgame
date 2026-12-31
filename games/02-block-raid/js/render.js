@@ -363,6 +363,17 @@
     if (run.combo >= 2) text('콤보 ' + run.combo, 18 + 4, 60, 14, P.lantern, 'left', 900, 3);
   }
 
+  /** (v0.3.1) 부적 카드 오른쪽 위: 짝인 줄 색 작은 블록 + 글 (빨강 줄·파랑 줄·회색·모든 줄) */
+  var PAIR = { fire: [[1], '빨강 줄'], shield: [[2], '파랑 줄'], junk: [[4], '회색'], any: [[1, 2, 3], '모든 줄'] };
+  function pairTag(pair, rx, cy) {
+    var pr = PAIR[pair]; if (!pr) return;
+    var cols = pr[0], n = cols.length, w = n * 9 - 2;
+    text(pr[1], rx - w - 4, cy, 10, '#4a5262', 'right', 800);
+    for (var i = 0; i < n; i++) {
+      var x = rx - w + i * 9, pal = COLORS[cols[i]];
+      c.fillStyle = pal[0]; c.fillRect(x, cy - 4, 7, 7); c.lineWidth = 1; c.strokeStyle = pal[1]; c.strokeRect(x + 0.5, cy - 3.5, 6, 6);
+    }
+  }
   function charmsRow(S) {
     var run = S.run;
     for (var k = 0; k < run.slots; k++) {
@@ -498,6 +509,7 @@
         iconCharm(id, cx - 110, cy, 13);
         text(ch.name, cx - 78, cy - 11, 17, P.ink, 'left', 900);
         text(ch.desc, cx - 78, cy + 12, 12, '#4a5262', 'left', 700);
+        pairTag(ch.pair, cx + 132, cy - 12);
       } });
       c.globalAlpha = 1;
     }

@@ -236,7 +236,7 @@ if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2)); consol
 
 /* ───────── 오늘의 지층 30일 검증 ───────── */
 function dailyCheck() {
-  var di = args.indexOf('--daily'), days = parseInt(args[di + 1], 10) || 30;
+  var di = args.indexOf('--daily'), days = parseInt(args[di + 1], 10) || 30, DAYS0 = days;
   var fi = args.indexOf('--from'), from = fi >= 0 ? args[fi + 1] : G.daily.today();
   var WRITE = args.indexOf('--write') >= 0, BAND = C.daily.band, TRIES = 200, MAXCAND = 12;
   // 기준: 일반 모드 (무작위 지층) 에서 처음 하는 봇
@@ -252,7 +252,12 @@ function dailyCheck() {
   var rows = [], fix = {}, d0 = Date.parse(from + 'T00:00:00Z');
   for (var d = 0; d < days; d++) {
     var date = new Date(d0 + d * 86400000).toISOString().slice(0, 10), cand = 0, first = rateOf(G.daily.candidate(date, 0)), cur = first;
-    while (Math.abs(cur.ret - base) > BAND && cand < MAXCAND) { cand++; cur = rateOf(G.daily.candidate(date, cand)); }
+    var bestC = 0, bestR = first;   // (회의 #13) 범위 안 후보가 없으면 기준에 가장 가까운 후보
+    while (Math.abs(cur.ret - base) > BAND && cand < MAXCAND) {
+      cand++; cur = rateOf(G.daily.candidate(date, cand));
+      if (Math.abs(cur.ret - base) < Math.abs(bestR.ret - base)) { bestC = cand; bestR = cur; }
+    }
+    if (Math.abs(cur.ret - base) > BAND) { cand = bestC; cur = bestR; }
     if (cand > 0) fix[date] = cand;
     rows.push({ date: date, cand0: +first.ret.toFixed(1), used: cand, ret: +cur.ret.toFixed(1), depth: +cur.depth.toFixed(1), sets: +cur.sets.toFixed(2), heartFail: +cur.heart.toFixed(1), ok: Math.abs(cur.ret - base) <= BAND });
   }
@@ -261,19 +266,32 @@ function dailyCheck() {
   rows.forEach(function (r) { console.log(r.date, '후보0', r.cand0 + '%', r.used ? '→ #' + r.used + ' ' + r.ret + '%' : '', r.ok ? '' : '(범위 밖)'); });
   if (!WRITE) return;
   var root = path.join(__dirname, '..'), dj = path.join(root, 'js', 'daily.js');
-  var src = fs.readFileSync(dj, 'utf8').replace(/(\/\* @@DAILY_FIX@@[^\n]*\n)[\s\S]*?(\s*\/\* @@END@@ \*\/)/, '$1  var FIX = ' + JSON.stringify(fix).replace(/,/g, ', ') + ';$2');
+  var docs = path.join(root, '..', '..', 'docs'), jp = path.join(docs, 'bot', 'dig-daily.json');
+  // (회의 #13) 이어 쓰기: 이번 범위 밖의 옛 표·행은 그대로 두고 합친다 (지난 날짜의 시드가 바뀌면 안 됨)
+  var lastDate = rows[rows.length - 1].date, inRange = function (dt) { return dt >= from && dt <= lastDate; };
+  var allFix = {};
+  Object.keys(G.daily.FIX).forEach(function (k) { if (!inRange(k)) allFix[k] = G.daily.FIX[k]; });
+  Object.keys(fix).forEach(function (k) { allFix[k] = fix[k]; });
+  var sorted = {}; Object.keys(allFix).sort().forEach(function (k) { sorted[k] = allFix[k]; });
+  var oldRows = []; try { oldRows = JSON.parse(fs.readFileSync(jp, 'utf8')).rows || []; } catch (e) { /* 없음 */ }
+  rows = oldRows.filter(function (r) { return !inRange(r.date); }).concat(rows).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var end = rows[rows.length - 1].date;   // 표 끝 = 합친 행의 마지막 날
+  out.rows = rows; out.fix = sorted; out.tableEnd = end; out.from = rows[0].date; out.days = rows.length; out.replaced = Object.keys(sorted).length;
+  out.allInBand = rows.every(function (r) { return r.ok; });
+  var src = fs.readFileSync(dj, 'utf8').replace(/(\/\* @@DAILY_FIX@@[^\n]*\n)[\s\S]*?(\s*\/\* @@END@@ \*\/)/, '$1  var FIX = ' + JSON.stringify(sorted).replace(/,/g, ', ') + ';$2');
+  src = src.replace(/var FIX_END = '[^']*';/, "var FIX_END = '" + end + "';");
   fs.writeFileSync(dj, src);
-  var docs = path.join(root, '..', '..', 'docs');
-  fs.writeFileSync(path.join(docs, 'bot', 'dig-daily.json'), JSON.stringify(out, null, 2));
-  var md = '# 버기 땅굴 탐험대 · 오늘의 지층 30일 시드 검증\n\n' +
-    '`node games/03-buggi-dig/tools/bot-sim.js --daily ' + days + ' --from ' + from + ' --write` 로 만든 표 (' + G.daily.today() + ' KST).\n\n' +
+  fs.writeFileSync(jp, JSON.stringify(out, null, 2));
+  days = rows.length;
+  var md = '# 버기 땅굴 탐험대 · 오늘의 지층 시드 검증 (' + out.from + ' ~ ' + end + ', ' + days + '일)\n\n' +
+    '**표 끝 날짜: ' + end + '** (`js/daily.js` `FIX_END`). 그 14일 전부터 개발 주소에서만 콘솔 경고. 마지막으로 `node games/03-buggi-dig/tools/bot-sim.js --daily ' + DAYS0 + ' --from ' + from + ' --write` (' + G.daily.today() + ' KST) — 범위 밖 옛 행은 그대로 합침.\n\n' +
     '- 봇: 처음 하는 사람(novice: 빨간 예고 칸 피함, 5걸음 안 보석, 산소 절반에 귀환) + 8% 실수, 강화 Lv0 (오늘의 지층 조건과 같음)\n' +
     '- 기준 = 일반 모드(무작위 지층 ' + NB + '판) 귀환율 **' + out.baseFirstTimeNormalPct + '%** (실수 없는 novice Lv0 는 ' + noviceNormal + '%)\n' +
     '- 그날 지층 하나를 봇 난수만 바꿔 ' + TRIES + '번 돌린 귀환율이 기준 ±' + BAND + '%p 밖이면 후보 시드 #1, #2 … 로 교체 → `js/daily.js` FIX 표\n' +
     '- 귀환 = 보석 3개 이상 들고 캠프로 (봇 보고서의 returnPct 와 같은 뜻)\n\n' +
     '| 날짜(KST) | 후보 0 귀환율 | 쓴 후보 | 쓴 지층 귀환율 | 평균 깊이 | 평균 세트 | 낙석 실패 | 범위 |\n|---|---|---|---|---|---|---|---|\n' +
     rows.map(function (r) { return '| ' + r.date + ' | ' + r.cand0 + '% | ' + (r.used ? '#' + r.used : '0') + ' | ' + r.ret + '% | ' + r.depth + ' | ' + r.sets + ' | ' + r.heartFail + '% | ' + (r.ok ? '✅' : '❌') + ' |'; }).join('\n') +
-    '\n\n교체 ' + out.replaced + '일 / ' + days + '일. 표에 없는 날(30일 뒤)은 후보 0 — 다음 운영 회의 때 다시 돌려 FIX 표를 늘린다.\n';
+    '\n\n교체 ' + out.replaced + '일 / ' + days + '일. 범위 안 후보가 12개 안에 없는 날은 기준에 가장 가까운 후보(❌ 표시). 표 끝 뒤 날짜는 후보 0(검증 안 됨) — 끝나기 전에 `--from <다음 날> --write` 로 늘린다.\n';
   fs.writeFileSync(path.join(docs, 'dig-daily-table.md'), md);
   console.log('wrote js/daily.js FIX, docs/dig-daily-table.md, docs/bot/dig-daily.json');
 }

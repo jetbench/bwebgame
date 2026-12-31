@@ -7,7 +7,8 @@
  *      12/31 23:59 캠프 단계(한 턴도 안 함) → 1/1 00:01: 12/31 기록 없이 지우기만
  *  (5) 다른 탭 경합: 날짜 넘김 0점(stale) 기록을 귀환 점수가 덮어씀, 진짜 기록은 안 덮음
  *  (6) 일시정지 문구 = 실제 동작 (같은 날 이어하기 / 자정 지나면 0점), 연습 판 문구 따로
- *  (7) 공식 판이 끝난 뒤 다시 하기 = 연습 판 */
+ *  (7) 공식 판이 끝난 뒤 다시 하기 = 연습 판
+ *  (8) 2번 v0.3.1 부적 카드: 짝 줄 표시, 설명 글이 카드 안 */
 'use strict';
 var path = require('path'), fs = require('fs');
 function loadPw() { var t = [process.env.PW_CORE, 'playwright-core', 'playwright'].filter(Boolean); for (var i = 0; i < t.length; i++) { try { return require(t[i]); } catch (e) { /* 다음 */ } } console.error('playwright-core 없음 (PW_CORE)'); process.exit(2); }
@@ -159,6 +160,47 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   check('(5c) 진짜 기록은 stale 0점이 못 덮음', !r5b.r && r5b.rec.best.score === 777, JSON.stringify(r5b.rec));
   check('콘솔 에러 0 (5)', p.errs.length === 0, p.errs.join(' | '));
   await p.ctx.close();
+
+  // ── (8) 2번 부적 카드: 짝 줄 표시 + 설명 글이 카드 안 (v0.3.1) ──
+  p = await fresh();
+  await p.goto(BASE + 'games/02-block-raid/index.html');
+  await p.evaluate(function () { localStorage.clear(); localStorage.setItem('buggi2_tut2', '1'); localStorage.setItem('buggi2_onboard', '1'); });
+  await p.goto(BASE + 'games/02-block-raid/index.html');
+  await p.waitForTimeout(400);
+  var sets = [['thorn', 'fire', 'broom'], ['wall', 'sprout', 'lantern']];
+  for (var q = 0; q < sets.length; q++) {
+    var w8 = await p.evaluate(function (ids) {
+      G.debug.newGame(); var S = G.debug.S; S.run.phase = 'reward'; S.run.reward = ids; S.screen = 'reward'; S.screenT = 5; window.__txt = [];
+      return new Promise(function (r) { setTimeout(function () {
+        var cv = document.createElement('canvas').getContext('2d'), K = G.core, out = [];
+        ids.forEach(function (id) { cv.font = '700 12px ' + getComputedStyle(document.body).fontFamily; out.push([id, Math.round(cv.measureText(K.CHARMS[id].desc).width), K.CHARMS[id].desc, K.CHARMS[id].pair]); });
+        r({ w: out, txt: window.__txt.join('|') });
+      }, 300); });
+    }, sets[q]);
+    await shot(p, 'block-charm-cards-' + (q + 1));
+    var fitOk = w8.w.every(function (x) { return x[1] <= 214; }), tagOk = w8.w.every(function (x) { return x[3]; }) && /빨강 줄|파랑 줄|회색|모든 줄/.test(w8.txt);
+    check('(8) 2번 부적 카드 ' + sets[q].join('·') + ': 설명 글 카드 안(≤214px), 짝 줄 표시', fitOk && tagOk, JSON.stringify(w8.w));
+  }
+  check('2번 콘솔 에러 0 (8)', p.errs.length === 0, p.errs.join(' | '));
+  await p.ctx.close();
+
+  // ── (9) 데일리 표 끝 경고: 개발 주소에서만, 끝나기 14일 전부터 ──
+  var games9 = [['01-sky-raid', '오늘의 비행'], ['03-buggi-dig', '오늘의 지층']];
+  for (var g9 = 0; g9 < games9.length; g9++) {
+    var res9 = [];
+    for (var dv of ['2027-01-15', '2027-04-15', '2027-04-16']) {
+      p = await fresh();
+      var warns = [];
+      p.on('console', function (m) { if (m.type() === 'warning') warns.push(m.text()); });
+      await p.goto(BASE + 'games/' + games9[g9][0] + '/index.html?devnow=' + dv);
+      await p.waitForTimeout(300);
+      var end9 = await p.evaluate(function () { return [G.daily.FIX_END, G.daily.tableDaysLeft()]; });
+      res9.push([dv, warns.filter(function (w) { return /데일리 시드표/.test(w); }).length, end9[0], end9[1]]);
+      if (p.errs.length) res9.push('ERR ' + p.errs.join(' | '));
+      await p.ctx.close();
+    }
+    check('(9) ' + games9[g9][1] + ' 표 끝 ' + res9[0][2] + ': 1/15 경고 없음, 끝나기 14일 전부터 경고', res9[0][1] === 0 && res9[2][1] === 1 && res9[0][2] >= '2027-04-29' && res9.length === 3, JSON.stringify(res9));
+  }
 
   await browser.close();
   var bad = results.filter(function (r) { return !r[1]; });

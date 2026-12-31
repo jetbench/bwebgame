@@ -34,25 +34,29 @@
   });
   var MONO = 0, DOM_H = 1;
 
-  // 부적 6종 (노란 버카가 층마다 3개 보여 준다)
+  // 부적 6종 (노란 버카가 층마다 3개 보여 준다). 수치는 config.js charm (v0.3.1 회의 #13 균형), 설명도 그 값으로.
+  // pair = 짝인 줄 색 (부적 카드의 작은 색 점): fire 빨강, shield 파랑, leaf 초록, junk 회색, any 모든 색
+  var CH = C.charm;
+  function pctUp(m) { return '+' + Math.round((m - 1) * 100) + '%'; }
   var CHARMS = {
-    fire: { name: '불꽃 부적', desc: '빨강 공격 +50%', icon: 'fire' },
-    wall: { name: '두 겹 방패', desc: '2줄 이상 동시에 지우면 방패 +6', icon: 'shield' },
-    sprout: { name: '새싹 부적', desc: '콤보 2부터 지울 때마다 HP +3', icon: 'leaf' },
-    broom: { name: '먼지털이', desc: '회색 방해 블록 1칸 지우면 공격 +4', icon: 'broom' },
-    lantern: { name: '등불 부적', desc: '콤보 배수 2배로 쑥쑥', icon: 'lantern' },
-    thorn: { name: '가시 방패', desc: '방패로 막은 피해만큼 되갚기', icon: 'thorn' }
+    fire: { name: '불꽃 부적', desc: '빨강 공격 ' + pctUp(CH.fireMult), icon: 'fire', pair: 'fire' },
+    wall: { name: '두 겹 방패', desc: CH.wallLines + '줄 이상 동시에 지우면 방패 +' + CH.wallShield, icon: 'shield', pair: 'any' },
+    sprout: { name: '새싹 부적', desc: '콤보 ' + CH.sproutCombo + '부터 지울 때마다 HP +' + CH.sproutHeal, icon: 'leaf', pair: 'any' },
+    broom: { name: '먼지털이', desc: '회색 방해 블록 1칸 지우면 공격 +' + CH.broomPer, icon: 'broom', pair: 'junk' },
+    lantern: { name: '등불 부적', desc: '콤보 배수 ' + CH.lanternStep + '배 빠르게', icon: 'lantern', pair: 'any' },
+    thorn: { name: '가시 방패', desc: '방패 ' + pctUp(CH.thornShield) + ', 막으면 ' + CH.thornMult + '배 되갚기', icon: 'thorn', pair: 'shield' }
   };
   var CHARM_IDS = Object.keys(CHARMS);
 
   // 몬스터 (모두 오리지널: 밤의 종이공예 괴물). 행동 패턴을 순서대로 돈다. t = 몇 턴 뒤.
   // v0.3 (회의 #12): 종이용 HP 320 → 310, 큰 공격 22 → 20 (봇 표 docs/block-raid-bot-report.md). 1층 박쥐는 그대로.
+  // v0.3.1 (회의 #13): 부적 버프로 전체가 쉬워진 만큼 종이용 공격 14 → 15, 막기 12 → 20, 큰 공격 20 → 22 (HP 그대로).
   var MONSTERS = [
     { id: 'bat', name: '펄럭 종이박쥐', hp: 28, tracks: [[{ k: 'atk', t: 3, v: 5 }, { k: 'atk', t: 3, v: 6 }]] },
     { id: 'ink', name: '얼룩 잉크방울', hp: 50, tracks: [[{ k: 'atk', t: 3, v: 7 }, { k: 'junk', t: 2, v: 3 }, { k: 'atk', t: 2, v: 6 }]] },
     { id: 'crab', name: '싹둑 가위게', hp: 85, tracks: [[{ k: 'atk', t: 3, v: 10 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 8 }, { k: 'junk', t: 2, v: 3 }]] },
     { id: 'knight', name: '압정 기사', hp: 135, mid: true, tracks: [[{ k: 'junk', t: 2, v: 4 }, { k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 2, v: 11 }]] },
-    { id: 'dragon', name: '구김 종이용', hp: 310, boss: true, tracks: [[{ k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 3, v: 20 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'junk', t: 3, v: 5 }]] }
+    { id: 'dragon', name: '구김 종이용', hp: 310, boss: true, tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 20 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'junk', t: 3, v: 5 }]] }
   ];
 
   // ───── 난수 (mulberry32, 상태를 run.s 에 저장) ─────
@@ -170,7 +174,7 @@
     run.hp = Math.max(0, run.hp - dmg);
     ev.playerHit = (ev.playerHit || 0) + dmg;
     ev.blocked = (ev.blocked || 0) + blocked;
-    if (blocked > 0 && has(run, 'thorn')) { ev.reflect = (ev.reflect || 0) + blocked; damageMonster(run, blocked, ev); }
+    if (blocked > 0 && has(run, 'thorn')) { var rf = Math.round(blocked * CH.thornMult); ev.reflect = (ev.reflect || 0) + rf; damageMonster(run, rf, ev); }
     if (run.hp > 0 && run.hp <= run.maxHp * 0.35) run.stats.crisis++;
   }
 
@@ -238,15 +242,15 @@
       run.combo++; run.miss = 0;
       run.stats.clears += lines;
       run.stats.maxCombo = Math.max(run.stats.maxCombo, run.combo);
-      var step = C.comboStep * (has(run, 'lantern') ? 2 : 1);
+      var step = C.comboStep * (has(run, 'lantern') ? CH.lanternStep : 1);
       var mult = (1 + C.lineBonus * (lines - 1)) * (1 + step * (run.combo - 1));
       ev.mult = Math.round(mult * 100) / 100;
       ev.combo = run.combo;
-      var fireX = C.dmgFireExtra * (has(run, 'fire') ? 1.5 : 1);
+      var fireX = C.dmgFireExtra * (has(run, 'fire') ? CH.fireMult : 1);
       var cells = ev.cleared.length;
-      var dmg = (cells * C.dmgPerCell + cnt[FIRE] * fireX + (has(run, 'broom') ? cnt[JUNK] * 4 : 0)) * mult;
-      var sh = cnt[SHIELD] * C.shieldPerCell * mult + (has(run, 'wall') && lines >= 2 ? 6 : 0);
-      var heal = cnt[LEAF] * C.healPerCell * mult + (has(run, 'sprout') && run.combo >= 2 ? 3 : 0);
+      var dmg = (cells * C.dmgPerCell + cnt[FIRE] * fireX + (has(run, 'broom') ? cnt[JUNK] * CH.broomPer : 0)) * mult;
+      var sh = cnt[SHIELD] * C.shieldPerCell * (has(run, 'thorn') ? CH.thornShield : 1) * mult + (has(run, 'wall') && lines >= CH.wallLines ? CH.wallShield : 0);
+      var heal = cnt[LEAF] * C.healPerCell * mult + (has(run, 'sprout') && run.combo >= CH.sproutCombo ? CH.sproutHeal : 0);
       ev.dmg = Math.round(dmg); ev.shield = Math.round(sh); ev.heal = Math.round(heal);
       ev.cnt = cnt;
       damageMonster(run, ev.dmg, ev);
