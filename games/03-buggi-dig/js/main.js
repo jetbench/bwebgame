@@ -22,11 +22,12 @@
   function pyo(kind, dur) { S.pyo = { kind: kind, t: dur || 1.8, max: dur || 1.8 }; }
   function previewRun() { S.run = K.newRun(newSeed(), S.upg); S.need = 0; }
   function resetAnim() { S.anim = { mv: null, fall: null, swing: 0, swingDir: 'down', hurt: 0, setPop: null, multPop: 0 }; G.fx.clear(); S.queue = null; }
-  /** 일반 판 → buggi3_run. 오늘의 지층 공식(첫) 판 → buggi3_daily_run (v0.2.2, 연습 판은 저장 안 함) */
+  /** 일반 판 → buggi3_run (판 단계만). 오늘의 지층 공식(첫) 판 → buggi3_daily_run (v0.2.2, 연습 판은 저장 안 함).
+   * v0.2.3: 공식 판은 아직 한 칸도 안 판 캠프 단계(phase 'camp')도 저장 → 시작 직후 나가도 같은 날 다시 오면 공식 판으로 이어짐 */
   function saveRun() {
-    if (!S.run || S.run.phase !== 'dig' || S.screen !== 'dive') return;
-    if (!S.run.daily) store.setRun(S.run);
-    else if (!S.run.practice) store.setDailyRun(S.run);
+    if (!S.run || S.screen !== 'dive') return;
+    if (S.run.daily) { if (!S.run.practice && (S.run.phase === 'dig' || S.run.phase === 'camp')) store.setDailyRun(S.run); return; }
+    if (S.run.phase === 'dig') store.setRun(S.run);
   }
   /** 끝난 판의 이어하기 지우기 (일반 판·공식 판 각자 것만) */
   function clearSaved(run) { if (!run.daily) store.clearRun(); else if (!run.practice) store.clearDailyRun(); }
@@ -35,6 +36,7 @@
   var LV0 = { o2: 0, pick: 0, helm: 0 };
   function dailyInfo() { var d = G.daily.today(); if (!S.dailyRec || S.dailyRec.date !== d) S.dailyRec = store.getDaily(d); return S.dailyRec; }
   /** 하루 첫 판만 「오늘 기록」(최고 기록·공유 대상). 같은 날 다시 하기는 「연습」: 기록·공유 없음.
+   * v0.2.3: 연습 판정 = 「그날 공식 판이 끝났는가」(rec.best 있음). 시작 횟수(plays)는 판정에 안 씀 → 시작만 하고 나간 판은 공식 판으로 남는다.
    * 기록 날짜 = 판을 시작한 KST 날짜(run.daily) → 자정을 넘겨 끝나도 시작한 날로 적힌다. */
   function startDaily() {
     staleDaily();
@@ -48,28 +50,31 @@
     run.daily = date;
     S.dailyRec = null;
     var rec = dailyInfo();
-    run.practice = rec.plays > 0 || !!rec.best;
+    run.practice = !!rec.best;
     rec.plays++; store.setDaily(rec);
     beginDive(run, true);
+    if (!run.practice) store.setDailyRun(run);   // 캠프 단계부터 바로 저장 (v0.2.3)
   }
-  /** 오늘 기록(첫 판) 적기. 그사이 저장이 더 늦은 날짜로 바뀌었으면(다른 탭) 건드리지 않음 */
+  /** 오늘 기록(첫 판) 적기. 그사이 저장이 더 늦은 날짜로 바뀌었으면(다른 탭) 건드리지 않음.
+   * v0.2.3: 다른 탭이 날짜 넘김으로 먼저 적은 「귀환 못 함」 0점(best.stale)은 실제로 끝난 판 기록이 덮어씀 */
   function recordDaily(run, best) {
     if (!run.daily || run.practice) return null;
     var sd = store.getDailyDate();
     if (sd && sd > run.daily) return null;
     var rec = store.getDaily(run.daily);
-    if (rec.best) return null;
+    if (rec.best && !(rec.best.stale && !best.stale)) return null;
     rec.plays = Math.max(1, rec.plays); rec.best = best; store.setDaily(rec);
     S.dailyRec = null; dailyInfo();
     return rec;
   }
-  /** 날이 바뀐 공식 판 이어하기: 그 날 기록을 「귀환 못 함」 0점으로 적고 지움 (지금 그 판을 하는 중이면 그대로) */
+  /** 날이 바뀐 공식 판 이어하기: 그 날 기록을 「귀환 못 함」 0점(stale 표시)으로 적고 지움 (지금 그 판을 하는 중이면 그대로).
+   * 한 턴도 안 한 판(캠프에서 나감)은 기록 없이 지우기만 */
   function staleDaily() {
     var dr = store.getDailyRun();
     if (!dr || dr.daily === G.daily.today()) return false;
     if (S.screen === 'dive' && S.run && S.run.daily === dr.daily && !S.run.practice) return false;
     store.clearDailyRun();
-    recordDaily(dr, { score: 0, depth: dr.maxDepth | 0, sets: dr.sets | 0, gems: dr.bag.length, ok: false });
+    if ((dr.turn | 0) > 0) recordDaily(dr, { score: 0, depth: dr.maxDepth | 0, sets: dr.sets | 0, gems: dr.bag.length, ok: false, stale: true });
     return true;
   }
   function doShare() {
@@ -382,7 +387,7 @@
   var host = (window.location && window.location.hostname) || '';
   if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
     G.debug = {
-      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo, startDaily: startDaily, staleDaily: staleDaily, saveRun: saveRun,
+      frames: 0, S: S, act: act, press: onButton, dailyInfo: dailyInfo, startDaily: startDaily, staleDaily: staleDaily, saveRun: saveRun, recordDaily: recordDaily,
       dirs: DIRV
     };
   }

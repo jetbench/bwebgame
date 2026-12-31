@@ -219,9 +219,9 @@
     if (b && b.date === d) {
       var bb = b.best && typeof b.best === 'object' ? b.best : null;
       if (bb) s3 = { done: true, rec: { ok: bb.ok !== false, score: bb.score | 0, gems: bb.gems | 0 } };
-      else if (br && br.daily === d) s3 = { done: false, mid: true };        // 첫 판이 끊김 → 이어하기
-      else if ((b.plays | 0) > 0) s3 = { done: true, rec: null };
     }
+    // v0.2.3 (회의 #13): 3번도 1번처럼 판이 끝나야(best) 「했음」·도장. 시작만 한 판(plays>0, 기록 없음)은 이어하기/안 했음
+    if (!s3.done && br && br.daily === d && (br.turn | 0) > 0) s3 = { done: false, mid: true };   // 첫 판이 끊김 → 이어하기
     return { date: d, ny: ny, s1: s1, s3: s3 };
   }
   function shareText(st) {

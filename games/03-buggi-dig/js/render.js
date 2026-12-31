@@ -7,12 +7,15 @@
   var FONT = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
   var CELL = C.cell, GX = C.gridX, COLS = K.COLS, ROWS = K.ROWS;
   var canvas, c, dpr = 1, scale = 1, offX = 0, offY = 0, cssW = 0, cssH = 0;
-  var pyoImgs = {};
+  var pyoImgs = {}, pyoLight = {};
   var PYO = { surprised: '01-surprised', cheer: '03-cheer', good: '04-good', congrats: '05-congrats', sorry: '07-sorry' };
 
   function init(cv) {
     canvas = cv; c = cv.getContext('2d'); resize();
-    for (var k in PYO) { var im = new Image(); im.src = 'assets/pyo/' + PYO[k] + '.png'; pyoImgs[k] = im; }
+    for (var k in PYO) {
+      var im = new Image(); im.src = 'assets/pyo/' + PYO[k] + '.png'; pyoImgs[k] = im;
+      var il = new Image(); il.src = 'assets/pyo/light/' + PYO[k] + '.png'; pyoLight[k] = il;   // v0.2.3: 밝은 배경용 투명 판 (1번 light 복사)
+    }
   }
   function resize() {
     dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -309,10 +312,12 @@
     text('값 ' + K.bagTotal(run), 327, 81, 10, P.sand, 'center', 800);
   }
 
-  function drawPyoCard(S, x, y, w, kind, alpha) {
-    var im = pyoImgs[kind];
+  /** light = 밝은 배경(캠프·정산): 크림 #FFF4E0 둥근 카드 + 투명 PNG. 아니면 어두운 카드 + dark PNG (판 위 말풍선) */
+  function drawPyoCard(S, x, y, w, kind, alpha, light) {
+    var im = (light ? pyoLight : pyoImgs)[kind];
+    if (light && !(im && im.complete && im.naturalWidth)) im = pyoImgs[kind];
     c.globalAlpha = alpha == null ? 1 : alpha;
-    panel(x, y, w, w, 12, '#2E1D14');
+    panel(x, y, w, w, 12, light ? '#FFF4E0' : '#2E1D14');
     if (im && im.complete && im.naturalWidth) c.drawImage(im, x + 3, y + 3, w - 6, w - 6);
     c.globalAlpha = 1;
   }
@@ -382,13 +387,13 @@
     text('코인 ' + S.coins + '  ·  최고 ' + S.bestDepth + 'm  ·  최고 정산 ' + S.bestPay, cx, 112, 13, P.deep, 'center', 900);
     // 표하슬핑 소품 카드 (캠프)
     var pk = S.pyo && S.pyo.t > 0 ? S.pyo.kind : 'good';
-    drawPyoCard(S, 262, 178, 84, pk);
+    drawPyoCard(S, 262, 178, 84, pk, 1, true);
     // 오늘의 지층 (v0.2): 하루 한 지층, 모두 같은 조건(강화 없음)
     // v0.2.1: 하루 첫 판만 오늘 기록, 같은 날 다시 하기는 연습
     var dr = S.dailyRec, best = dr && dr.best, ny = G.daily.isNewYear(dr && dr.date);
     var ds = S.dailySaved && dr && S.dailySaved.daily === dr.date && !best ? S.dailySaved : null;   // v0.2.2: 끊긴 공식 판
     var dsub = ds ? '오늘 기록 판 이어하기 · ' + ds.py + 'm · 보석 ' + ds.bag.length : best ? '오늘 기록 ' + (best.ok === false ? '귀환 못 함' : best.score + '점 · ' + best.depth + 'm') + ' · 다시 하면 연습'
-      : (dr && dr.plays ? '오늘 도전함 · 다시 하면 연습' : '하루 첫 판이 오늘 기록 · 모두 같은 조건');
+      : '하루 첫 판이 오늘 기록 · 모두 같은 조건';   // v0.2.3: 시작만 한 판은 「도전함」 아님 (끝난 판만 기록)
     button(S, 'daily', 30, 334, 300, 58, ny ? '☀ 새해 첫 지층' : '☀ 오늘의 지층', { fill: P.gold, size: 20, sub: dsub, subColor: P.deep });
     // 아래 판
     panel(14, 402, 332, 228, 18, 'rgba(90,58,41,.94)');
@@ -486,7 +491,7 @@
       (S.settleNotes || []).forEach(function (n, j) { text(n, 180, ly + j * 22, 14, j === 0 && S.newDexNames.length ? P.gold : P.sand, 'center', 900, 3); });
       resultButtons(S, daily);
     } else text('화면을 누르면 건너뛰기', 180, 590, 12, 'rgba(242,214,162,.6)', 'center', 800);
-    drawPyoCard(S, 262, 18, 84, S.pyo ? S.pyo.kind : 'good');
+    drawPyoCard(S, 262, 18, 84, S.pyo ? S.pyo.kind : 'good', 1, true);
   }
 
   function drawFail(S) {
@@ -510,7 +515,7 @@
     text('이번 판 보상 없음', 180, y0 + 40, 13, P.sand, 'center', 800);
     text('닿은 깊이 ' + R.depth + 'm' + (S.run.daily ? (S.run.practice ? ' · 연습 판(기록 안 됨)' : ' · 오늘 기록: 귀환 못 함') : ' (기록은 귀환해야 남아요)'), 180, y0 + 64, 12, P.sand, 'center', 800);
     text('다음엔: 위쪽 「귀환 필요」 숫자보다 산소가 많을 때 돌아가요', 180, y0 + 92, 11, P.teal, 'center', 800);
-    drawPyoCard(S, 262, 22, 84, 'sorry');
+    drawPyoCard(S, 262, 22, 84, 'sorry', 1, true);
     if (t > 0.6) resultButtons(S, !!S.run.daily);
   }
   /** 결과 버튼: 일반 = 다시 출발·캠프로, 오늘의 지층 = 다시 도전·공유·캠프로 */
@@ -545,9 +550,13 @@
     button(S, 'mute', 184, 266, 112, 48, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 15 });
     button(S, 'giveup', 64, 326, 232, 52, S.giveArm > 0 ? '한 번 더 누르면 포기' : '포기하고 캠프로', { fill: S.giveArm > 0 ? P.danger : P.sand, size: 16, sub: '가방 보석은 잃어요', subColor: P.ink });
     var dly = S.run && S.run.daily;
-    button(S, 'hub', 64, 390, 232, 48, dly ? '허브로 (오늘의 지층은 저장 안 돼요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: dly ? 13 : 15 });
-    text(dly ? '오늘의 지층은 이어하기가 없어요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
-    text('조작: 스와이프·칸 누르기 / 방향키·WASD', 180, 494, 11, 'rgba(242,214,162,.7)', 'center', 800);
+    var prc = dly && S.run.practice;
+    button(S, 'hub', 64, 390, 232, 48, prc ? '허브로 (연습 판은 저장 안 돼요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: prc ? 14 : 15 });
+    if (dly && !prc) {   // v0.2.3: 실제 동작 — 같은 날엔 이어하기, 날짜가 넘어가면 귀환 못 함 0점
+      text('오늘 안에 다시 오면 이 판을 이어서 해요', 180, 462, 12, P.sand, 'center', 800);
+      text('자정이 지나면 「귀환 못 함」 0점으로 끝나요', 180, 480, 12, P.gold, 'center', 800);
+    } else text(prc ? '연습 판은 나가면 사라져요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
+    text('조작: 스와이프·칸 누르기 / 방향키·WASD', 180, 504, 11, 'rgba(242,214,162,.7)', 'center', 800);
   }
 
   function frame(S) {
