@@ -4,7 +4,7 @@
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var ROOT = path.join(__dirname, '..', 'js');
 var ctx = { Math: Math, console: console }; ctx.globalThis = ctx; vm.createContext(ctx);
-['config.js', 'world.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }); });
+['config.js', 'lore.js', 'world.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }); });
 var G = ctx.G, C = G.CONFIG, Wl = G.world;
 var t0 = Date.now(), Wd = Wl.gen(C), ms = Date.now() - t0, fail = 0;
 function check(name, ok, info) { if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }

@@ -201,10 +201,10 @@
     // 장비. tier = 지역 번호(초원0 … 화산5), grade 0 일반 1 희귀 2 영웅
     gear: {
       grades: [
-        { name: '일반', color: '#C9C2B4', mult: 1.0 },
-        { name: '희귀', color: '#4FA3E8', mult: 1.35 },
-        { name: '영웅', color: '#B66BE8', mult: 1.75 },
-        { name: '전설', color: '#F29A2E', mult: 2.1 }
+        { name: '일반', color: '#A3A9AF', mult: 1.0 },   // 회의(1/1 UI): 일반 회색 · 희귀 보라 · 영웅 주황 · 전설 금
+        { name: '희귀', color: '#A77BFF', mult: 1.35 },
+        { name: '영웅', color: '#FF8C38', mult: 1.75 },
+        { name: '전설', color: '#F4CC4A', mult: 2.1 }
       ],
       dropGrade: [0.795, 0.17, 0.03, 0.005],  // 일반 몬스터 (장비 나올 확률은 dropRate)
       bossGrade: [0.0, 0.66, 0.27, 0.07],     // 필드 보스 (장비 1개 확정)
@@ -253,7 +253,7 @@
       dropSlot: { w: 15, a: 15, helm: 10, cape: 10, glove: 10, boots: 10, off: 10, ring: 12, neck: 8 },
       dropRate: 0.05,
       sell: [6, 18, 45, 120],                  // 팔 때 골드 (× (tier+1))
-      bag: 20
+      bag: 40, stash: 80, buyback: 8, salvage: [0, 0, 1, 3],   // v0.3 7단계: 가방 40칸(10×4) · 창고 80칸 · 되사기 8개 · 분해 반짝돌 (영웅 1 · 전설 3)
     },
 
     // 강화 (+0 ~ +10). rate[t] = +t 로 올릴 때 성공 확률(%). +3 까지 100% (안전). 실패하면 한 단계 내려감 (파괴·사라짐 없음)
@@ -276,12 +276,16 @@
       brave: { kind: 'buff', name: '용기 물약', icon: '🔥', dur: 180, base: 40, perLv: 4, desc: '3분 동안 공격 속도 +25%' },
       home: { kind: 'scroll', name: '귀환 두루마리', icon: '🏡', base: 25, perLv: 1, desc: '읽으면 버기네 마을로 (오늘의 보스 중엔 못 씀)' },
       tele: { kind: 'scroll', name: '바람길 두루마리', icon: '🌀', base: 12, perLv: 1, desc: '같은 지역 아무 데로 순간 이동' },
+      cap: { kind: 'scroll', name: '봉인 장치', icon: '⛓', base: 15, perLv: 1, desc: '무력화된 정예·대장을 가둠 (이름·설명은 js/lore.js)' },
       morph: { kind: 'scroll', name: '흉내 두루마리', icon: '🎭', base: 45, perLv: 3, minLv: 6, dur: 300, desc: '마지막에 잡은 몬스터 모습으로 5분 (내 레벨 이하 몬스터만) · 걷기 +25%·공격 +15%·공속 +10%' }
     },
-    potKeys: ['hp', 'hpL', 'mp', 'haste', 'brave'], scrollKeys: ['home', 'tele', 'morph'],
+    potKeys: ['hp', 'hpL', 'mp', 'haste', 'brave'], scrollKeys: ['home', 'tele', 'morph', 'cap'],
     potCd: 1.0, autoPotAt: 0.35, autoAtOpts: [0.3, 0.5, 0.7],
     buff: { haste: 1.45, hasteA: 0.85, brave: 0.75, morphSpd: 1.25, morphAtk: 1.15, morphA: 0.9 },   // 바람: 걷기 ×1.45 + 공격 간격 ×0.85, 용기: 공격 간격 ×0.75
-    startPots: { hp: 5, mp: 3, hpL: 0, haste: 1, brave: 1 }, startScrolls: { home: 1, tele: 1, morph: 0 },
+    startPots: { hp: 5, mp: 3, hpL: 0, haste: 1, brave: 1 }, startScrolls: { home: 1, tele: 1, morph: 0, cap: 3 },
+    // v0.3 8단계: 격리 — 정예(lore 에 있는 종류)·대장은 체력 at 아래에서 dur 초 무력화. 곁(range)에서 봉인 장치로 chan 초 버티면 성공 굴림
+    //  성공 = base − 대장 bossPen + 직급마다 rankP (최대 maxP). 실패·시간 끝 = 탈출(체력 esc.hp 로 깨어나 공격·걷기 ↑). 무력화 중엔 받는 피해 ×subDmg
+    capture: { at: 0.15, dur: 9, chan: 1.4, range: 90, base: 0.78, bossPen: 0.18, rankP: 0.02, maxP: 0.95, subDmg: 0.12, esc: { hp: 0.4, atk: 1.25, spd: 1.2 }, gold: 18, mats: [1, 3] },
     // 가방 무게: 가방 장비 + 물약 + 두루마리. 한도를 넘으면 걷기 ×0.8
     weight: { item: { w: 6, a: 8, helm: 3, cape: 2, glove: 1.5, boots: 2, off: 4, ring: 0.3, neck: 0.3 }, pot: 0.5, scroll: 0.2, cap0: 50, capLv: 2, heavy: 0.8 },
     // 땅에 떨어진 장비: 등급 색 빛기둥. 자동 줍기 켬 = 230 안이면 0.5초 뒤 날아옴, 끔 = 닿아야 주움. 3분 뒤 사라짐
