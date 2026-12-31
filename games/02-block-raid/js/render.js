@@ -36,6 +36,10 @@
     if (stroke) { c.lineWidth = stroke; c.strokeStyle = P.ink; c.lineJoin = 'round'; c.strokeText(s, x, y); }
     c.fillStyle = color; c.fillText(s, x, y);
   }
+  function homeBtn(S, id, x, y, label, w) {
+    var r = G.home.draw(c, x, y, label, w);
+    S.buttons.push({ id: id, x: r.x, y: r.y, w: r.w, h: r.h });
+  }
   function button(S, id, x, y, w, h, label, opt) {
     opt = opt || {};
     var down = S.press === id;
@@ -199,14 +203,13 @@
 
   function hud(S, inGame) {
     var best = S.best >= 6 ? '정복!' : S.best ? S.best + '층' : '없음';
-    button(S, inGame ? 'menu' : 'hub', 8, 8, 40, 32, '', { fill: P.paper, icon: function (x, y) { // 집 모양
-      c.fillStyle = P.ink; c.beginPath(); c.moveTo(x - 10, y); c.lineTo(x, y - 9); c.lineTo(x + 10, y); c.closePath(); c.fill(); c.fillRect(x - 7, y, 14, 9); c.fillStyle = P.paper; c.fillRect(x - 2, y + 3, 4, 6);
-    } });
+    // 회의 #14: 집 버튼 40×32 → 44×44 (shared/home.svg). 처음 화면은 왼쪽 위 「게임랜드」 라벨, 판 중엔 아이콘(두 번 눌러 처음 화면 — 기존 동작)
+    homeBtn(S, inGame ? 'menu' : 'hub', 12, 12, inGame ? '' : '게임랜드', 106);
     if (inGame && S.run) {
       var def = K.monsterDef(S.run);
-      text(S.run.floor + '층 / 5', 102, 18, 15, P.paper, 'center', 900);
-      text(def.boss ? '보스 · ' + def.name : def.mid ? '중간 보스 · ' + def.name : def.name, 102, 34, 11, def.boss ? P.danger : '#aab4dd', 'center', 700);
-    } else text('최고 ' + best, 100, 24, 14, '#aab4dd', 'center', 800);
+      text(S.run.floor + '층 / 5', 112, 18, 15, P.paper, 'center', 900);
+      text(def.boss ? '보스 · ' + def.name : def.mid ? '중간 보스 · ' + def.name : def.name, 112, 34, 11, def.boss ? P.danger : '#aab4dd', 'center', 700);
+    } else text('최고 ' + best, 122, 34, 11, '#aab4dd', 'left', 800);
     // 별사탕
     paper(176, 11, 74, 26, 13, '#0e1328');
     iconStar(192, 24, 9); text(String(S.coins), 238, 25, 15, P.lantern, 'right', 900);
@@ -589,7 +592,7 @@
 
   function settings(S) {
     overlayBg();
-    paper(30, 150, 300, 340, 20, P.night);
+    paper(30, 150, 300, 396, 20, P.night);
     text(S.screen === 'play' || S.screen === 'reward' ? '일시정지 · 설정' : '설정', 180, 196, 22, P.paper, 'center', 900);
     text('화면 흔들림', 52, 273, 14, P.paper, 'left', 800);
     var on = G.settings.shake === 'on';
@@ -599,6 +602,7 @@
     button(S, 'mute2', 138, 320, 172, 34, G.audio.isMuted() ? '꺼짐 (켜기)' : '켜짐 (끄기)', { size: 14, fill: G.audio.isMuted() ? P.paper : P.lantern });
     button(S, 'tutorial', 70, 370, 220, 44, '튜토리얼 다시 보기', { size: 15, fill: P.paper });
     button(S, 'closeSettings', 110, 426, 140, 44, '닫기', { size: 16 });
+    homeBtn(S, 'hub', 70, 482, '게임랜드로', 220);   // 회의 #14: 맨 아래 줄 (판은 저장하고 이동)
   }
 
   function frame(S) {

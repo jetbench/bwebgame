@@ -226,7 +226,7 @@
     if (id !== 'giveup') S.giveArm = 0;
     if (id === 'mute') { G.audio.toggleMute(); G.audio.click(); return; }
     if (id === 'shake') { G.settings.shake = G.settings.shake === 'on' ? 'off' : 'on'; store.setShake(G.settings.shake); G.fx.shake(1); G.audio.click(); return; }
-    if (id === 'hub') { saveRun(); window.location.href = C.hubUrl; return; }
+    if (id === 'hub') { saveRun(); G.home.press(function () { window.location.href = C.hubUrl; }); return; }   // 회의 #14: 저장 먼저, 눌림 120ms 뒤 이동
     G.audio.click();
     if (id === 'start') { beginDive(S.run, true); return; }
     if (id === 'daily') { startDaily(); return; }

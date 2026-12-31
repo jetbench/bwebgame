@@ -242,7 +242,7 @@
     if (id === 'settings') { S.settingsOpen = true; return; }
     if (id === 'closeSettings') { S.settingsOpen = false; return; }
     if (id === 'shakeToggle') { G.settings.shake = G.settings.shake === 'on' ? 'off' : 'on'; store.setShake(G.settings.shake); G.fx.shake(1); return; }
-    if (id === 'hub') { window.location.href = C.hubUrl; return; }
+    if (id === 'hub') { G.home.press(function () { if (S.run) save(); window.location.href = C.hubUrl; }); return; }   // 회의 #14: 판 중(설정 창)이면 저장 후 이동
     if (id === 'menu') {
       // 판 도중엔 두 번 눌러야 처음 화면으로 (판은 저장됨 → 이어하기)
       if (S.screen === 'play' && S.menuArm <= 0) { S.menuArm = 2; banner('한 번 더 누르면 처음 화면', '판은 저장돼요 (이어하기)', P.paper, 1.4); return; }

@@ -230,7 +230,7 @@
         else if (R.inRect(p, UI.tDex)) { G.audio.click(); game.screen = 'dex'; }
         else if (R.inRect(p, UI.tSound)) { G.audio.toggleMute(); G.audio.click(); }
         else if (R.inRect(p, UI.tShake)) { toggleShake(); G.audio.click(); if (fx.shakeOn) fx.shake(2); }
-        else if (R.inRect(p, UI.tHome)) goHome();
+        else if (R.inRect(p, UI.tHome)) G.home.press(goHome);
         return;
       case 'select':
         if (R.inRect(p, UI.back)) { game.screen = 'title'; return; }
@@ -242,6 +242,7 @@
       case 'over':
         if (game.overT < 0.25) return;
         if (R.inRect(p, UI.oTitle)) { toTitle(); return; }
+        if (R.inRect(p, UI.oHome)) { G.home.press(goHome); return; }   // 점수는 격추 때 이미 저장됨 (saveBest)
         if (R.inRect(p, UI.oShare)) { G.share.open(shareInfo(), params.share === 'dl' && DEV); return; }
         retry(); return;   // 어디를 눌러도 바로 다시 (1탭)
       case 'next':
@@ -260,7 +261,7 @@
           else if (R.inRect(p, UI.pSound)) G.audio.toggleMute();
           else if (R.inRect(p, UI.pShake)) toggleShake();
           else if (R.inRect(p, UI.pTitle)) { saveBest(); toTitle(); }
-          else if (R.inRect(p, UI.pHome)) { saveBest(); goHome(); }
+          else if (R.inRect(p, UI.pHome)) G.home.press(function () { saveBest(); goHome(); });
           return;
         }
         if (R.inRect(p, UI.pause)) { game.paused = true; return; }

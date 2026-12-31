@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
+  <!-- 「게임랜드」 버튼 공용 그림 (회의 #14): 바탕 크림 #FFF6E5 · 외곽선 #10151C 2px · 모서리 12 · 지붕 #00E07A · 문 #FFF200 -->
+  <rect x="1" y="1" width="42" height="42" rx="12" fill="#FFF6E5" stroke="#10151C" stroke-width="2"/>
+  <path d="M14 21 V33 H30 V21" fill="#FFFFFF" stroke="#10151C" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M9.5 22.5 L22 11 L34.5 22.5 Z" fill="#00E07A" stroke="#10151C" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="19" y="25" width="6" height="8" rx="1.5" fill="#FFF200" stroke="#10151C" stroke-width="2"/>
+</svg>

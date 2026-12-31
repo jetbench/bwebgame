@@ -41,10 +41,10 @@
     $pause.setAttribute('role', 'dialog'); $pause.setAttribute('aria-label', '일시정지');
     $pause.innerHTML = '<div class="modal glass" style="max-width:320px;text-align:center"><h2>⏸ 일시정지</h2><p class="sub">다른 창을 보는 동안 항해·사건·탐험 시간이 멈춰 있었어요.</p>' +
       '<button class="btn pri" id="pzGo" style="justify-content:center"><span class="bd" style="flex:none">계속하기</span></button>' +
-      '<button class="btn" id="pzHub" style="justify-content:center"><span class="bd" style="flex:none">⌂ 버기 게임랜드로</span></button></div>';
+      '<button class="glh wide" id="pzHub"><img src="../../shared/home.svg" alt="" width="40" height="40">게임랜드로</button></div>';
     document.body.appendChild($pause);
     $pause.querySelector('#pzGo').addEventListener('click', SV.resumeGame);
-    $pause.querySelector('#pzHub').addEventListener('click', function () { location.href = '../../index.html'; });
+    $pause.querySelector('#pzHub').addEventListener('click', function (e) { if (SV.pressHub) SV.pressHub(e); else location.href = '../../index.html'; });
   };
   SV.resumeGame = function () {
     if (!SV.paused) return;

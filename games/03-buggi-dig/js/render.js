@@ -44,6 +44,10 @@
     if (stroke) { c.lineWidth = stroke; c.strokeStyle = P.ink; c.lineJoin = 'round'; c.strokeText(s, x, y); }
     c.fillStyle = color; c.fillText(s, x, y);
   }
+  function homeBtn(S, id, x, y, label, w) {
+    var r = G.home.draw(c, x, y, label, w);
+    S.buttons.push({ id: id, x: r.x, y: r.y, w: r.w, h: r.h });
+  }
   function button(S, id, x, y, w, h, label, opt) {
     opt = opt || {};
     var down = S.press === id, dy = down ? 2 : 0;
@@ -380,11 +384,13 @@
   function drawCamp(S) {
     var cx = 180;
     // 제목
-    panel(26, 22, 308, 72, 18, P.deep);
-    text('버기 땅굴 탐험대', cx, 50, 28, P.sand, 'center', 900, 4);
-    text('Buggi Dig · ' + C.version, cx, 78, 12, P.terra, 'center', 800);
+    // 회의 #14: 왼쪽 위 「게임랜드」 (shared/home.svg) → 제목 판은 그 아래로
+    homeBtn(S, 'hub', 12, 12, '게임랜드', 112);
+    panel(26, 64, 308, 72, 18, P.deep);
+    text('버기 땅굴 탐험대', cx, 92, 28, P.sand, 'center', 900, 4);
+    text('Buggi Dig · ' + C.version, cx, 120, 12, P.terra, 'center', 800);
     // 기록
-    text('코인 ' + S.coins + '  ·  최고 ' + S.bestDepth + 'm  ·  최고 정산 ' + S.bestPay, cx, 112, 13, P.deep, 'center', 900);
+    text('코인 ' + S.coins + '  ·  최고 ' + S.bestDepth + 'm  ·  최고 정산 ' + S.bestPay, cx, 154, 13, P.deep, 'center', 900);
     // 표하슬핑 소품 카드 (캠프)
     var pk = S.pyo && S.pyo.t > 0 ? S.pyo.kind : 'good';
     drawPyoCard(S, 262, 178, 84, pk, 1, true);
@@ -404,9 +410,8 @@
     } else button(S, 'start', 30, 418, 300, 64, '출발!', { fill: P.teal, size: 26 });
     button(S, 'shop', 30, yy, 146, sv ? 46 : 50, '강화', { size: 18, fill: P.gold });
     button(S, 'dex', 184, yy, 146, sv ? 46 : 50, '도감 ' + S.dex.filter(Boolean).length + '/12', { size: 18, fill: P.sand });
-    button(S, 'shake', 30, yb, 120, sv ? 44 : 48, '흔들림 ' + (G.settings.shake === 'on' ? '켬' : '끔'), { size: 15 });
-    button(S, 'mute', 158, yb, 84, sv ? 44 : 48, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 14 });
-    button(S, 'hub', 250, yb, 80, sv ? 44 : 48, '허브', { size: 15, fill: P.hl });
+    button(S, 'shake', 30, yb, 146, sv ? 44 : 48, '흔들림 ' + (G.settings.shake === 'on' ? '켬' : '끔'), { size: 15 });
+    button(S, 'mute', 184, yb, 146, sv ? 44 : 48, G.audio.isMuted() ? '소리 끔' : '소리 켬', { size: 15 });
   }
 
   function drawShop(S) {
@@ -552,14 +557,14 @@
     var dly = S.run && S.run.daily;
     var prc = dly && S.run.practice;
     var late = dly && !prc && S.run.daily !== G.daily.today();   // v0.2.4: 날짜가 바뀐 공식 판은 나가면 끝남
-    button(S, 'hub', 64, 390, 232, 48, prc ? '허브로 (연습 판은 저장 안 돼요)' : late ? '허브로 (이 판은 끝나요)' : '허브로 (판은 저장돼요)', { fill: P.hl, size: prc ? 14 : 15 });
+    homeBtn(S, 'hub', 52, 392, prc || late ? '게임랜드로' : '게임랜드로 (판은 저장돼요)', 256);   // 회의 #14: 맨 아래 줄 (연습·날짜 바뀜은 아래 안내 글)
     if (late) {   // v0.2.4 (회의 #14): 판 시작 날짜 ≠ 오늘 → 나가면 바로 귀환 못 함 (끝까지 하면 시작한 날 기록)
       text('날짜가 바뀌었어요. 나가면 이 판은', 180, 462, 12, P.gold, 'center', 800);
       text('「귀환 못 함」이 돼요 (끝까지 하면 ' + (+S.run.daily.slice(5, 7)) + '/' + (+S.run.daily.slice(8)) + ' 기록)', 180, 480, 12, P.gold, 'center', 800);
     } else if (dly && !prc) {   // v0.2.3: 실제 동작 — 같은 날엔 이어하기, 날짜가 넘어가면 귀환 못 함 0점
       text('오늘 안에 다시 오면 이 판을 이어서 해요', 180, 462, 12, P.sand, 'center', 800);
       text('자정이 지나면 「귀환 못 함」 0점으로 끝나요', 180, 480, 12, P.gold, 'center', 800);
-    } else text(prc ? '연습 판은 나가면 사라져요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
+    } else text(prc ? '연습 판은 저장 안 돼요 · 나가면 사라져요' : '다시 오면 「이어하기」로 계속해요', 180, 470, 12, P.sand, 'center', 800);
     text('조작: 스와이프·칸 누르기 / 방향키·WASD', 180, 504, 11, 'rgba(242,214,162,.7)', 'center', 800);
   }
 
