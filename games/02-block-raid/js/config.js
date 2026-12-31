@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.2',
+    version: 'v0.3',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -19,6 +19,8 @@
     hpPerUpgrade: 6,
     shieldCap: 40,
     healBetweenFloors: 10,
+    fitFromFloor: 4,     // (v0.3 회의 #12) 이 층부터 손패에 놓을 자리 있는 조각 1개 보장 (0 = 끔). 4→5층 절벽(자리 없음 패배) 완화
+    fitPerFloor: 1,      // (v0.3) 그 보장을 한 층에 몇 번까지 (많으면 무작위 봇도 깸: 3번이면 무작위 4.6%)
     baseSlots: 3,
 
     // 효과 (지운 칸 하나당)

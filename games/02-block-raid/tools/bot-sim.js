@@ -1,6 +1,6 @@
 /* 헤드리스 봇 시뮬레이터 (node). 게임의 js/config.js + js/core.js 를 그대로 vm 에 올려 돌린다 (DOM 없음).
  * 1번 games/01-sky-raid/tools/bot-sim.js 의 vm 방식을 따름 (3번 땅굴 봇과 같은 틀).
- * 사용: node games/02-block-raid/tools/bot-sim.js [판 수=1000] [--json docs/bot/block-raid.json] [--set a.b=값 ...] [--seed0 N]
+ * 사용: node games/02-block-raid/tools/bot-sim.js [판 수=1000] [--json docs/bot/block-raid.json] [--set a.b=값 ...] [--mon id.경로=값 ...] [--seed0 N]
  *  봇 3종 (강화 없음, 처음 시작한 사람 조건):
  *   random  — 손에 든 조각 중 아무거나, 놓을 수 있는 아무 칸에
  *   novice  — 처음 하는 사람: 줄이 지워지는 자리를 찾으면 거기(색·예고는 안 봄), 없으면 아래·왼쪽부터 채움. 25%는 아무 데나(실수)
@@ -24,6 +24,15 @@ process.argv.forEach(function (a, i) {
 });
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'core.js'), 'utf8'), ctx, { filename: 'core.js' });
 var K = G.core, N = K.N, SH = K.SHAPES;
+// --mon id.경로=값 (튜닝용, 회의 #12): 몬스터 수치 바꾸기. 예) --mon dragon.hp=260 --mon dragon.tracks.0.2.v=18
+process.argv.forEach(function (a, i) {
+  if (a !== '--mon') return;
+  var kv = process.argv[i + 1].split('='), ks = kv[0].split('.');
+  var o = K.MONSTERS.filter(function (m) { return m.id === ks[0]; })[0];
+  for (var k = 1; k < ks.length - 1; k++) o = o[ks[k]];
+  o[ks[ks.length - 1]] = JSON.parse(kv[1]);
+  console.log('mon', kv[0], '=', kv[1]);
+});
 var args = process.argv.slice(2);
 var GAMES = parseInt(args[0], 10) || 1000;
 var ji = args.indexOf('--json'), JSON_OUT = ji >= 0 ? args[ji + 1] : null;

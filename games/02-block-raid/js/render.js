@@ -464,6 +464,16 @@
 
   function overlayBg() { c.fillStyle = 'rgba(10,13,30,.72)'; c.fillRect(-offX / scale, -offY / scale, cssW / scale, cssH / scale); }
 
+  /** 다음 층 몬스터 이름 + 방해 블록 수 (예: 「다음 압정 기사 · 회색 4칸」). 방해 블록이 없으면 가장 센 공격 */
+  function nextPreview(run) {
+    var m = K.MONSTERS[run.floor];   // floor 는 1부터 → 다음 층 = MONSTERS[floor]
+    if (!m) return null;
+    var junk = [], atk = 0;
+    m.tracks.forEach(function (tr) { tr.forEach(function (it) { if (it.k === 'junk' && junk.indexOf(it.v) < 0) junk.push(it.v); if (it.k === 'atk') atk = Math.max(atk, it.v); }); });
+    var s = '다음 ' + m.name + ' · ' + (junk.length ? '회색 ' + junk.join('·') + '칸' : '공격 ' + atk);
+    c.font = '900 12px ' + FONT; return { s: s, w: c.measureText(s).width };
+  }
+
   function rewardScreen(S) {
     var run = S.run;
     overlayBg();
@@ -492,8 +502,16 @@
       c.globalAlpha = 1;
     }
     var full = run.charms.length >= run.slots;
-    if (full) text('칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, y0 + 270, 11, '#ff9aa3', 'center', 700);
-    text('HP +' + C.healBetweenFloors + ' 회복하고 ' + (run.floor + 1) + '층으로', 180, 546, 12, '#aab4dd', 'center', 700);
+    if (full) text('칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, y0 + 264, 11, '#ff9aa3', 'center', 700);
+    // v0.3 (회의 #12): 다음 층 보스와 그 방해 블록 미리보기 한 줄
+    var nx = nextPreview(run);
+    if (nx) {
+      var bx = 180 - (nx.w + 22) / 2;
+      c.fillStyle = P.junk; c.strokeStyle = P.ink; c.lineWidth = 2; c.beginPath(); c.rect(bx, 524, 16, 16); c.fill(); c.stroke();   // 회색 방해 블록 아이콘
+      iconJunk(bx + 8, 532, 7);
+      text(nx.s, bx + 22, 532, 12, P.paper, 'left', 900);
+    }
+    text('HP +' + C.healBetweenFloors + ' 회복하고 ' + (run.floor + 1) + '층으로', 180, 551, 12, '#aab4dd', 'center', 700);
   }
 
   function title(S) {
