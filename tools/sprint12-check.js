@@ -193,7 +193,7 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   // 도장판
   await p.evaluate(function () { localStorage.setItem('buggi_hub_stamp', JSON.stringify(['2027-01-01'])); localStorage.setItem('buggi3_daily', JSON.stringify({ date: '2027-01-03', plays: 1, best: { score: 50, depth: 9, sets: 0, gems: 2, ok: true } })); });
   await p.goto(BASE + 'index.html?devnow=2027-01-03T09:00');
-  var st = await p.evaluate(function () { return { on: document.querySelectorAll('.stamps span.on').length, cells: document.querySelectorAll('.stamps span').length, saved: localStorage.getItem('buggi_hub_stamp') }; });
+  var st = await p.evaluate(function () { return { on: document.querySelectorAll('.stamps > span.on').length, cells: document.querySelectorAll('.stamps > span').length, saved: localStorage.getItem('buggi_hub_stamp') }; });
   await shot(p, 'ny-week-stamps');
   check('(③+) 새해 도장판 1/3: 7칸, 1/1·1/3 도장', st.cells === 7 && st.on === 2, JSON.stringify(st));
   await p.goto(BASE + 'index.html?devnow=2027-01-08T09:00');
