@@ -272,7 +272,7 @@ function run(n) { return !ONLY || ONLY.indexOf(String(n)) >= 0; }
       r = await p.evaluate(function (pid) {
         G.debug.startPic(pid, 7); G.S.ask = null;
         var l = G.debug.layout(), t = G.debug.tray(), pz = G.core.puzzle(G.S.run);
-        return { pid: pid, cs: l.cs, board: [l.x, l.y, l.w, l.h], slot: G.debug.slotRect(0), per: t.per, tray: t.rect, pages: t.pages, minis: pz.pieces.map(function (pc, i) { var b = G.core.bbox(pc.cells); return { i: i, ms: t.mini(pc.cells), long: Math.max(b.w, b.h) }; }) };
+        return { pid: pid, cs: l.cs, board: [l.x, l.y, l.w, l.h], slot: G.debug.slotRect(0), per: t.per, tray: t.rect, pages: t.pages, minis: pz.pieces.map(function (pc, i) { var b = G.core.bbox(pc.cells); return { i: i, ms: Math.min(t.mini(pc.cells), t.mini(G.core.rot(pc.cells, 1))), long: Math.max(b.w, b.h) }; }) };
       }, pid);
       all.push(r);
     }
