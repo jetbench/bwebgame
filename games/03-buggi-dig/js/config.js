@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.2',
+    version: 'v0.2.3',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표, 세로 360×640)
