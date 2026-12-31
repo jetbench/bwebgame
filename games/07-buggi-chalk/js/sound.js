@@ -33,6 +33,10 @@
     undo: p(function (tone, noise) { noise(0.08, 0.1, 1200, 2); tone('triangle', 600, 400, 0.08, 0.06); }),
     win: p(function (tone) { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.4, 0.1, i * 0.1); }); }),
     lose: p(function (tone) { [392, 349.23, 293.66].forEach(function (f, i) { tone('triangle', f, f * 0.98, 0.3, 0.08, i * 0.16); }); }),
+    /** 3택1 카드가 올라옴: 종이 세 장 사락 */
+    cardIn: p(function (tone, noise) { for (var i = 0; i < 3; i++) { noise(0.06, 0.08, 2600 + i * 400, 2, i * 0.08); tone('triangle', 700 + i * 120, 760 + i * 120, 0.05, 0.04, i * 0.08); } }),
+    /** 카드 고름: 크레용 동그라미 슥 + 반짝 */
+    pick: p(function (tone, noise) { noise(0.3, 0.07, 1800, 1.2); tone('triangle', 659.25, 987.77, 0.16, 0.08, 0.05); tone('sine', 1318.5, 1318.5, 0.2, 0.05, 0.22); }),
     click: p(function (tone) { tone('triangle', 660, 880, 0.06, 0.1); })
   };
 })();

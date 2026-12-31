@@ -29,6 +29,8 @@
     reveal: p(function (tone) { [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach(function (f, i) { tone('triangle', f, f, 0.5, 0.12, i * 0.09); tone('sine', f * 2, f * 2, 0.2, 0.03, i * 0.09); }); }),
     star: p(function (tone, noise, i) { var f = semi(987.77, (i | 0) * 4); tone('sine', f, f, 0.25, 0.12); tone('triangle', f * 1.5, f * 1.5, 0.15, 0.04, 0.04); }),
     card: p(function (tone, noise) { noise(0.12, 0.1, 5000, 1); tone('triangle', 784, 1568, 0.18, 0.08); }),
+    /** 힌트 다 씀 (v0.1.1): 짧게 「똑」 두 번 */
+    hintNo: p(function (tone) { tone('triangle', 660, 620, 0.06, 0.06); tone('triangle', 520, 500, 0.07, 0.05, 0.08); }),
     click: p(function (tone) { tone('triangle', 660, 880, 0.06, 0.1); })
   };
 })();

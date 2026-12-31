@@ -1,0 +1,77 @@
+{
+ "days": 365,
+ "from": "2027-01-01",
+ "designs": {
+  "wave": {
+   "clear": 61.6,
+   "clearFirstTime": 67.1,
+   "scoreMedian": 75,
+   "timeMedian": 73.1,
+   "firstKillMax": 0.17,
+   "lostAtWave": [
+    0,
+    0,
+    0,
+    2,
+    1,
+    137
+   ],
+   "cleared": 225,
+   "issueDays": 0,
+   "samples": [],
+   "humanTimeMedian": 106.1
+  },
+  "s": {
+   "clear": 96.4,
+   "clearFirstTime": 98.4,
+   "scoreMedian": 81,
+   "timeMedian": 84.4,
+   "firstKillMax": 0.17,
+   "lostAtWave": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    13
+   ],
+   "cleared": 352,
+   "issueDays": 0,
+   "samples": [],
+   "humanTimeMedian": 117.4
+  },
+  "zig": {
+   "clear": 99.7,
+   "clearFirstTime": 100,
+   "scoreMedian": 81,
+   "timeMedian": 111.3,
+   "firstKillMax": 0.17,
+   "lostAtWave": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "cleared": 364,
+   "issueDays": 0,
+   "samples": [],
+   "humanTimeMedian": 144.3
+  }
+ },
+ "pickPolicy": {
+  "atk": 80.8,
+  "path": 54,
+  "rain": 50.7
+ },
+ "rainEntryHits": 0,
+ "pickSame": true,
+ "deterministic": true,
+ "kstMidnight": true,
+ "mix": {
+  "same": true,
+  "mixes": 1,
+  "purpleSegs": 10
+ }
+}

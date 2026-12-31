@@ -115,10 +115,11 @@ async function run(browser, vw, vh, full) {
 
   // 10웨이브 진행: 예고 = 실제, 반환 정확, 비 장면 스샷
   var chk = await page.evaluate(function () {
-    var st = G.S.st, K = G.core, fc = {}, bad = [], shots = 0;
+    var st = G.S.st, K = G.core, fc = {}, bad = [], shots = 0, picks = 0;
     for (var i = 0; i < 60 * 400 && !st.over; i++) {
       var f = K.forecast(st); if (f.list.length) { var key = JSON.stringify(f.list); if (fc[f.wave] && fc[f.wave] !== key) bad.push('예고 바뀜 w' + f.wave); fc[f.wave] = key; }
       var nr = st.rainLog.length;
+      if (st.phase === 'pick') { picks++; K.choose(st, picks % 3); continue; }
       K.step(st, 1 / 60);
       if (st.phase === 'draw' && st.t > 0.5 && !st.complete && st.chalk > 5) {   // 비가 끊으면 사람처럼 다시 잇기: 끝 → 집 직선
         var e = K.endPoint(st);
@@ -134,7 +135,7 @@ async function run(browser, vw, vh, full) {
       if (st.phase === 'draw' && st.t > 0.6 && st.t < 0.62 && st.tokens > 0) { var e2 = K.endPoint(st); K.placeTurret(st, 150 + st.wave * 20, 290 + (st.wave % 2) * 60, st.wave % 2 ? 'big' : 'basic'); }
       if (st.events.length) G.S.st.events.forEach(function () {});
     }
-    return { over: st.over, win: st.win, wave: st.wave, rains: st.rainLog.length, bad: bad, score: st.score };
+    return { over: st.over, win: st.win, wave: st.wave, rains: st.rainLog.length, bad: bad, score: st.score, picks: picks };
   });
   await page.waitForTimeout(250);
   ok(chk.over, '첫 판 끝 (웨이브 ' + chk.wave + ', ' + (chk.win ? '지킴' : '젖음') + ', 점수 ' + chk.score + ', 비 ' + chk.rains + '번)');
@@ -143,13 +144,17 @@ async function run(browser, vw, vh, full) {
   ok(res, '결과 화면');
   if (full) await page.screenshot({ path: path.join(SHOTS, 'result-' + vw + '.png') });
   var wavesDone = await page.evaluate(function () { return G.S.st.wave; });   // 시작한 웨이브(턴) 수
-  // 톡 → 1초 안 재시작
+  // v0.2: 결과 화면 빈 곳 톡은 재시작하지 않음 (오늘 판 수 그대로) → 「↻ 다시」 단추로 1초 안 재시작
   await page.waitForTimeout(400);
+  var tr0 = await page.evaluate(function () { return JSON.parse(localStorage.getItem('buggi7_daily') || '{}').tries; });
+  await tap(180, 600); await page.waitForTimeout(150);
+  var still = await page.evaluate(function () { return { res: !!G.S.result, tries: JSON.parse(localStorage.getItem('buggi7_daily') || '{}').tries }; });
+  ok(still.res && still.tries === tr0, '결과 화면 빈 곳 톡 → 그대로 (tries ' + tr0 + ' → ' + still.tries + ')');
   var t0 = Date.now();
-  await tap(180, 600);
+  await tapBtn('restart');
   var restarted = false;
   while (Date.now() - t0 < 1000) { restarted = await page.evaluate(function () { return G.S.screen === 'play' && !G.S.result && G.S.st.wave === 1 && !G.S.st.over; }); if (restarted) break; await page.waitForTimeout(30); }
-  ok(restarted, '결과에서 톡 → ' + (Date.now() - t0) + 'ms 안 재시작 (1초 안)');
+  ok(restarted, '결과에서 「↻ 다시」 → ' + (Date.now() - t0) + 'ms 안 재시작 (1초 안)');
   // 웨이브 더 (합계 10턴): 지면 바로 다시 (오늘의 비 예보 한 판 더 = tries+1)
   var more = await page.evaluate(function (done) {
     var K = G.core, turns = 0;
@@ -158,6 +163,7 @@ async function run(browser, vw, vh, full) {
     for (var i = 0; i < 60 * 900 && done + turns < 10; i++) {
       var st = G.S.st;
       if (st.over) { G.debug.start(true); fresh(); w0 = 0; continue; }
+      if (st.phase === 'pick') { K.choose(st, 1); continue; }
       if (st.wave !== w0) { w0 = st.wave; turns++; if (st.tokens > 0) K.placeTurret(st, 100 + st.wave * 30, 317 + (st.wave % 2 ? 40 : -40), 'basic'); }
       K.step(st, 1 / 60); st.events.length = 0;
     }

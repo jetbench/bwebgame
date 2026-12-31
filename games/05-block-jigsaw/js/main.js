@@ -34,8 +34,9 @@
     pz.pieces.forEach(function (p, i) { all += p.cells.length; if (run.place[i]) n += p.cells.length; });
     return [n, all];
   }
-  /** 이어하던 판이 정말 사라질 만한지 (조각을 놓았거나 힌트를 씀) */
-  function hasProgress(run) { return !!run && !run.done && (K.placedCount(run) > 0 || run.hintUsed); }
+  /** 이어하던 판이 정말 사라질 만한지 (조각을 놓음 · 힌트를 씀 · 조각을 돌림 · 시간이 흐름) — v0.1.1: 허브 「이어하기」 기준(t > 0 또는 놓은 조각)과 같게 + 회전 */
+  function rotated(run) { try { var pz = K.puzzle(run); return pz.pieces.some(function (p, i) { return run.rot[i] !== p.start; }); } catch (e) { return false; } }
+  function hasProgress(run) { return !!run && !run.done && (K.placedCount(run) > 0 || run.hintUsed || (+run.t || 0) > 0 || rotated(run)); }
   /** 새 판이 이어하던 일반 판을 덮어쓸 때: 확인 창 (브라우저 confirm 대신 캔버스 카드). 아무것도 안 지우면 바로 시작 */
   function guard(go) {
     if (hasProgress(S.saved)) { S.ask = { run: S.saved, go: go }; return; }
@@ -202,7 +203,16 @@
   }
   function useHint() {
     var run = S.run;
-    if (!run || run.done || run.hintUsed) return;
+    if (!run || run.done) return;
+    if (run.hintUsed) {   // v0.1.1: 「힌트 다 씀」 → 이미 쓴 힌트 칸을 다시 반짝 + 토스트 + 짧은 소리
+      if (run.hintPiece >= 0 && !K.atSolution(run, run.hintPiece)) {
+        S.hint = { i: run.hintPiece, t: C.hintSec };
+        var kk = trayList().indexOf(run.hintPiece); if (kk >= 0) S.trayPage = Math.floor(kk / PER);
+      }
+      toast('오늘 힌트는 다 썼어요', 1.6); A.hintNo();
+      if (G.debug) G.debug.hintNo = (G.debug.hintNo || 0) + 1;
+      return;
+    }
     var i = K.hintFor(run); if (i < 0) return;
     run.hintUsed = true; run.hintPiece = i; S.hint = { i: i, t: C.hintSec };
     var k = trayList().indexOf(i); if (k >= 0) S.trayPage = Math.floor(k / PER);

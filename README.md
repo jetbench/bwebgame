@@ -17,9 +17,9 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.2 | `games/02-block-raid/index.html` |
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.2 | `games/03-buggi-dig/index.html` |
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
-| 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1 | `games/05-block-jigsaw/index.html` |
+| 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1.1 | `games/05-block-jigsaw/index.html` |
 | 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.3 | `games/06-buggi-quest/index.html` |
-| 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.1 | `games/07-buggi-chalk/index.html` |
+| 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.2 | `games/07-buggi-chalk/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -55,8 +55,8 @@ Original browser game collection built by the BWebGame team (planner, developer,
 ## 07 · 버기 분필길 수비대
 손가락으로 그은 분필 길을 낙서 몹이 따라 오는 길 긋기 디펜스. 굴뚝(왼쪽) → 버기 집(오른쪽), 길 옆에 별 스티커(연사·큰 탄)를 붙여 막는다. 분필은 한 자루(화면 폭 × 1.6, 웨이브마다 40% 충전)라 어디서 구불릴지가 판단. 1턴 전에 빗금 원으로 예고된 비가 그 자리 분필을 지우고(지운 만큼 분필 반환), 몹은 끊긴 곳에서 집으로 곧장 온다. 크레용 빨강(따끔)·파랑(느릿), 둘이 겹치면 보라. 6웨이브 약 2분, 매일 모두 같은 「오늘의 비 예보」(KST, 이모지 공유 글).
 
-- **조작**: ● 분필 끝에서 끌어 긋기(터치는 펜 끝이 손가락 34px 위), 아래 「★ 별」 → 길 옆 톡 = 별 붙이기, 「↶ 취소」 웨이브당 1번, 「▶ 바로 시작」. PC: Space/Enter 시작, Z 취소, 1·2·3 크레용, T 모드, Esc/P 일시정지, M 소리.
-- 설계: `docs/GDD.md` 7번, 봇: `node games/07-buggi-chalk/tools/bot-sim.js --json docs/bot/chalk-bot.json`, 실제 입력 확인: `node games/07-buggi-chalk/tools/play-check.js --shots docs/chalk-shots`.
+- **조작**: ● 분필 끝에서 끌어 긋기(터치는 펜 끝이 손가락 34px 위), 아래 「★ 별」 → 길 옆 톡 = 별 붙이기, 「↶ 취소」 웨이브당 1번, 「▶ 바로 시작」, 웨이브 2·4 뒤 강화 카드 3장 중 1장(1·2·3 키). PC: Space/Enter 시작, Z 취소, 1·2·3 크레용, T 모드, Esc/P 일시정지, M 소리.
+- 설계: `docs/GDD.md` 7번, 봇: `node games/07-buggi-chalk/tools/bot-sim.js --json docs/bot/chalk-bot-v02.json`, 실제 입력 확인: `node games/07-buggi-chalk/tools/play-check.js --shots docs/chalk-shots`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).
