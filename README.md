@@ -17,6 +17,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 02 | 버기 블록 레이드 (Buggi Block Raid) v0.2 | `games/02-block-raid/index.html` |
 | 03 | 버기 땅굴 탐험대 (Buggi Dig) v0.2 | `games/03-buggi-dig/index.html` |
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
+| 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1 | `games/05-block-jigsaw/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -36,6 +37,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: 탭·클릭, 숫자 키 = 선택지, Enter = 주 버튼, Esc = 닫기, M = 소리. 탐험 ←→/A D, ↑/W/Space 점프·추진, Esc/R 귀환.
 - 설계: `docs/GDD.md` 4번 게임, 과학 자료: `docs/star-voyage-facts.md`, 봇: `node games/04-star-voyage/tools/bot-sim.js 1000 --json docs/bot/star-voyage.json`, 결과: `docs/star-voyage-bot-report.md`. 저장 안전장치 재현 테스트: `node games/04-star-voyage/tools/bot-sim.js --save-test`.
+
+## 05 · 버기 블록 직소 (가제)
+원목 판에 파인 그림 실루엣 틀을 폴리오미노 나무 조각(2~5칸)으로 빈틈없이 채우면 크레용 그림이 「짠」 공개되는 블록 직소. 조각은 자기 자리의 그림 조각을 지니고(쉬움은 진하게, 어려움은 거의 원목), 놓을수록 그림이 드러난다. 그림 12장(쉬움·보통·어려움 4장씩), 별 3개(완성·힌트 없이·목표 시간), 힌트 1회, 도감 12칸, 매일 바뀌는 「오늘의 그림」(KST, 이모지 공유 글). 소리는 사이트 공용 `shared/audio.js` 를 처음 쓰는 게임.
+
+- **조작**: 끌기 = 옮기기, 톡 = 90도 돌리기(끄는 중엔 다른 손가락 톡 / R·Space·휠·오른쪽 클릭), ‹ › = 트레이 쪽, 💡/H = 힌트, Ⅱ/P·Esc = 일시정지, M = 소리.
+- 설계: `docs/block-jigsaw.md`(GDD 5번 요약), 해답 검증: `node games/05-block-jigsaw/tools/verify.js`, 봇: `node games/05-block-jigsaw/tools/bot-sim.js --runs 60 --json docs/bot/jigsaw-bot.json`, 실제 입력 확인: `node games/05-block-jigsaw/tools/play-check.js --shots docs/jigsaw-shots`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

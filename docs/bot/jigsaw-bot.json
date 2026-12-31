@@ -1,0 +1,317 @@
+{
+  "date": "2026-12-31T11:07:35.726Z",
+  "runs": 60,
+  "profiles": {
+    "novice": {
+      "thinkS": 3,
+      "dragS": 1.8,
+      "turnS": 0.6,
+      "scanS": 0.35,
+      "undoS": 2,
+      "wrongP": 0.25,
+      "recog": [
+        0.5,
+        0.25,
+        0.1
+      ],
+      "board": 0.45,
+      "hintAfter": 3
+    },
+    "casual": {
+      "thinkS": 1.8,
+      "dragS": 1.2,
+      "turnS": 0.4,
+      "scanS": 0.2,
+      "undoS": 1.4,
+      "wrongP": 0.1,
+      "recog": [
+        0.7,
+        0.4,
+        0.2
+      ],
+      "board": 0.65,
+      "hintAfter": 6
+    }
+  },
+  "pictures": [
+    {
+      "id": "star",
+      "name": "반짝 별",
+      "diff": "쉬움",
+      "target": 120,
+      "novice": {
+        "solved": 1,
+        "med": 63,
+        "p90": 89,
+        "undosMed": 0,
+        "star3": 0.9333333333333333,
+        "hintRate": 0.13333333333333333
+      },
+      "casual": {
+        "solved": 1,
+        "med": 38,
+        "p90": 51,
+        "undosMed": 0,
+        "star3": 1,
+        "hintRate": 0.03333333333333333
+      }
+    },
+    {
+      "id": "cloud",
+      "name": "뭉게구름",
+      "diff": "쉬움",
+      "target": 120,
+      "novice": {
+        "solved": 0.9666666666666667,
+        "med": 79,
+        "p90": 542,
+        "undosMed": 0,
+        "star3": 0.8333333333333334,
+        "hintRate": 0.18333333333333332
+      },
+      "casual": {
+        "solved": 1,
+        "med": 49,
+        "p90": 157,
+        "undosMed": 0,
+        "star3": 0.9,
+        "hintRate": 0.13333333333333333
+      }
+    },
+    {
+      "id": "heart",
+      "name": "빨간 하트",
+      "diff": "쉬움",
+      "target": 120,
+      "novice": {
+        "solved": 0.95,
+        "med": 97,
+        "p90": 509,
+        "undosMed": 0,
+        "star3": 0.6166666666666667,
+        "hintRate": 0.38333333333333336
+      },
+      "casual": {
+        "solved": 1,
+        "med": 55,
+        "p90": 176,
+        "undosMed": 0,
+        "star3": 0.8833333333333333,
+        "hintRate": 0.15
+      }
+    },
+    {
+      "id": "buggi-face",
+      "name": "버기 얼굴",
+      "diff": "쉬움",
+      "target": 120,
+      "novice": {
+        "solved": 1,
+        "med": 109,
+        "p90": 416,
+        "undosMed": 0,
+        "star3": 0.75,
+        "hintRate": 0.21666666666666667
+      },
+      "casual": {
+        "solved": 1,
+        "med": 66,
+        "p90": 267,
+        "undosMed": 0,
+        "star3": 0.7833333333333333,
+        "hintRate": 0.23333333333333334
+      }
+    },
+    {
+      "id": "rocket",
+      "name": "버기 로켓",
+      "diff": "보통",
+      "target": 180,
+      "novice": {
+        "solved": 0.9166666666666666,
+        "med": 123,
+        "p90": 1675,
+        "undosMed": 0,
+        "star3": 0.5833333333333334,
+        "hintRate": 0.4166666666666667
+      },
+      "casual": {
+        "solved": 0.9666666666666667,
+        "med": 77,
+        "p90": 1108,
+        "undosMed": 2,
+        "star3": 0.6666666666666666,
+        "hintRate": 0.4
+      }
+    },
+    {
+      "id": "surf",
+      "name": "서핑보드",
+      "diff": "보통",
+      "target": 180,
+      "novice": {
+        "solved": 0.95,
+        "med": 102,
+        "p90": 1322,
+        "undosMed": 0,
+        "star3": 0.6333333333333333,
+        "hintRate": 0.4166666666666667
+      },
+      "casual": {
+        "solved": 1,
+        "med": 59,
+        "p90": 891,
+        "undosMed": 0,
+        "star3": 0.7666666666666667,
+        "hintRate": 0.35
+      }
+    },
+    {
+      "id": "pyo",
+      "name": "표하슬핑",
+      "diff": "보통",
+      "target": 180,
+      "novice": {
+        "solved": 1,
+        "med": 103,
+        "p90": 879,
+        "undosMed": 0,
+        "star3": 0.6666666666666666,
+        "hintRate": 0.4166666666666667
+      },
+      "casual": {
+        "solved": 0.95,
+        "med": 61,
+        "p90": 754,
+        "undosMed": 0,
+        "star3": 0.7166666666666667,
+        "hintRate": 0.38333333333333336
+      }
+    },
+    {
+      "id": "buka",
+      "name": "노란 버카",
+      "diff": "보통",
+      "target": 180,
+      "novice": {
+        "solved": 0.9333333333333333,
+        "med": 133,
+        "p90": 1285,
+        "undosMed": 0,
+        "star3": 0.6666666666666666,
+        "hintRate": 0.36666666666666664
+      },
+      "casual": {
+        "solved": 0.9333333333333333,
+        "med": 81,
+        "p90": 1425,
+        "undosMed": 1,
+        "star3": 0.6333333333333333,
+        "hintRate": 0.4166666666666667
+      }
+    },
+    {
+      "id": "buggi",
+      "name": "버기",
+      "diff": "어려움",
+      "target": 300,
+      "novice": {
+        "solved": 0.7666666666666667,
+        "med": 196,
+        "p90": 1803,
+        "undosMed": 0,
+        "star3": 0.6166666666666667,
+        "hintRate": 0.4
+      },
+      "casual": {
+        "solved": 0.8166666666666667,
+        "med": 117,
+        "p90": 1802,
+        "undosMed": 0,
+        "star3": 0.6666666666666666,
+        "hintRate": 0.38333333333333336
+      }
+    },
+    {
+      "id": "yellow-buggi",
+      "name": "노란 버기",
+      "diff": "어려움",
+      "target": 300,
+      "novice": {
+        "solved": 0.95,
+        "med": 166,
+        "p90": 1234,
+        "undosMed": 0,
+        "star3": 0.65,
+        "hintRate": 0.4
+      },
+      "casual": {
+        "solved": 0.8166666666666667,
+        "med": 125,
+        "p90": 1801,
+        "undosMed": 5,
+        "star3": 0.65,
+        "hintRate": 0.5
+      }
+    },
+    {
+      "id": "cake",
+      "name": "생일 케이크",
+      "diff": "어려움",
+      "target": 300,
+      "novice": {
+        "solved": 0.8833333333333333,
+        "med": 158,
+        "p90": 1801,
+        "undosMed": 2,
+        "star3": 0.6166666666666667,
+        "hintRate": 0.5
+      },
+      "casual": {
+        "solved": 0.9,
+        "med": 107,
+        "p90": 1802,
+        "undosMed": 5,
+        "star3": 0.6666666666666666,
+        "hintRate": 0.48333333333333334
+      }
+    },
+    {
+      "id": "pyo-party",
+      "name": "고깔 쓴 표하슬핑",
+      "diff": "어려움",
+      "target": 300,
+      "novice": {
+        "solved": 0.8166666666666667,
+        "med": 289,
+        "p90": 1803,
+        "undosMed": 13,
+        "star3": 0.5166666666666667,
+        "hintRate": 0.55
+      },
+      "casual": {
+        "solved": 0.9166666666666666,
+        "med": 145,
+        "p90": 1773,
+        "undosMed": 8,
+        "star3": 0.5333333333333333,
+        "hintRate": 0.5166666666666667
+      }
+    }
+  ],
+  "firstEasy": {
+    "pid": 0,
+    "seed": 1000,
+    "runs": 200,
+    "med": 61,
+    "p90": 65,
+    "max": 135,
+    "under120": 0.995,
+    "noHint": {
+      "med": 61,
+      "p90": 65,
+      "max": 187,
+      "under120": 0.995
+    }
+  }
+}

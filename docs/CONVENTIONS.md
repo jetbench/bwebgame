@@ -24,6 +24,7 @@ games/NN-이름/
 | 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard(v0.1 손 힌트를 봤음), tut2(v0.2.1: 3수 튜토리얼을 봤음 — onboard 와 따로) |
 | 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) · daily_run(v0.2.2 오늘의 지층 공식 판 이어하기) |
 | 04 버기 별길 항해 | `buggi4_` (`SV.KEYS`) | save, prev(v0.2), dex, crew, shake, mute(v0.2, '1' = 끔), best, seen |
+| 05 버기 블록 직소 | `buggi5_` | stars, best, dex, mute('1' = 끔), shake, onboard, run · daily(오늘의 그림 {date, done, stars, time, hint, pieces, diff, plays}) |
 | (보관) 와르르 버기 스쿼드 | `buggicrash_` | best_score, coins, mute, onboard, runs, shake, stage, stage_sel, upgrades |
 - 새 게임은 `buggiN_`(N = 번호). 다른 게임 키는 읽지도 쓰지도 않는다.
 - **허브는 읽기 전용 예외**(2026-12-31 회의 #11): 루트 `index.html` 의 「오늘의 버기」 띠만 `buggi1_daily`·`buggi3_daily`·`buggi3_daily_run`(회의 #12) 을 **읽는다**(쓰지 않음). 허브 자기 키는 `buggi_hub_` 접두(`buggi_hub_fx` 새해 꽃가루 'off'/'on', `buggi_hub_stamp` 새해 도장 날짜 목록). 데일리 저장 모양을 바꾸면 허브 띠도 같이 고친다. 게임으로는 `#daily` 해시로 들어가며, 게임 첫 화면의 데일리 버튼과 같은 길이어야 한다(잠금 우회 없음).
@@ -45,6 +46,7 @@ games/NN-이름/
 
 ## 5. 복사 규칙
 - **예외**: 사이트 공용 그림 `shared/home.svg`(「게임랜드」 버튼)만 게임들이 상대 경로 `../../shared/home.svg` 로 함께 쓴다(회의 #14).
+- **예외 2 (2026-12-31, 5번)**: 공용 소리 엔진 `shared/audio.js`(`window.BuggiAudio.create({volume, muted, onMute})` → `play(fn(tone, noise, ...))`). 5번이 처음 쓰고, 1~4번은 아직 각자 `js/audio.js`. 옮길 땐 한 게임씩 소리를 들어 보고, 공용 파일을 고치면 쓰는 게임 모두 다시 확인. 공용 파일을 못 읽어도 게임은 소리 없이 동작해야 한다.
 - 다른 게임의 파일이 필요하면 **복사**해서 쓴다(게임끼리 `<script src="../01-...">` 로 공유하지 않음 → 한 게임을 고쳐도 다른 게임이 안 깨짐).
 - 복사한 파일 첫 줄 주석에 출처를 적는다: `/* 출처: games/02-block-raid/js/storage.js 복사 → 바꾼 점 */`.
 - 버기 그림: `assets/buggi.png`(2x)·`buggi.svg` 를 복사. 원본이 필요하면 주인 원본을 저장소 `assets/` 로 복사(devtools 저장소는 읽기만).
