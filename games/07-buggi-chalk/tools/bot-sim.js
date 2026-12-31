@@ -70,8 +70,15 @@ var NUMS = ['hp', 'chalk', 'kills', 'time', 'score'];
 function play(seed, design, opt) {
   opt = opt || {};
   var st = K.newGame(seed, { firstTime: !!opt.firstTime }), line = densify(DESIGNS[design]), prog = { n: 0, t: 0, placed: 0 };
-  var issues = [], forecasts = {}, dt = 1 / 30, react = -1, frames = 0;
+  var issues = [], forecasts = {}, dt = 1 / 30, react = -1, frames = 0, picked = [];
   while (!st.over && frames++ < 30 * 600) {
+    if (st.phase === 'pick') {   // 3택1: 평범 = 아무거나(시드 난수, 사람마다 다름) · atk/path/rain = 그 축만
+      var cards = st.pick.cards, ix = opt.pick === 'atk' ? 0 : opt.pick === 'path' ? 1 : opt.pick === 'rain' ? 2 : Math.floor(K.rng((seed ^ 0x1234567) + st.wave * 31)() * 3);
+      if (!K.choose(st, ix)) { issues.push('고르기 실패'); break; }
+      picked.push(cards[ix].id);
+      var fp = K.forecast(st); if (fp.list.length) forecasts[fp.wave] = JSON.stringify(fp.list);   // 「작은 우산」이면 예고 원이 바로 작아짐
+      continue;
+    }
     if (st.phase === 'draw' && st.t === 0) {
       var fc = K.forecast(st); if (fc.list.length && fc.wave > st.wave) forecasts[fc.wave] = JSON.stringify(fc.list);
       if (fc.list.length && fc.wave === st.wave && !forecasts[fc.wave]) forecasts[fc.wave] = JSON.stringify(fc.list);
@@ -95,11 +102,23 @@ function play(seed, design, opt) {
     st.events.length = 0;
   }
   if (!st.over) issues.push('안 끝남');
-  return { win: st.win, score: st.score, hp: st.hp, kills: st.kills, wave: st.wave, time: st.time, firstKill: st.firstKillAt, chalk: K.chalkPct(st), issues: issues, rains: st.rainLog.length };
+  // 진 판도 진 웨이브까지 waveLog 에 있음 (공유 글 💧)
+  if (st.over && !st.win && (!st.waveLog.length || st.waveLog[st.waveLog.length - 1].wave !== st.wave)) issues.push('진 웨이브 기록 없음');
+  if (picked.length !== Math.min(C.pickAfter.filter(function (w) { return w < st.wave || (w === st.wave && st.win); }).length, 2) && st.win && picked.length !== 2) issues.push('3택1 횟수 ' + picked.length);
+  return { win: st.win, score: st.score, hp: st.hp, kills: st.kills, wave: st.wave, time: st.time, firstKill: st.firstKillAt, chalk: K.chalkPct(st), issues: issues, rains: st.rainLog.length, picked: picked, entry: st.rainLog.some(function (L) { return L.erased.some(function (e) { return Math.hypot(e.x - SP.x, e.y - SP.y) < 22 || Math.hypot(e.x - HM.x, e.y - HM.y) < 26; }); }) };
 }
 
 function addDays(d, n) { var t = Date.parse(d + 'T12:00:00+09:00') + n * 86400000; return D.kstDate(t); }
-var out = { days: DAYS, from: FROM, designs: {} };
+var out = { days: DAYS, from: FROM, designs: {}, pickPolicy: {} };
+// 굴뚝 입구·집 문 금지 구역: 365일 시드 × 웨이브 6 비 원이 입구·문 반경을 덮는지
+var entryHit = 0;
+for (var di = 0; di < DAYS; di++) { var pl = K.plan(D.seedFor(addDays(FROM, di))); pl.rain.forEach(function (list) { list.forEach(function (o) { if (Math.hypot(o.x - SP.x, o.y - SP.y) < o.r + 20 || Math.hypot(o.x - HM.x, o.y - HM.y) < o.r + 24) entryHit++; }); }); }
+out.rainEntryHits = entryHit;
+console.log('비 원이 굴뚝 입구·집 문 덮음: ' + entryHit + '건 (365일)');
+// 3택1 결정성: 같은 시드 = 같은 카드 (데일리 모두 같음)
+var pa = K.newGame(D.seedFor('2027-01-05')), pb = K.newGame(D.seedFor('2027-01-05'));
+out.pickSame = JSON.stringify(K.pickCards(pa, 2)) === JSON.stringify(K.pickCards(pb, 2)) && JSON.stringify(K.pickCards(pa, 4)) === JSON.stringify(K.pickCards(pb, 4));
+console.log('3택1 같은 시드 같은 카드: ' + (out.pickSame ? 'OK' : 'FAIL') + ' ' + K.pickCards(pa, 2).map(function (c) { return c.id; }).join('/'));
 ['wave', 's', 'zig'].forEach(function (dz) {
   var wins = 0, firstWins = 0, scores = [], issues = 0, samples = [], times = [], fk = [], waves = [0, 0, 0, 0, 0, 0, 0];
   for (var i = 0; i < DAYS; i++) {
@@ -107,6 +126,7 @@ var out = { days: DAYS, from: FROM, designs: {} };
     var r = play(seed, dz), r1 = play(seed, dz, { firstTime: true });
     if (r.win) wins++; if (r1.win) firstWins++;
     scores.push(r.score); times.push(r.time); fk.push(r.firstKill); waves[r.win ? 6 : r.wave - 1]++;
+    if (r.entry || r1.entry) { r.issues.push('입구 지워짐'); }
     if (r.issues.length || r1.issues.length) { issues++; if (samples.length < 5) samples.push(date + ': ' + r.issues.concat(r1.issues).slice(0, 4).join(', ')); }
   }
   scores.sort(function (a, b) { return a - b; }); times.sort(function (a, b) { return a - b; });
@@ -115,6 +135,12 @@ var out = { days: DAYS, from: FROM, designs: {} };
   console.log(dz.padEnd(5) + ' 클리어 ' + o.clear + '% (처음 첫 판 ' + o.clearFirstTime + '%) · 점수 중앙 ' + o.scoreMedian + ' · 판 시간 중앙 ' + o.timeMedian + 's · 첫 처치(진격 뒤) 최대 ' + o.firstKillMax + 's · 진 웨이브 ' + o.lostAtWave.join('/') + ' · 문제 ' + issues + '일');
   samples.forEach(function (s) { console.log('   ' + s); });
 });
+// 축별 고르기 (평범한 길 wave): 공격만 / 길만 / 비만
+['atk', 'path', 'rain'].forEach(function (pk) {
+  var w = 0; for (var i = 0; i < DAYS; i++) if (play(D.seedFor(addDays(FROM, i)), 'wave', { pick: pk }).win) w++;
+  out.pickPolicy[pk] = +(w / DAYS * 100).toFixed(1);
+});
+console.log('wave 축만 고르기 클리어: 공격 ' + out.pickPolicy.atk + '% · 길 ' + out.pickPolicy.path + '% · 비 ' + out.pickPolicy.rain + '%');
 // 같은 날 같은 비 (결정성): 같은 시드 두 번
 var a = K.plan(D.seedFor('2027-03-01')), b = K.plan(D.seedFor('2027-03-01')), c = K.plan(D.seedFor('2027-03-02'));
 out.deterministic = JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(a) !== JSON.stringify(c);
@@ -138,6 +164,6 @@ console.log('크레용 섞임 결정성: ' + (out.mix.same && out.mix.mixes === 
 var drawAll = C.drawSecFirst + C.drawSec * (C.waves - 1);
 Object.keys(out.designs).forEach(function (k) { out.designs[k].humanTimeMedian = +(out.designs[k].timeMedian + drawAll).toFixed(1); });
 console.log('사람 판 시간 중앙(그리기 단계 ' + drawAll + '초 포함): ' + Object.keys(out.designs).map(function (k) { return k + ' ' + out.designs[k].humanTimeMedian + 's'; }).join(' · '));
-var bad = !out.kstMidnight || !(out.mix.same && out.mix.mixes === 1) || Object.keys(out.designs).some(function (k) { return out.designs[k].issueDays > 0; }) || !out.deterministic;
+var bad = !out.pickSame || out.rainEntryHits > 0 || !out.kstMidnight || !(out.mix.same && out.mix.mixes === 1) || Object.keys(out.designs).some(function (k) { return out.designs[k].issueDays > 0; }) || !out.deterministic;
 if (JSON_OUT) { fs.mkdirSync(path.dirname(path.resolve(JSON_OUT)), { recursive: true }); fs.writeFileSync(path.resolve(JSON_OUT), JSON.stringify(out, null, 1)); }
 process.exit(bad ? 1 : 0);

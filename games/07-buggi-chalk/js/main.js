@@ -28,7 +28,7 @@
     S.isDaily = !!daily; S.dailyDate = daily ? date : null;
     S.st = K.newGame(seed, { firstTime: !store.isOnboarded(), daily: daily ? date : null });
     S.screen = 'play'; S.mode = 'draw'; S.color = 'w'; S.ttype = 'basic'; S.paused = false; S.menu = false; S.result = null;
-    S.parts.length = 0; S.pops.length = 0; S.rainFx.length = 0; S.finger = null; S.ghost = null; S.hint = 0;
+    S.parts.length = 0; S.pops.length = 0; S.rainFx.length = 0; S.finger = null; S.ghost = null; S.hint = 0; S.pickUi = null; S.pickFlash = null;
     G.input.cancel();
     if (K.rainFor(S.st, 2).length) A.forecast();
     toast(S.onboard ? '● 분필 끝에서 오른쪽 버기 집까지 그어요' : (daily ? '오늘의 비 예보 ' + date : '연습 판'), 2.6);
@@ -45,7 +45,8 @@
     if (S.isDaily) {
       var d = store.getDaily(S.dailyDate);
       var first = !d.done;
-      d.done = true; if (st.score > d.best || first) { d.best = Math.max(d.best, st.score); d.win = d.win || st.win; d.rec = rec; }
+      d.done = true; d.win = d.win || st.win;   // 이긴 판은 점수가 낮아도 win 기록 (v0.2)
+      if (st.score > d.best || first) { d.best = Math.max(d.best, st.score); d.rec = rec; }
       store.setDaily(d);
     }
     if (!store.isOnboarded()) { store.setOnboarded(); S.onboard = false; }
@@ -82,6 +83,8 @@
       else if (e.type === 'undo') A.undo();
       else if (e.type === 'stroke' && e.how === 'home') { toast('버기 집까지 이어졌어요!', 1.4); }
       else if (e.type === 'over') finishRecord();
+      else if (e.type === 'pick') { S.pickUi = { t: 0, chosen: -1, ct: 0 }; S.finger = null; S.ghost = null; G.input.cancel(); A.cardIn(); }
+      else if (e.type === 'picked') { var pc = C.picks[e.axis].filter(function (q) { return q.id === e.id; })[0]; S.pickFlash = { id: e.id, t: 2.2 }; toast('✔ ' + pc.name + ' — ' + pc.desc, 2.4); }
     }
     ev.length = 0;
   }
@@ -95,8 +98,9 @@
         var b = S.buttons[i];
         if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3) { press(b.id); return true; }
       }
-      // 결과 화면: 단추 밖 아무 곳 톡 → 바로 다시
-      if (S.screen === 'play' && S.result && S.result.t > 0.35) { restart(); return true; }
+      // 결과 화면: 단추 밖 톡은 아무 일 없음 (v0.2 — 실수 톡으로 오늘 판 수가 오르지 않게, 「↻ 다시」 단추만)
+      if (S.screen === 'play' && S.result) return true;
+      if (S.screen === 'play' && S.st && S.st.phase === 'pick') return true;
       if (S.menu) { S.menu = false; S.paused = false; return true; }
       return false;
     },
@@ -145,6 +149,7 @@
     if (id === 'daily') { start(true); return; }
     if (id === 'practice') { start(false); return; }
     if (id === 'mute') { A.toggleMute(); return; }
+    if (/^pick[012]$/.test(id)) { pickCard(+id.charAt(4)); return; }
     if (id === 'shake') { S.shake = S.shake === 'on' ? 'off' : 'on'; store.setShake(S.shake); shake(); return; }
     if (id === 'pause') { S.menu = true; S.paused = true; G.input.cancel(); return; }
     if (id === 'resume') { S.menu = false; S.paused = false; return; }
@@ -165,14 +170,15 @@
       S.color = col; S.mode = 'draw'; return;
     }
     if (id === 'tbasic' || id === 'tbig') { S.ttype = id === 'tbasic' ? 'basic' : 'big'; S.mode = 'turret'; return; }
-    if (id === 'undo') { if (K.undo(st)) { events(); toast('마지막 획을 지웠어요 (분필 돌려받음)', 1.2); } else { A.bad(); toast(st.undoUsed ? '되돌리기는 웨이브마다 한 번' : '되돌릴 획이 없어요', 1.2); } return; }
+    if (id === 'undo') { if (K.undo(st)) { events(); toast('마지막 획을 지웠어요 (분필 돌려받음)', 1.2); } else { A.bad(); toast(st.undoRain ? '비가 지운 획은 되돌릴 수 없어요' : st.undoUsed ? (st.mods.undoN > 1 ? '되돌리기는 웨이브마다 ' + st.mods.undoN + '번' : '되돌리기는 웨이브마다 한 번') : '되돌릴 획이 없어요', 1.4); } return; }
   }
 
   function onKey(e) {
     var k = e.key;
     if (k === 'm' || k === 'M') { A.toggleMute(); return; }
     if (S.screen !== 'play') { if (k === 'Enter' || k === ' ') start(true); return; }
-    if (S.result && (k === 'Enter' || k === ' ')) { restart(); return; }
+    if (S.result) { if (k === 'Enter') restart(); return; }
+    if (S.st && S.st.phase === 'pick' && !S.menu) { if (k === '1' || k === '2' || k === '3') pickCard(+k - 1); return; }
     if (k === 'Escape' || k === 'p' || k === 'P') { if (S.menu) press('resume'); else press('pause'); return; }
     if (S.menu) return;
     if (k === ' ' || k === 'Enter') { press('go'); e.preventDefault(); }
@@ -221,7 +227,7 @@
     R.text(date.replace(/-/g, '.') + (d.done ? ' · 오늘 최고 ' + d.best + '점 · ' + d.tries + '판' : ' · 모두 같은 비가 와요'), 180, 560, 13, U.pencil, 'center', 700);
     btn('practice', 40, 574, 132, 46, '✏️ 연습 판', { size: 16 });
     btn('mute', 182, 574, 62, 46, A.isMuted() ? '🔇' : '🔊', { size: 18 });
-    btn('shake', 254, 574, 66, 46, S.shake === 'on' ? '흔들림' : '흔들끔', { size: 13 });
+    btn('shake', 254, 574, 66, 46, S.shake === 'on' ? '흔들 약' : '흔들끔', { size: 13 });
     R.text((S.best ? '최고 ' + S.best + '점 · ' : '') + C.version, 348, 630, 10, 'rgba(58,53,48,0.5)', 'right', 700);
   }
 
@@ -235,7 +241,7 @@
     c.fillStyle = U.pencil; c.fillRect(23, 21, 5, 18); c.fillRect(32, 21, 5, 18);
     S.buttons.push({ id: 'pause', x: 8, y: 8, w: 44, h: 44 });
     R.text('웨이브 ' + st.wave + '/' + C.waves, 62, 21, 16, U.pencil, 'left', 900);
-    R.text(st.phase === 'draw' ? '그리기 ' + Math.ceil(K.drawSec(st) - st.t) + '초' : '진격!', 62, 41, 13, st.phase === 'draw' ? U.pencil : U.bad, 'left', 800);
+    R.text(st.phase === 'draw' ? '그리기 ' + Math.ceil(K.drawSec(st) - st.t) + '초' : st.phase === 'pick' ? '강화 고르기' : '진격!', 62, 41, 13, st.phase === 'go' ? U.bad : U.pencil, 'left', 800);
     // 바로 시작
     if (st.phase === 'draw') {
       var k = 1 - st.t / K.drawSec(st);
@@ -265,6 +271,13 @@
     c.strokeStyle = 'rgba(58,53,48,0.35)'; c.lineWidth = 1;
     for (var q = 1; q < 4; q++) { c.beginPath(); c.moveTo(gx + gw * q / 4, gy + gh - 4); c.lineTo(gx + gw * q / 4, gy + gh); c.stroke(); }
     if (S.st.stroke) { c.fillStyle = 'rgba(255,201,77,0.6)'; c.fillRect(gx + 2, gy + gh + 1, (gw - 4) * f, 2); }
+    // 통보다 많으면 (비가 돌려준 분필) 넘친 만큼 금색 띠 + 「100%+」
+    var pct = K.chalkPct(st);
+    if (pct > 100) {
+      var over = Math.min(1, (pct - 100) / 100);
+      R.rr(c, gx + gw - 4 - 40 * over, gy - 5, 40 * over + 4, 5, 2); c.fillStyle = U.gold; c.fill(); c.lineWidth = 1; c.strokeStyle = U.pencil; c.stroke();
+      R.text('100%+', gx + gw - 2, gy + gh / 2 + 1, 10, U.pencil, 'right', 900, 3);
+    }
   }
   function drawBar() {
     var st = S.st, y = C.bar.y;
@@ -297,10 +310,10 @@
       });
     }
     // 되돌리기
-    var canUndo = !!st.undo && !st.undoUsed;
+    var canUndo = !!st.undo && st.undoLeft > 0;
     btn('undo', 286, y, 66, 44, '↶ 취소', { size: 14, dis: !canUndo });
     // 아래 줄 안내
-    var msg = S.mode === 'turret' ? '★ 별 스티커 ' + st.tokens + '장 · 분필 길 옆을 톡' : (st.complete ? '집까지 이어짐 · 비가 오면 다시 이어요' : '● 분필 끝에서 그어요 · 되돌리기 웨이브당 1번');
+    var msg = S.mode === 'turret' ? '★ 별 스티커 ' + st.tokens + '장 · 분필 길 옆을 톡' : (st.complete ? '집까지 이어짐 · 비가 오면 다시 이어요' : st.undoRain ? '비가 지운 획은 되돌릴 수 없어요' : '● 분필 끝에서 그어요 · 되돌리기 웨이브당 ' + st.mods.undoN + '번');
     R.text(msg, 180, 620, 12, U.pencil, 'center', 800);
   }
   function drawField() {
@@ -338,7 +351,10 @@
       R.rangeRing(S.ghost.x, S.ghost.y, C.turrets[S.ttype].range, ok);
       R.turret({ x: S.ghost.x, y: S.ghost.y, type: S.ttype, rot: 0 }, t, true, ok);
     }
-    if (S.mode === 'turret' && !st.over) st.turrets.forEach(function (tu) { c.beginPath(); c.arc(tu.x, tu.y, C.turrets[tu.type].range, 0, Math.PI * 2); c.strokeStyle = 'rgba(58,53,48,0.12)'; c.lineWidth = 1; c.stroke(); });
+    var ringK = S.pickFlash && (S.pickFlash.id === 'scope' || S.pickFlash.id === 'rapid') ? Math.min(1, S.pickFlash.t) : 0;
+    if ((S.mode === 'turret' || ringK) && !st.over) st.turrets.forEach(function (tu) { c.beginPath(); c.arc(tu.x, tu.y, C.turrets[tu.type].range * st.mods.range, 0, Math.PI * 2); c.strokeStyle = ringK ? 'rgba(224,72,62,' + (0.6 * ringK) + ')' : 'rgba(58,53,48,0.12)'; c.lineWidth = ringK ? 2 : 1; c.stroke(); });
+    // 고른 강화 딱지 (판 오른쪽 위)
+    st.picks.forEach(function (id, i) { var ax = axisOf(id), x = F.x + F.w - 24 - i * 26, y = F.y + 6; R.rr(c, x, y, 22, 22, 6); c.fillStyle = U.cream; c.fill(); c.lineWidth = 1.6; c.strokeStyle = PICK_COL[ax]; c.stroke(); drawIcon(cardOf(id).icon, x + 2, y + 2, 18); });
     // 펜 끝 (손가락보다 위)
     if (S.finger && st.stroke) {
       var f = S.finger;
@@ -372,7 +388,7 @@
     btn('resume', 64, 210, 232, 50, '▶ 계속하기', { on: true, size: 18, weight: 900 });
     btn('restart', 64, 270, 232, 44, '처음부터', { size: 16 });
     btn('mute', 64, 324, 112, 44, A.isMuted() ? '🔇 소리 끔' : '🔊 소리', { size: 14 });
-    btn('shake', 184, 324, 112, 44, S.shake === 'on' ? '흔들림 켬' : '흔들림 끔', { size: 14 });
+    btn('shake', 184, 324, 112, 44, S.shake === 'on' ? '흔들림 약하게' : '흔들림 끔', { size: 13 });
     btn('title', 64, 378, 232, 44, '첫 화면으로', { size: 15 });
     var r = G.home.draw(c, 64, 436, '게임랜드로', 232); S.buttons.push({ id: 'menuHome', x: r.x, y: r.y, w: r.w, h: r.h });
   }
@@ -396,9 +412,81 @@
     btn('title', 60, 466, 116, 40, '첫 화면', { size: 14 });
     btn('restart', 184, 466, 116, 40, '↻ 다시', { size: 14 });
     homeBtn(12, 12);
-    var blink = 0.55 + 0.45 * Math.sin(S.time * 5);
-    c.globalAlpha = blink; R.text('아무 곳이나 톡 → 바로 다시!', 180, 548, 16, '#FFFFFF', 'center', 900, U.pencil); c.globalAlpha = 1;
+    R.text('「↻ 다시」를 누르면 한 판 더', 180, 548, 14, '#FFFFFF', 'center', 900, U.pencil);
   }
+  // ───── 3택1 강화 (웨이브 2·4 끝) ─────
+  var PICK_COL = { atk: '#E0483E', path: '#3D7FC2', rain: '#F48FB1' };
+  var PICK_AX = { atk: '공격', path: '길·분필', rain: '비 대응' };
+  function cardOf(id) { var o = null; ['atk', 'path', 'rain'].forEach(function (ax) { C.picks[ax].forEach(function (q) { if (q.id === id) o = q; }); }); return o; }
+  function axisOf(id) { var a = null; ['atk', 'path', 'rain'].forEach(function (ax) { C.picks[ax].forEach(function (q) { if (q.id === id) a = ax; }); }); return a; }
+  /** SVG 선 아이콘 (48×48, 잉크 선) — 이모지 대신 */
+  var SVGI = {
+    rapid: '<path d="M18 9l4.5 9 10 1.5-7.2 7 1.7 10L18 31.8 9 36.5l1.7-10L3.5 19.5l10-1.5z"/><path d="M34 14h10M36 22h8M34 30h10"/>',
+    flame: '<path d="M24 5c2 8 11 12 11 23a11 11 0 0 1-22 0c0-6 3-9 5-12 1 4 3 6 5 6-2-6-1-12 1-17z"/><path d="M24 43a5 5 0 0 1-5-5c0-3 3-5 5-8 2 3 5 5 5 8a5 5 0 0 1-5 5z"/>',
+    scope: '<circle cx="24" cy="24" r="15"/><circle cx="24" cy="24" r="5"/><path d="M24 3v8M24 37v8M3 24h8M37 24h8"/>',
+    chalk: '<path d="M6 32l22-22 8 8-22 22z"/><path d="M28 10l8 8"/><path d="M30 38h14M40 33l5 5-5 5"/>',
+    eraser: '<path d="M8 30l16-16 14 14-10 10H16z"/><path d="M17 21l14 14"/><path d="M28 38h14"/>',
+    box: '<path d="M7 18l17-8 17 8v18l-17 8-17-8z"/><path d="M7 18l17 8 17-8M24 26v18"/><path d="M15 10l-2-5M24 8V3M33 10l2-5"/>',
+    umbrella: '<path d="M5 24a19 17 0 0 1 38 0c-3-2-6-2-9.5 0-3-2-6.5-2-9.5 0-3-2-6.5-2-9.5 0-3.5-2-6.5-2-9.5 0z"/><path d="M24 24v14a4 4 0 0 1-8 0"/><path d="M24 4v3"/>',
+    bucket: '<path d="M10 20h28l-3 22H13z"/><path d="M10 20a14 8 0 0 1 28 0"/><path d="M20 6l-2 5M28 4l-2 5M36 7l-2 5"/>',
+    puddle: '<ellipse cx="24" cy="36" rx="18" ry="6"/><path d="M14 36c3-2 6 2 10 0s7 2 10 0"/><path d="M16 8v8M24 4v10M32 8v8"/><path d="M10 22c4-3 8 3 12 0s8 3 12 0"/>'
+  };
+  var iconImg = {};
+  function drawIcon(name, x, y, size) {
+    var im = iconImg[name];
+    if (!im) {
+      im = iconImg[name] = new Image();
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48" fill="none" stroke="#3A3530" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' + SVGI[name] + '</svg>');
+    }
+    if (im.complete && im.naturalWidth) c.drawImage(im, x, y, size, size);
+  }
+  function wrap(s, maxW, size) {
+    var words = s.split(' '), lines = [], cur = '';
+    words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (R.measure(t, size, 700) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
+    if (cur) lines.push(cur); return lines;
+  }
+  /** 카드 자리: 세로 화면 30vw (논리 폭 360 의 30% = 108 × 141, 원본 168×220 비율) */
+  var CW = 108, CH = 141, CG = 10, CY = 236;
+  function cardX(i) { return (C.W - (CW * 3 + CG * 2)) / 2 + i * (CW + CG); }
+  function pickCard(i) {
+    var st = S.st, P = S.pickUi;
+    if (!st || st.phase !== 'pick' || !P || P.chosen >= 0 || P.t < 0.3) return;
+    P.chosen = i; P.ct = 0; A.pick();
+  }
+  function drawPick(dt) {
+    var st = S.st, P = S.pickUi, cards = st.pick.cards;
+    P.t += dt; if (P.chosen >= 0) P.ct += dt;
+    c.fillStyle = 'rgba(58,53,48,0.5)'; c.fillRect(0, 0, C.W, C.H);
+    R.text('웨이브 ' + st.pick.after + ' 지켰다! 하나 골라요', 180, 196, 18, '#FFFFFF', 'center', 900, U.pencil);
+    R.text('다음 웨이브부터 판 끝까지', 180, 220, 13, '#FFFFFF', 'center', 800, U.pencil);
+    for (var i = 0; i < 3; i++) {
+      var q = cards[i], k = Math.max(0, Math.min(1, (P.t - i * 0.08) / 0.3)), e = 1 - Math.pow(1 - k, 3);
+      if (k <= 0) continue;
+      var x = cardX(i), y = CY + (1 - e) * 60, col = PICK_COL[q.axis], dim = P.chosen >= 0 && P.chosen !== i;
+      c.save(); c.globalAlpha = e * (dim ? 0.55 : 1);
+      c.translate(x + CW / 2, y + CH / 2); c.rotate((i - 1) * 2 * Math.PI / 180); c.translate(-CW / 2, -CH / 2);
+      R.rr(c, 0, 3, CW, CH, 10); c.fillStyle = 'rgba(58,53,48,0.3)'; c.fill();
+      R.rr(c, 0, 0, CW, CH, 10); c.fillStyle = '#FFF6E5'; c.fill();
+      c.save(); R.rr(c, 0, 0, CW, CH, 10); c.clip(); c.fillStyle = col; c.fillRect(0, 0, CW, 24); c.restore();
+      R.rr(c, 0, 0, CW, CH, 10); c.lineWidth = 3; c.strokeStyle = '#3A3530'; c.stroke();
+      c.beginPath(); c.moveTo(0, 24); c.lineTo(CW, 24); c.lineWidth = 2; c.stroke();
+      R.text(PICK_AX[q.axis], CW / 2, 13, 12, '#FFFFFF', 'center', 900, '#3A3530');
+      drawIcon(q.icon, CW / 2 - 24, 30, 48);
+      R.text(q.name, CW / 2, 90, 13, U.pencil, 'center', 900);
+      wrap(q.desc, CW - 12, 11).forEach(function (ln, j) { R.text(ln, CW / 2, 108 + j * 14, 11, U.pencil, 'center', 700); });
+      // 고르면 크레용 동그라미 (0.35초 동안 그려짐)
+      if (P.chosen === i) {
+        var pr = Math.min(1, P.ct / 0.35);
+        c.beginPath(); c.ellipse(CW / 2, CH / 2, CW / 2 + 8, CH / 2 + 8, -0.08, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2.1 * pr);
+        c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = col; c.stroke(); c.lineCap = 'butt';
+      }
+      c.restore();
+      if (P.chosen < 0) S.buttons.push({ id: 'pick' + i, x: x, y: CY, w: CW, h: CH });
+    }
+    R.text('1 · 2 · 3 키로도 골라요', 180, CY + CH + 26, 12, '#FFFFFF', 'center', 800, U.pencil);
+    if (P.chosen >= 0 && P.ct >= 0.5) { var ix = P.chosen; S.pickUi = null; K.choose(st, ix); events(); }
+  }
+
   function drawToast(dt) {
     if (!S.toast) return;
     S.toast.t -= dt; if (S.toast.t <= 0) { S.toast = null; return; }
@@ -424,6 +512,7 @@
         for (var j = S.rainFx.length - 1; j >= 0; j--) { S.rainFx[j].t += dt; if (S.rainFx[j].t > 1.4) S.rainFx.splice(j, 1); }
         if (S.hint > 0) S.hint -= dt;
         if (S.hitT > 0) S.hitT -= dt;
+        if (S.pickFlash) { S.pickFlash.t -= dt; if (S.pickFlash.t <= 0) S.pickFlash = null; }
       }
     }
     if (S.shakeT > 0) S.shakeT = Math.max(0, S.shakeT - dt);
@@ -443,6 +532,7 @@
       drawHud(); drawBar();
       if (S.result) { S.buttons = []; drawResult(); }   // 겹친 창 아래 단추는 눌리지 않게
       else if (S.menu) { S.buttons = []; drawMenu(); }
+      else if (st.phase === 'pick' && S.pickUi) { S.buttons = []; drawPick(S.paused ? 0 : dt); }
     }
     drawToast(dt);
   }
@@ -476,6 +566,8 @@
     G.debug = {
       frames: 0, starts: 0, autoPaused: 0, S: S, K: K, press: press, start: start,
       fps: function () { return S.fps; },
+      /** 3택1 카드 고르기 (테스트): 화면 연출 없이 바로 */
+      pick: function (i) { var st = S.st; if (st && st.phase === 'pick') { S.pickUi = null; K.choose(st, i); events(); return true; } return false; },
       buggiShot: function (prop) { S.screen = 'buggiShot'; S.shotProp = prop; S.toast = null; },
       /** 게임 시간 sec 만큼 빨리 돌리기 (그리기 단계 포함) */
       ff: function (sec) { var st = S.st; if (!st) return; var n = Math.round(sec * 60); for (var i = 0; i < n && !st.over; i++) { K.step(st, 1 / 60); events(); } events(); },

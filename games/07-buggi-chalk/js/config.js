@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.1',
+    version: 'v0.2',
     hubUrl: '../../index.html',
     W: 360, H: 640,
 
@@ -21,7 +21,7 @@
     rainAt: 3.0,                       // 진격 시작 뒤 이 초에 비가 내린다 (예고는 1웨이브 전부터)
     rainFrom: 2, rainFromFirst: 3,     // 비 오는 첫 웨이브 (처음 하는 사람의 첫 판은 3부터)
     rainTwoAt: 6,                      // 이 웨이브는 비가 두 곳
-    rain: { r0: 40, r1: 56, marginX: 66, marginY: 54 },
+    rain: { r0: 40, r1: 56, marginX: 66, marginY: 54, keepSpawn: 30, keepHome: 40 },   // keep*: 굴뚝 입구·집 문에서 원 가장자리까지 최소 거리 (금지 구역)
     hpBonus: 5,                        // 점수 = 처치 수 + 남은 HP × 5
 
     // 분필
@@ -33,6 +33,7 @@
     joinR: 24,                         // 획 끝이 끊긴 뒤쪽 길과 이만큼 가까우면 이어 붙인다
     homeR: 26,                         // 집 문에 이만큼 가까우면 집까지 이어짐
     fingerLift: 34,                    // 터치: 그리는 점 = 손가락보다 34px 위 (손가락에 안 가림)
+    rejoinR: 60,                       // 길을 다시 그으면 직진 몹이 이 거리 안 가장 가까운 길 점으로 돌아간다 (v0.2)
 
     // 크레용 (길 성질). 초록 금지(버기 색과 혼동)
     crayon: {
@@ -57,10 +58,11 @@
       round: { name: '동그라미 낙서', hp: 4, speed: 34, r: 11 },
       zig: { name: '지그재그 낙서', hp: 3, speed: 56, r: 10 }
     },
-    hpPerWave: [0, 1, 3, 5, 8, 10],     // 웨이브마다 체력 +
+    hpPerWave: [0, 1, 3, 5, 8, 11],     // 웨이브마다 체력 + (v0.2: 3택1 강화만큼 6웨이브 +1)
     waveMobs: [4, 7, 10, 12, 15, 18],
     zigShare: [0, 0.2, 0.3, 0.4, 0.45, 0.5],
     spawnGap: [1.1, 0.9, 0.85, 0.75, 0.7, 0.62],
+    firstHpK: 0.9,                        // 처음 하는 사람 첫 판: hpPerWave × 이 값 (v0.2)
     firstMobHp: 1,                      // 1웨이브 첫 몹은 약하게 (첫 처치 5초 안)
 
     // 화면
@@ -68,7 +70,28 @@
       paper: '#FBF6EA', paperLine: '#E9DFC8', pencil: '#3A3530', ink: '#10151c', cream: '#fff6e5',
       desk: '#C9A97A', desk2: '#B8955F', shadow: '#5B6B80', eraser: '#E8B4B8', gold: '#FFC94D', bad: '#E0483E', good: '#2F8F5B'
     },
-    shakeMax: 2, shakeMs: 120,
+    shakeMax: 1, shakeMs: 120,          // v0.2: 기본 「약하게」 1px (켜기/끄기 토글은 그대로)
+
+    // 3택1 강화 (v0.2): 이 웨이브가 끝나면 카드 3장(축마다 1장, 시드 난수). 시스템형 = 판 전체에 바로
+    pickAfter: [2, 4],
+    picks: {
+      atk: [
+        { id: 'rapid', name: '반짝 연사', desc: '모든 별이 10% 더 빨리 쏴요', icon: 'rapid' },
+        { id: 'hot', name: '화끈 빨강', desc: '빨강·보라 길 피해 +30%', icon: 'flame' },
+        { id: 'scope', name: '멀리 보는 별', desc: '모든 별 사거리 +6%', icon: 'scope' }
+      ],
+      path: [
+        { id: 'long', name: '긴 분필', desc: '분필 통 +40%, 지금 바로 채움', icon: 'chalk' },
+        { id: 'eraser', name: '지우개 하나 더', desc: '되돌리기 웨이브마다 2번', icon: 'eraser' },
+        { id: 'refill', name: '분필 상자', desc: '웨이브 충전 40% → 70%', icon: 'box' }
+      ],
+      rain: [
+        { id: 'umbrella', name: '작은 우산', desc: '비 원이 40% 작아져요', icon: 'umbrella' },
+        { id: 'bucket', name: '물받이', desc: '비가 지운 분필 170% 돌려받기', icon: 'bucket' },
+        { id: 'puddle', name: '물웅덩이', desc: '비 온 뒤 6초 동안 낙서 느릿', icon: 'puddle' }
+      ]
+    },
+    pickFx: { rapid: 0.9, hot: 1.3, scope: 1.06, long: 1.4, eraser: 2, refill: 0.7, umbrella: 0.6, bucket: 1.7, puddle: 6, puddleSlow: 0.5 },   // 봇으로 맞춤 (2027-01-01)
     masterVolume: 0.5,
 
     // 오늘의 비 예보 (KST 데일리)
@@ -80,7 +103,7 @@
       mute: 'buggi7_mute',       // '1' = 끔
       shake: 'buggi7_shake',     // 'on' | 'off'
       onboard: 'buggi7_onboard', // '1' = 첫 판을 끝냄 (그 뒤로는 웨이브 2부터 비)
-      daily: 'buggi7_daily'      // 오늘의 비 예보 {date, done, best, tries}
+      daily: 'buggi7_daily'      // 오늘의 비 예보 {date, done, best, tries, win, rec}
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

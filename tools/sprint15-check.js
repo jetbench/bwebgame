@@ -75,8 +75,9 @@ function run(n) { return !ONLY || ONLY.indexOf(String(n)) >= 0; }
       var W = [375, 360, 320][wi];
       p = await fresh(W, 667);
       h = await hub(p, '2027-01-01T09:00', { buggi1_daily: { date: '2027-01-01', best: 12340, done: 1 }, buggi3_daily: { date: '2027-01-01', best: { ok: false, score: 0, gems: 3 } }, buggi5_daily: DONE5, buggi_hub_stamp: null });
-      var clip = h.tiles.filter(function (t) { return t.clip; }).length, oneRow = h.tiles.every(function (t) { return t.top === h.tiles[0].top; });
-      check('(①' + W + ') 띠 3칸 한 줄·잘림 없음·가로 넘침 없음 (가장 긴 글: 12,340점 · 귀환 못 함 · ⭐2 1:32)', h.tiles.length === 3 && !clip && oneRow && h.docW <= h.vw && h.tiles[2].right <= h.navRight,
+      // 회의 #18 (스프린트 #17): 7번 칸이 붙어 4칸 → 420px 이하는 2×2 (줄 수 대신 잘림·넘침만 봄)
+      var clip = h.tiles.filter(function (t) { return t.clip; }).length, oneRow = h.tiles.length === 4 && h.tiles[0].top === h.tiles[1].top && h.tiles[2].top === h.tiles[3].top;
+      check('(①' + W + ') 띠 4칸(2×2)·잘림 없음·가로 넘침 없음 (가장 긴 글: 12,340점 · 귀환 못 함 · ⭐2 1:32)', h.tiles.length === 4 && !clip && oneRow && h.docW <= h.vw && h.tiles[3].right <= h.navRight,
         h.tiles.map(function (t) { return t.t + '|' + t.s + ' w' + t.w; }).join(' / ') + ' docW ' + h.docW);
       check('(①' + W + ') 복사 버튼은 머리글에 (34px 이상)', h.cp.length === 1 && /hdcp/.test(h.cp[0].cls) && h.cp[0].h >= 34, JSON.stringify(h.cp));
       await shot(p, 'hub-' + W + '-done');
@@ -94,7 +95,7 @@ function run(n) { return !ONLY || ONLY.indexOf(String(n)) >= 0; }
     }
     p = await fresh(800, 800);
     h = await hub(p, '2027-01-01T09:00', { buggi5_daily: DONE5 });
-    check('(①e) 넓은 화면(800px): 3칸 + 복사 버튼 한 줄, 긴 제목 「새해 첫 그림」', h.tiles.length === 3 && h.cp.length === 1 && /rowcp/.test(h.cp[0].cls) && /새해 첫 그림/.test(h.tiles[2].t) && !h.tiles.some(function (t) { return t.clip; }), h.tiles.map(function (t) { return t.t; }).join(' / '));
+    check('(①e) 넓은 화면(800px): 4칸 + 복사 버튼 한 줄, 긴 제목 「새해 첫 그림」', h.tiles.length === 4 && h.tiles.every(function (t) { return t.top === h.tiles[0].top; }) && h.cp.length === 1 && /rowcp/.test(h.cp[0].cls) && /새해 첫 그림/.test(h.tiles[2].t) && !h.tiles.some(function (t) { return t.clip; }), h.tiles.map(function (t) { return t.t; }).join(' / '));
     h = await hub(p, '2027-01-05T09:00', {});
     check('(①f) 1/1 아닌 날 이름 「오늘의 그림」', /오늘의 그림/.test(h.tiles[2].t), h.tiles[2].t);
     await shot(p, 'hub-800');
