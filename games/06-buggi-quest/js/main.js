@@ -45,8 +45,38 @@
   }
 
   // ---------- 저장 ----------
-  function save() { if (!S) return; S.lastSeen = Math.max(S.lastSeen || 0, Date.now());   // 시계를 뒤로 돌려도 lastSeen 은 줄지 않음 → 되돌린 만큼 다시 기다려야 보상 (앞으로 돌려도 한 번에 2시간 상한)
-    if (W) K.saveFog(S, W); ST.setSave(S); }
+  // 다른 탭이 같은 저장으로 놀기 시작하면 이 탭은 저장을 멈춤 (서로 10초마다 덮어쓰지 않게)
+  var TAB = Math.random().toString(36).slice(2) + Date.now().toString(36), tabLost = false;
+  function claimTab() { tabLost = false; ST.setTab(TAB); }
+  function save() {
+    if (!S || tabLost) return;
+    S.lastSeen = Date.now();   // 늘 지금 (시계를 앞으로 돌렸다 되돌려도 미래 값에 묶이지 않음, 보상은 한 번에 2시간 상한)
+    if (W) K.saveFog(S, W); ST.setSave(S);
+    if (mode === 'play') ST.setTab(TAB);
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ST.tabKey || mode !== 'play' || tabLost) return;
+    var o = null; try { o = JSON.parse(e.newValue || 'null'); } catch (er) { o = null; }
+    if (!o || o.id === TAB) return;
+    tabLost = true;
+    openModal('tab', '<h2>다른 탭에서 하는 중이에요</h2><p>같은 캐릭터를 다른 탭(창)에서 열었어요. 저장이 서로 덮이지 않게 <b>이 탭은 저장을 멈췄어요.</b></p><p class="note">여기서 하려면 아래 버튼 → 다른 탭의 마지막 저장을 불러와 이어 가요.</p><div class="col"><button class="btn gold" data-a="here">여기서 이어하기</button></div>',
+      function (r) { on(r, '[data-a=here]', function () { var sv = ST.getSave(); closeModal(); if (sv) { S = sv; claimTab(); startPlay(false); } else claimTab(); }); });
+  });
+  /** 방치 보상: 이어하기·새로고침 때, 그리고 탭으로 돌아올 때도 (꺼 둔 시간 = 지금 − lastSeen, 미래 lastSeen 은 지금으로) */
+  function giveOffline() {
+    var now = Date.now();
+    if (!(S.lastSeen > 0) || S.lastSeen > now) { S.lastSeen = now; return; }
+    var res = K.offline(S, (now - S.lastSeen) / 1000);
+    save();   // 받은 즉시 lastSeen 을 지금으로 (새로고침을 거듭해도 두 번 못 받게)
+    if (res) {
+      var m = Math.floor(res.sec / 60), h = Math.floor(m / 60);
+      openModal('offline', '<h2>버기가 쉬는 동안 🌙</h2><p class="bigt">' + (h ? h + '시간 ' : '') + (m % 60) + '분</p>' +
+        '<p>「' + esc(res.region) + '」 근처에서 조금씩 모았어요.</p><p>✨ 경험치 +' + res.exp + (res.to > res.from ? ' (Lv ' + res.from + ' → ' + res.to + ')' : '') + '<br>🪙 골드 +' + res.gold + '</p>' +
+        '<p class="note">꺼 둔 시간은 <b>최대 2시간</b>까지만 쌓여요' + (res.capped ? ' (이번엔 2시간으로 꽉 찼어요)' : '') + '. 장비·강화 재료는 사냥해야만 나와요.</p>' +
+        '<div class="col"><button class="btn gold" data-a="ok">좋아요!</button></div>', function (r) { on(r, '[data-a=ok]', function () { closeModal(); checkPick(); }); });
+      if (res.to > res.from) buildSkills();
+    }
+  }
 
   // ---------- 첫 화면 ----------
   function show(id) { ['scr-title', 'scr-class', 'hud'].forEach(function (s) { $(s).classList.toggle('on', s === id); }); if (id !== 'hud') startMenuAnim(); }
@@ -118,17 +148,8 @@
     W = K.newWorld(S, (Date.now() & 0xffffff) | 1);
     R.resetCam(); mode = 'play'; show('hud'); buildSkills(); last = performance.now(); acc = 0;
     if (fresh || !ST.isOnboarded()) { $('help').classList.remove('hidden'); helpT = 9; }
-    if (!fresh && S.lastSeen > 0) {
-      var res = K.offline(S, (Date.now() - S.lastSeen) / 1000);
-      save();   // 받은 즉시 lastSeen 을 지금으로 (새로고침을 거듭해도 두 번 못 받게)
-      if (res) {
-        var m = Math.floor(res.sec / 60), h = Math.floor(m / 60);
-        openModal('offline', '<h2>버기가 쉬는 동안 🌙</h2><p class="bigt">' + (h ? h + '시간 ' : '') + (m % 60) + '분</p>' +
-          '<p>「' + esc(res.region) + '」 근처에서 조금씩 모았어요.</p><p>✨ 경험치 +' + res.exp + (res.to > res.from ? ' (Lv ' + res.from + ' → ' + res.to + ')' : '') + '<br>🪙 골드 +' + res.gold + '</p>' +
-          '<p class="note">꺼 둔 시간은 <b>최대 2시간</b>까지만 쌓여요' + (res.capped ? ' (이번엔 2시간으로 꽉 찼어요)' : '') + '. 장비·강화 재료는 사냥해야만 나와요.</p>' +
-          '<div class="col"><button class="btn gold" data-a="ok">좋아요!</button></div>', function (r) { on(r, '[data-a=ok]', function () { closeModal(); checkPick(); }); });
-      }
-    }
+    claimTab();
+    if (!fresh) giveOffline();
     save();
   }
 
@@ -571,7 +592,10 @@
   $('modal').addEventListener('pointerdown', function (e) { if (e.target === $('modal') && ['map', 'bag', 'pause', 'share'].indexOf(modalKind) >= 0) closeModal(); });
 
   // 화면을 떠나면 멈추고 저장
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { save(); if (mode === 'play' && !modalOpen) openPause(); } });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { save(); if (mode === 'play' && !modalOpen) openPause(); }
+    else if (mode === 'play' && S && !tabLost && modalKind !== 'offline') giveOffline();   // 돌아올 때도 방치 보상 (2분 넘게 떠나 있었으면)
+  });
   window.addEventListener('blur', function () { if (mode === 'play' && !modalOpen) { save(); openPause(); } });
   window.addEventListener('pagehide', save);
   window.addEventListener('resize', resize);

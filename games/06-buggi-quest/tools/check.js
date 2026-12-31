@@ -252,6 +252,31 @@ async function shot(page, n) { if (SHOTS) { fs.mkdirSync(path.resolve(ROOT, SHOT
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(600);
   var bak = await page.evaluate(function () { return { bak: localStorage.getItem('buggi6_save_bak'), save: localStorage.getItem('buggi6_save'), cont: !document.getElementById('bCont').classList.contains('hidden') }; });
   check('깨진 저장 → buggi6_save_bak 로 옮김 (지우지 않음)', bak.bak === '{"cls":"knight","lv":' && !bak.save && !bak.cont, JSON.stringify(bak).slice(0, 160));
+  // ---- 회의 #16 버그 4건 ----
+  // (1) 두 탭: 나중에 이어한 탭만 저장, 먼저 탭은 안내 + 저장 멈춤
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500);
+  await page.evaluate(function () { G.debug.start('knight'); G.debug.lv(4); G.debug.close(); }); await page.waitForTimeout(300);
+  var page2 = await page.context().newPage();
+  await page2.goto(GAME, { waitUntil: 'load' }); await page2.waitForTimeout(500);
+  await page2.click('#bCont'); await page2.waitForTimeout(600); await page2.evaluate(function () { G.debug.close(); G.debug.S().gold = 4242; });
+  await page.waitForTimeout(300);
+  var tabs = await page.evaluate(function () { var m = G.debug.modal(); G.debug.S().gold = 1; window.dispatchEvent(new Event('pagehide')); return { modal: m, saved: JSON.parse(localStorage.getItem('buggi6_save')).gold }; });
+  await page2.evaluate(function () { window.dispatchEvent(new Event('pagehide')); });
+  var tabs2 = await page.evaluate(function () { return JSON.parse(localStorage.getItem('buggi6_save')).gold; });
+  check('두 탭: 먼저 탭은 「다른 탭에서 하는 중」 + 저장 안 함, 나중 탭이 저장', tabs.modal === 'tab' && tabs.saved !== 1 && tabs2 === 4242, JSON.stringify(tabs) + ' → ' + tabs2);
+  await page2.close();
+  // (2) 탭으로 돌아올 때도 방치 보상
+  await page.goto(GAME, { waitUntil: 'load' }); await page.waitForTimeout(500); await page.click('#bCont'); await page.waitForTimeout(600);
+  var back = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(), g0 = S.gold; S.lastSeen = Date.now() - 30 * 60 * 1000; document.dispatchEvent(new Event('visibilitychange')); return { modal: G.debug.modal(), gold: S.gold - g0 }; });
+  check('탭으로 돌아오면 방치 보상 (새로고침 없이)', back.modal === 'offline' && back.gold > 0, JSON.stringify(back));
+  // (3) 미래 lastSeen → 지금으로
+  var fut = await page.evaluate(function () { G.debug.close(); var S = G.debug.S(); S.lastSeen = Date.now() + 86400000; document.dispatchEvent(new Event('visibilitychange')); var m = G.debug.modal(); window.dispatchEvent(new Event('pagehide')); var o = JSON.parse(localStorage.getItem('buggi6_save')); return { modal: m, ahead: o.lastSeen - Date.now() }; });
+  check('미래 lastSeen → 지금으로 보정 (보상 없음)', fut.modal !== 'offline' && fut.ahead <= 1000, JSON.stringify(fut));
+  // (4) v 검사 + 백업 보호
+  await page.evaluate(function () { localStorage.setItem('buggi6_save_bak', 'FIRST'); localStorage.removeItem('buggi6_save_bak2'); var o = JSON.parse(localStorage.getItem('buggi6_save')); o.v = 2; localStorage.setItem('buggi6_save', JSON.stringify(o)); });
+  var vchk = await page.evaluate(function () { var r = G.storage.getSave(); return { loaded: !!r, bak: localStorage.getItem('buggi6_save_bak'), bak2v: (JSON.parse(localStorage.getItem('buggi6_save_bak2') || '{}')).v, save: localStorage.getItem('buggi6_save') }; });
+  check('저장 v:2 → 안 읽고 백업, 첫 백업은 덮지 않음 (buggi6_save_bak2 로)', !vchk.loaded && vchk.bak === 'FIRST' && vchk.bak2v === 2 && !vchk.save, JSON.stringify(vchk));
+  await page.evaluate(function () { localStorage.removeItem('buggi6_save_bak'); localStorage.removeItem('buggi6_save_bak2'); });
   // ?devnow 날짜만
   await page.goto(GAME + '?devnow=2027-01-01', { waitUntil: 'load' }); await page.waitForTimeout(400);
   var dn = await page.evaluate(function () { return G.daily.today(); });

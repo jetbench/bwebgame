@@ -12,7 +12,7 @@
     step: 1 / 30,                  // 규칙 한 걸음 (초). 화면은 60fps 로 그리고 규칙은 고정 걸음으로 (봇과 같은 결과)
 
     keys: {
-      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', daily: 'buggi6_daily'
+      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', daily: 'buggi6_daily', saveBak2: 'buggi6_save_bak2', tab: 'buggi6_tab'
     },
 
     // 레벨

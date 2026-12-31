@@ -14,12 +14,22 @@
     getSave: function () {
       var raw = rawGet(K.save), S = null;
       if (raw == null || raw === '') return null;
-      try { S = G.core.validate(JSON.parse(raw)); } catch (e) { S = null; }
-      if (!S) { rawSet(K.saveBak, raw); rawDel(K.save); }
+      // v 검사: v:1 만 읽음 (모르는 판(미래 판 포함)은 지우지 않고 백업으로)
+      try { var o = JSON.parse(raw); S = o && o.v === 1 ? G.core.validate(o) : null; } catch (e) { S = null; }
+      if (!S) {
+        // 백업 보호: 첫 백업(buggi6_save_bak)은 덮지 않음. 그 뒤 깨진 저장은 buggi6_save_bak2 (가장 최근 것)
+        var old = rawGet(K.saveBak);
+        if (old == null || old === '' || old === raw) rawSet(K.saveBak, raw); else rawSet(K.saveBak2, raw);
+        rawDel(K.save);
+      }
       return S;
     },
     setSave: function (S) { try { return rawSet(K.save, JSON.stringify(S)); } catch (e) { return false; } },
     clearSave: function () { rawDel(K.save); },
+    /** 탭 잠금: 같은 캐릭터를 두 탭에서 켜면 마지막에 켠(또는 「여기서 이어하기」 누른) 탭 하나만 저장 */
+    getTab: function () { try { return JSON.parse(rawGet(K.tab) || 'null'); } catch (e) { return null; } },
+    setTab: function (id) { return rawSet(K.tab, JSON.stringify({ id: id, t: Date.now() })); },
+    tabKey: K.tab,
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
     /** 흔들림: 'on' | 'off'. 저장값이 없으면 prefers-reduced-motion 이면 off, 아니면 on */
