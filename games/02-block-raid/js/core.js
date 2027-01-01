@@ -75,9 +75,10 @@
       { id: 'frostink', form: 'ink', name: '꽁꽁 잉크방울', hp: 58, tracks: [[{ k: 'atk', t: 3, v: 7 }, { k: 'freeze', t: 2, v: 3 }, { k: 'atk', t: 2, v: 6 }, { k: 'junk', t: 2, v: 2 }]] },
       { id: 'icecrab', form: 'crab', name: '얼음 가위게', hp: 92, tracks: [[{ k: 'atk', t: 3, v: 10 }, { k: 'freeze', t: 2, v: 3 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 8 }]] },
       { id: 'icicle', form: 'knight', name: '고드름 기사', hp: 140, mid: true, tracks: [[{ k: 'freeze', t: 2, v: 4 }, { k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 2, v: 11 }]] },
-      { id: 'frostbear', form: 'bear', name: '서리 종이곰', hp: 190, boss: true,
-        tracks: [[{ k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 3, v: 15 }], [{ k: 'freeze', t: 3, v: 3 }, { k: 'junk', t: 3, v: 2 }]],
-        phases: [{ at: 0.5, msg: '눈보라! 더 많이 얼려요', tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 3, v: 17 }], [{ k: 'freeze', t: 3, v: 4 }]] }] }
+      // (v0.5.1 회의 #24) 잘하는 봇 얼음 87~92% 로 가장 쉬웠음 → 얼리기(처음 봇이 막힘)는 줄이고 HP·큰 한 방을 올림: 잘하는 봇 약 81%, 처음 봇 약 38%
+      { id: 'frostbear', form: 'bear', name: '서리 종이곰', hp: 260, boss: true,
+        tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 20 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'junk', t: 3, v: 5 }]],
+        phases: [{ at: 0.5, msg: '눈보라! 블록을 얼려요', tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 20 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 4 }, { k: 'freeze', t: 3, v: 2 }]] }] }
     ],
     [ // 3 불꽃 화산
       { id: 'moth', form: 'bat', name: '불씨 종이나방', hp: 36, tracks: [[{ k: 'atk', t: 3, v: 5 }, { k: 'atk', t: 3, v: 7 }]] },
@@ -216,6 +217,7 @@
     var m = STAGE_MONSTERS[run.stage - 1][run.floor - 1];
     var hp = Math.round(m.hp * (C.floorHpMult ? C.floorHpMult[run.floor - 1] || 1 : 1));
     if (run.hard) hp = Math.round(hp * C.hard.hp);
+    if (run.daily && run.daily.hp && run.daily.hp !== 1) hp = Math.round(hp * run.daily.hp);   // (v0.5.1) 오늘의 던전: 스테이지마다 난이도 맞춤
     return { id: m.id, hp: hp, maxHp: hp, block: 0, ph: 0, tracks: m.tracks.map(function (p) { return { i: 0, t: p[0].t }; }) };
   }
   function monsterDef(run) { return STAGE_MONSTERS[(run.stage || 1) - 1][run.floor - 1]; }
@@ -277,6 +279,7 @@
       charms: [], slots: C.baseSlots + (opts.slotLevel || 0),
       pool: (opts.unlocked || BASE_CHARMS).filter(function (id) { return CHARMS[id]; }),
       skill: 0, phase: 'play', reward: null, cause: '', time: 0,
+      daily: opts.daily ? { date: String(opts.daily.date), seed: opts.daily.seed | 0, hp: +opts.daily.hp || 1, official: !!opts.daily.official } : null,
       stats: { dmg: 0, clears: 0, turns: 0, maxCombo: 0, stars: 0, crisis: 0, multi: 0, ice: 0, bombs: 0, bubbles: 0, cascades: 0, lava: 0, keys: 0 }
     };
     setupFloor(run);
@@ -657,6 +660,15 @@
     return ch.stat === 'turnsMax' ? { v: st.turns, n: ch.n, ok: st.turns <= ch.n, max: true } : { v: st[ch.stat] || 0, n: ch.n, ok: (st[ch.stat] || 0) >= ch.n };
   }
 
+  /** (v0.5.1) 부적 가게 난수: 오늘의 던전이면 날짜 시드 + 층 + 가진 부적으로만 정해짐 (놓은 자리와 상관없이 같은 날 같은 선택이면 같은 제시).
+   *  일반 판은 예전처럼 판 난수 (봇 회귀 그대로) */
+  function offerRng(run) {
+    if (!run.daily) return function (n) { return rint(run, n); };
+    var h = (run.daily.seed ^ Math.imul(run.floor + 1, 0x9E3779B1)) | 0;
+    run.charms.forEach(function (id) { for (var i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193); });
+    var o = { s: h | 0 };
+    return function (n) { return Math.floor(rnd(o) * n); };
+  }
   function winFloor(run, ev) {
     ev.killed = true;
     var mult = C.stageStarMult[run.stage - 1] * (run.hard ? C.hard.starMult : 1);
@@ -666,17 +678,28 @@
     if (run.floor >= FLOORS) { run.phase = 'win'; ev.win = true; ev.stageStars = stageStars(run); return; }
     run.phase = 'reward';
     var pool = run.pool.filter(function (id) { return !has(run, id); });
-    var pick = [];
+    var pick = [], orn = offerRng(run);
     run.rewardKind = null; run.resoIdx = -1;
     if (run.floor === C.reso.floor) {
       // (v0.5) 3층 공명 3택1: 보유 부적과 공명하는 부적 1장을 먼저 (없으면 그냥 3장) + HP 회복 (chooseReward idx RESO_HEAL)
       run.rewardKind = 'reso';
       var rp = pool.filter(function (id) { return wouldReso(run, id); });
-      if (rp.length) { var g = rp[rint(run, rp.length)]; pick.push(g); pool.splice(pool.indexOf(g), 1); }
+      if (rp.length) { var g = rp[orn(rp.length)]; pick.push(g); pool.splice(pool.indexOf(g), 1); }
     }
-    while (pick.length < 3 && pool.length) pick.push(pool.splice(rint(run, pool.length), 1)[0]);
+    if (run.daily) {   // (v0.5.1) 오늘의 던전: 줄 색(빨강·파랑·초록)마다 한 장씩 → 날마다 고를 거리가 고르게 (날에 따른 운 줄임)
+      // 1층 가게에는 그 스테이지 도우미 부적(앞 스테이지를 깨면 열리는 것: 얼음 ← 서리 장갑, 화산 ← 불씨 주머니 …)이 꼭 나옴
+      var helper = run.floor === 1 && run.stage > 1 ? C.charmUnlock[run.stage - 2] : null;
+      if (helper && pool.indexOf(helper) >= 0 && pick.indexOf(helper) < 0) { pick.push(helper); pool.splice(pool.indexOf(helper), 1); }
+      ['red', 'blue', 'green'].forEach(function (fam) {
+        if (pick.length >= 3 || pick.some(function (id) { return CHARMS[id].fam === fam; })) return;
+        var fp = pool.filter(function (id) { return CHARMS[id].fam === fam; });
+        if (fp.length) { var fg = fp[orn(fp.length)]; pick.push(fg); pool.splice(pool.indexOf(fg), 1); }
+      });
+      for (var sh = pick.length - 1; sh > 0; sh--) { var sj = orn(sh + 1), st2 = pick[sh]; pick[sh] = pick[sj]; pick[sj] = st2; }
+    }
+    while (pick.length < 3 && pool.length) pick.push(pool.splice(orn(pool.length), 1)[0]);
     if (run.rewardKind === 'reso' && pick.length > 1) {   // 공명 카드 자리를 섞음
-      var j = rint(run, pick.length), tmp = pick[0]; pick[0] = pick[j]; pick[j] = tmp;
+      var j = orn(pick.length), tmp = pick[0]; pick[0] = pick[j]; pick[j] = tmp;
     }
     if (run.rewardKind === 'reso') for (var q = 0; q < pick.length; q++) if (wouldReso(run, pick[q])) { run.resoIdx = q; break; }
     run.reward = pick;

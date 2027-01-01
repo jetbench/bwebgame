@@ -15,6 +15,9 @@
     official: false, eraseFx: [], tint: null, combo: { n: 0, t: -9 }, vib: 0, mouse: null, hopSnd: 0
   };
   var PART_MAX = 240;   // 파티클 상한 (60fps 유지)
+  // (v0.3.2 스프린트 #22) 공용 손맛 ../../shared/feel.js: 포탑 명중 = 같은 프레임 흰 번쩍임(80ms), 큰 처치 = 히트스톱 50ms(상한 60ms, 입력은 그대로 받음)
+  var FEEL = G.feel = window.BuggiFeel ? window.BuggiFeel.create({ stopMax: C.feel.stopMax }) : { hitstop: function () { }, flash: function () { }, step: function (d) { return d; }, reset: function () { }, reduce: false, stopT: 0 };
+  S.hitFx = [];   // 명중 번쩍임 [{x, y, t, max, big}]
 
   function today() { return G.daily.today(); }
   function toast(msg, sec) { S.toast = msg ? { msg: msg, t: sec || 1.8, max: sec || 1.8 } : null; }
@@ -133,9 +136,15 @@
     var st = S.st, ev = st.events;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.type === 'kill') {
-        S.combo.n = S.time - S.combo.t < 0.9 ? S.combo.n + 1 : 0; S.combo.t = S.time;   // 연속 처치 → 한 칸씩 높게
+      if (e.type === 'thit') {   // (v0.3.2) 포탑 명중: 이 프레임에 바로 흰 번쩍임 (몹 자리)
+        if (S.hitFx.length < 24) S.hitFx.push({ x: e.x, y: e.y, t: C.feel.flashSec, max: C.feel.flashSec, big: !!e.big });
+        FEEL.flash(C.feel.flashSec);
+        if (S.time - (S.thitSnd || -9) > 0.07) { S.thitSnd = S.time; A.thit && A.thit(e.big); }
+      }
+      else if (e.type === 'kill') {
+        S.combo.n = S.time - S.combo.t < 0.9 ? S.combo.n + 1 : 0; S.combo.t = S.time;   // 연속 처치 → 한 칸씩 높게 (v0.3.2: 반음, 최대 +7)
         burst(e.x, e.y, 9, crayonCol(e.color), 70, 0.5, 2.6, 120); A.kill(S.combo.n);
+        if (e.src === 'big' || S.combo.n + 1 >= C.feel.bigCombo) { FEEL.hitstop(C.feel.stopBig); shake(); S.lastBig = { at: performance.now(), combo: S.combo.n + 1, src: e.src }; }   // 큰 처치: 짧은 히트스톱 + 약한 흔들림(설정 존중)
         pop(e.x, e.y - 14, S.combo.n > 0 ? '+1 ×' + (S.combo.n + 1) : '+1', U.pencil, 16);
       }
       else if (e.type === 'hit') { burst(C.home.x, C.home.y, 12, '#3D7FC2', 80, 0.6, 3, 160); shake(); S.hitT = 0.4; A.hit(); pop(C.home.x - 6, C.home.y - 46, '-1 ♥', U.bad); }
@@ -455,6 +464,8 @@
     for (i = 0; i < st.turrets.length; i++) R.turret(st.turrets[i], t);
     for (i = 0; i < st.mobs.length; i++) R.mob(st.mobs[i], t);
     for (i = 0; i < st.shots.length; i++) R.shot(st.shots[i]);
+    // (v0.3.2) 포탑 명중 흰 번쩍임 (움직임 줄이기면 약하게)
+    S.hitFx.forEach(function (h) { var a = (h.t / h.max) * (FEEL.reduce ? 0.4 : 0.9); c.beginPath(); c.arc(h.x, h.y, (h.big ? 14 : 11) + (1 - h.t / h.max) * 6, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')'; c.fill(); });
     S.rainFx.forEach(function (fx) { fx.list.forEach(function (o) { R.rainFall(o, fx.t / 0.6); }); });
     // 포탑 놓기 미리보기
     if (S.ghost && S.mode === 'turret' && !st.over) {
@@ -674,13 +685,16 @@
 
   // ───── 루프 ─────
   var last = 0, fpsAcc = 0, fpsN = 0;
-  function frame(dt) {
+  function frame(rdt) {
+    // (v0.3.2) 히트스톱: 게임 시간·연출이 잠깐(≤60ms) 멈춤. 손가락 입력(그리기·버튼)은 input.js 가 바로 처리 → 막지 않음
+    var dt = S.paused ? rdt : FEEL.step(rdt);
+    for (var hf = S.hitFx.length - 1; hf >= 0; hf--) { S.hitFx[hf].t -= rdt; if (S.hitFx[hf].t <= 0) S.hitFx.splice(hf, 1); }
     S.time += dt;
     var st = S.st;
     if (S.screen === 'play' && st) {
       if (!S.paused && !document.hidden) {
         var n = Math.max(1, Math.ceil(dt / (1 / 60)));
-        for (var i = 0; i < n; i++) K.step(st, dt / n);
+        if (dt > 0) for (var i = 0; i < n; i++) K.step(st, dt / n);
         events();
         if (S.result) S.result.t += dt;
         for (var j = S.rainFx.length - 1; j >= 0; j--) { S.rainFx[j].t += dt; if (S.rainFx[j].t > 0.6) S.rainFx.splice(j, 1); }
@@ -742,7 +756,7 @@
   var host = (window.location && window.location.hostname) || '';
   if (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
     G.debug = {
-      frames: 0, starts: 0, autoPaused: 0, S: S, K: K, press: press, start: start,
+      frames: 0, starts: 0, autoPaused: 0, S: S, K: K, press: press, start: start, feel: FEEL, events: function () { events(); },
       fps: function () { return S.fps; },
       /** 3택1 카드 고르기 (테스트): 화면 연출 없이 바로 */
       pick: function (i) { var st = S.st; if (st && st.phase === 'pick') { S.pickUi = null; K.choose(st, i); events(); return true; } return false; },

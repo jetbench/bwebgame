@@ -19,9 +19,19 @@
     hitstop: 0, omen: null, confirm: null, hitLog: null,   // (v0.5) 히트스톱(연출만 멈춤) · 보스 전조 · 게임 안 확인 창 · 명중 표시 시각 기록
     timers: [], banner: null, settingsOpen: false, showHint: false,
     overInfo: null, lastStars: 0, friendJoined: false, monDead: false, charmTip: null, menuArm: 0,
-    tut: null   // 튜토리얼 { step 0~2, replay, t(단계 시간), trail, bad, end } (v0.2)
+    tut: null,   // 튜토리얼 { step 0~2, replay, t(단계 시간), trail, bad, end } (v0.2)
+    dailyCard: null, cardView: null, dailyInfo: null   // (v0.5.1) 오늘의 던전 안내 창 · 결과 카드 보기 {t, canvas} · 끝난 판 결과
   };
   var TUT = C.tutorial;
+  // (v0.5.1 스프린트 #22) 손맛은 공용 ../../shared/feel.js (BuggiFeel). 수치는 그대로 config.hitFx (번쩍임 80ms · 히트스톱 50/90ms).
+  //  S.hitstop · S.anim.monFlash 는 예전 이름 그대로 읽고 쓸 수 있게 feel 값에 잇는다 (검사·그리기 코드가 그대로 씀).
+  //  공용 파일을 못 읽으면 같은 동작의 작은 대체물.
+  var F = G.feel = window.BuggiFeel ? window.BuggiFeel.create({ stopMax: C.hitFx.stopCrit, reduce: G.settings.reduce }) : {
+    stopT: 0, flashT: 0, hitstop: function (s) { F.stopT = Math.max(F.stopT, s); return F.stopT; }, flash: function (s) { F.flashT = s; },
+    step: function (r) { var d = r; if (F.stopT > 0) { F.stopT = Math.max(0, F.stopT - r); d = 0; } if (F.flashT > 0) F.flashT = Math.max(0, F.flashT - r); return d; }
+  };
+  Object.defineProperty(S, 'hitstop', { get: function () { return F.stopT; }, set: function (v) { F.stopT = +v || 0; }, enumerable: true });
+  Object.defineProperty(S.anim, 'monFlash', { get: function () { return F.flashT; }, set: function (v) { F.flashT = +v || 0; }, enumerable: true });
 
   function later(t, fn) { S.timers.push({ t: t, fn: fn }); }
   function banner(textStr, sub, color, dur) { S.banner = { text: textStr, sub: sub, color: color, t: dur || 1.3, max: dur || 1.3 }; }
@@ -40,7 +50,7 @@
   /** 최고 기록 = 전체 층 번호 ((스테이지-1)×5 + 층). 옛 6 = 1스테이지 정복 = 2스테이지 1층과 같은 값. 하드는 안 셈 */
   function bumpBest(n) { if (n > S.best) { S.best = n; store.setBest(n); } }
   function globalFloor(run) { return (run.stage - 1) * K.FLOORS + run.floor; }
-  function bumpRun(run) { if (!run.hard) bumpBest(globalFloor(run)); }
+  function bumpRun(run) { if (!run.hard && !run.daily) bumpBest(globalFloor(run)); }   // (v0.5.1) 오늘의 던전은 스테이지 진행·최고 기록에 안 셈
   function clearedCount() { var n = 0; while (n < S.stages.st.length && S.stages.st[n] > 0) n++; return n; }
   function isOpen(k) { return k === 1 || S.stages.st[k - 2] > 0; }
   var BOSS_SUB = { dragon: '방해 블록을 마구 떨어뜨려요', frostbear: '블록을 얼리고, 화나면 눈보라!', lavatoad: '용암을 뱉고, 화나면 분화!', octo: '방울을 뿜고, 화나면 소용돌이!', hawk: '칸을 잠그고, 화나면 폭풍!', king: '세 번 모습이 바뀌어요!' };
@@ -151,8 +161,8 @@
       // (v0.5) 타격감: 판정·숫자는 같은 프레임에 (예전엔 빛 구슬이 닿는 0.38초 뒤). 빛 궤적은 그대로 날아감
       var crit = ev.lines >= 2 || ev.combo >= 5 || ev.dmg >= 20;
       if (ev.dmg > 0 || ev.monsterBlocked) {
-        A.monFlash = C.hitFx.flashSec; A.monHit = 0.25;
-        S.hitstop = Math.max(S.hitstop, crit ? C.hitFx.stopCrit : C.hitFx.stop);
+        F.flash(C.hitFx.flashSec); A.monHit = 0.25;
+        F.hitstop(crit ? C.hitFx.stopCrit : C.hitFx.stop);
         G.audio.hit(crit);
         G.fx.shake(ev.lines >= 2 ? 1 : 0.6);
         G.fx.burst(mx, my, P.fire, 14, 160, 6);
@@ -282,7 +292,8 @@
     S.friendJoined = !!ev.rescueFriend;
     if (ev.rescueFriend) later(0.9, function () { G.audio.rescue(); banner('노란 버기 구출!', '도움 스킬 1회 생김', P.yellow, 1.2); });
     later(ev.rescueFriend ? 2.0 : 1.4, function () {
-      if (ev.win) stageClear(ev);
+      if (ev.win && run.daily) finish(true);   // (v0.5.1) 오늘의 던전 정복: 스테이지 진행은 안 건드리고 데일리 결과 화면
+      else if (ev.win) stageClear(ev);
       else { setScreen('reward'); G.audio.pick(); }
     });
   }
@@ -300,6 +311,7 @@
       bestLine: run.hard ? '하드 모드 ' + sd.name + ' ' + run.floor + '층까지' : newBest ? '새 최고 기록 ' + sd.name + ' ' + run.floor + '층!' : cleared ? sd.name + '은 이미 깼어요 · 별 ' + S.stages.st[run.stage - 1] + '개' : bestInStage > run.floor ? '이 스테이지 최고(' + bestInStage + '층)까지 ' + (bestInStage - run.floor) + '층' : '최고 기록 ' + run.floor + '층과 같아요'
     };
     store.clearRun();
+    S.dailyInfo = run.daily ? dailyDone(run, win) : null;
     setScreen(win ? 'win' : 'over');
     if (win) { G.audio.win(); G.fx.burst(180, 200, P.lantern, 40, 260, 6); } else G.audio.over();
   }
@@ -325,6 +337,58 @@
     G.audio.stageClear(); G.fx.burst(180, 200, P.lantern, 40, 260, 6);
     for (var k = 0; k < 3; k++) if (stars[k]) (function (k) { later(0.5 + k * 0.35, function () { G.audio.star(k); G.fx.burst(112 + k * 68, 210, P.lantern, 16, 180, 5); }); })(k);
     setScreen('clear');
+  }
+
+
+  // ───── (v0.5.1) 오늘의 던전 ─────
+  /** 안내 창: 오늘 스테이지 · 공식/연습 · 저장 불가 경고 */
+  function openDaily() {
+    var date = G.daily.today(), def = G.daily.def(date), rec = store.getDaily(date);
+    var cont = S.saved && S.saved.daily && S.saved.daily.date === date ? S.saved : null;
+    S.dailyCard = { t: 0, date: date, def: def, rec: rec, cont: cont, official: !rec.tries || (cont && cont.daily.official), noSave: !store.canSave() };
+    G.audio.pick();
+  }
+  function startDaily() {
+    var date = G.daily.today(), def = G.daily.def(date), rec = store.getDaily(date);
+    var official = rec.tries === 0;   // 그날 첫 판만 공식 기록, 그 뒤는 연습
+    rec.tries++; store.setDaily(rec);
+    S.tut = null; S.dailyCard = null;
+    startRun(K.newRun({ stage: def.stage, daily: { date: date, seed: def.seed, hp: def.hp, official: official }, unlocked: K.unlockedCharms(def.stage - 1) }));   // 강화 없음 = 모두 같은 조건
+    banner('오늘의 던전 · ' + C.stages[def.stage - 1].name, official ? '첫 판 = 공식 기록!' : '연습 판 (공식 기록은 첫 판)', official ? P.lantern : P.paper, 1.8);
+  }
+  /** 판이 끝남 (또는 공식 판을 버리고 새로 시작 = quit) → 기록. 돌려주는 값 = 결과 화면·공유 글·카드용 */
+  function dailyDone(run, win, quit) {
+    var d = run.daily, reso = K.resoList(run);
+    var stars = win ? K.stageStars(run).filter(Boolean).length : 0;
+    var info = { date: d.date, stage: run.stage, floor: run.floor, win: !!win, reso: reso.slice(), charms: run.charms.slice(), stars: stars, combo: run.stats.maxCombo | 0, time: Math.round(run.time), official: !!d.official, quit: !!quit };
+    var stored = store.dailyDate();
+    if (stored && stored > d.date) return info;   // 어제 판을 오늘 끝냄: 오늘 기록은 건드리지 않음
+    var rec = store.getDaily(d.date);
+    if (d.official && !rec.done) { rec.done = true; rec.off = { stage: info.stage, floor: info.floor, win: info.win, reso: info.reso, charms: info.charms, stars: info.stars, combo: info.combo, time: info.time, quit: info.quit }; rec.tries = Math.max(1, rec.tries); }
+    else if (!d.official) { var pb = rec.prac; if (!pb || (win && !pb.win) || (!pb.win && info.floor > (pb.floor | 0))) rec.prac = { floor: info.floor, win: info.win }; }
+    info.saved = store.setDaily(rec);
+    info.rec = rec;
+    return info;
+  }
+  /** 공유 글 복사 (3줄, 스포일러 없음). 공식 기록이 있으면 그것을 */
+  function shareInfo() {
+    var inf = S.dailyInfo; if (!inf) return null;
+    if (!inf.official && inf.rec && inf.rec.off) { var o = inf.rec.off; return { date: inf.date, stage: o.stage, floor: o.floor, win: o.win, reso: o.reso || [], charms: o.charms || [], stars: o.stars | 0, combo: o.combo | 0, official: true, quit: o.quit }; }
+    return inf;
+  }
+  function copyShare() {
+    var inf = shareInfo(); if (!inf) return;
+    G.share.copy(G.share.text(inf), function (ok) { if (G.debug) G.debug.lastCopy = ok; banner(ok ? '공유 글을 복사했어요' : '복사가 안 돼요', ok ? '붙여 넣어 자랑해요' : '길게 눌러 직접 복사해 주세요', ok ? P.lantern : '#ff9aa3', 1.4); G.audio.pick(); });
+  }
+  function showCard() {
+    var inf = shareInfo(); if (!inf) return;
+    var cv = G.share.card(inf);
+    if (!cv) { banner('카드를 못 만들었어요', '', '#ff9aa3', 1.2); return; }
+    S.cardView = { t: 0, canvas: cv, info: inf }; G.audio.coin();
+  }
+  function saveCard() {
+    if (!S.cardView) return;
+    G.share.saveCard(S.cardView.canvas, S.cardView.info, function (how) { if (G.debug) G.debug.lastCard = how; banner(how === 'shared' ? '카드를 보냈어요' : how === 'saved' ? '카드를 저장했어요' : how === 'cancel' ? '' : '저장이 안 돼요', '', P.lantern, 1.2); });
   }
 
   // ───── 입력 ─────
@@ -367,7 +431,7 @@
       startTutorial(true); return;
     }
     if (id === 'new') { if (clearedCount() > 0 && store.isTutDone()) { goMap(); return; } confirmNew(function () { newGame(1); }); return; }
-    if (id === 'confirmYes') { var cf = S.confirm; S.confirm = null; if (cf) { store.clearRun(); S.saved = null; cf.fn(); } return; }
+    if (id === 'confirmYes') { var cf = S.confirm; S.confirm = null; if (cf) { if (S.saved && S.saved.daily) dailyDone(S.saved, false, true); store.clearRun(); S.saved = null; cf.fn(); } return; }
     if (id === 'confirmNo') { S.confirm = null; G.audio.pick(); return; }
     if (id === 'continue') { if (S.saved) startRun(S.saved); return; }
     if (id === 'retry') { newGame(S.run ? S.run.stage : S.curStage, S.run ? S.run.hard : false); return; }
@@ -378,6 +442,14 @@
     if (id === 'hardToggle') { if (clearedCount() >= K.STAGE_N) { S.hardMode = !S.hardMode; G.audio.pick(); } return; }
     if (id === 'nextStage') { var nx = S.clearInfo ? S.clearInfo.stage + 1 : 1; if (nx <= K.STAGE_N && isOpen(nx)) newGame(nx, S.clearInfo && S.clearInfo.hard); else goMap(); return; }
     if (id === 'ruleOk') { closeRuleCard(); return; }
+    if (id === 'daily') { openDaily(); return; }
+    if (id === 'dailyGo') { S.dailyCard = null; if (S.saved && S.saved.daily && S.saved.daily.date === G.daily.today()) { startRun(S.saved); return; } confirmNew(startDaily); return; }
+    if (id === 'dailyClose') { S.dailyCard = null; G.audio.pick(); return; }
+    if (id === 'dailyAgain') { confirmNew(startDaily); return; }
+    if (id === 'dailyCopy') { copyShare(); return; }
+    if (id === 'dailyCardShow') { showCard(); return; }
+    if (id === 'cardSave') { saveCard(); return; }
+    if (id === 'cardClose') { S.cardView = null; G.audio.pick(); return; }
     if (id.indexOf('buy:') === 0) {
       var k = id.slice(4), u = C.upgrades[k], lv = S.upg[k];
       if (lv < u.max && S.coins >= u.cost[lv]) {
@@ -409,7 +481,7 @@
       ev.junkCleared.forEach(function (i) { S.anim.clear.push({ i: i, c: 4, t: 0 }); var p = R.cellCenter(i); G.fx.burst(p[0], p[1], P.yellow, 4, 120, 5); });
       G.fx.pop(180, C.boardY + 150, '노란 버기 도와줘!', P.yellow, 22);
       // (v0.5) 명중은 즉시 (예전 0.3초 뒤)
-      S.anim.monHit = 0.25; S.anim.monFlash = C.hitFx.flashSec; S.hitstop = Math.max(S.hitstop, C.hitFx.stopCrit);
+      S.anim.monHit = 0.25; F.flash(C.hitFx.flashSec); F.hitstop(C.hitFx.stopCrit);
       G.audio.hit(true); G.fx.pop(268, 104, '-' + ev.dmg, P.fire, 30); S.tgt.mon = S.run.monster.hp; S.tgt.shield = S.run.shield; G.fx.shake(1);
       S.hitLog = { at: performance.now(), frame: G.debug ? G.debug.frames : 0, dmg: ev.dmg, crit: true, stop: S.hitstop };
       if (ev.killed) onKilled(ev);
@@ -426,7 +498,8 @@
     if (S.settingsOpen) { var b0 = hitButton(p[0], p[1]); if (b0) S.press = b0; return; }
     if (S.ruleCard) { S.press = 'ruleOk'; return; }   // 규칙 카드: 아무 데나 눌러 닫기
     if (S.confirm) { var bc = hitButton(p[0], p[1]); if (bc === 'confirmYes' || bc === 'confirmNo') S.press = bc; return; }   // 확인 창: 두 버튼만
-    var ti = trayHit(p[0], p[1]);
+    if (S.cardView || S.dailyCard) { var bd = hitButton(p[0], p[1]); if (bd) S.press = bd; return; }   // (v0.5.1) 결과 카드·오늘의 던전 창: 그 창 버튼만
+    var ti = S.omen ? -1 : trayHit(p[0], p[1]);   // (v0.5.1) 보스 전조 1.5초 동안은 조각을 못 집음 (버튼은 됨)
     if (ti >= 0) {
       S.drag = { ti: ti, touch: e.pointerType !== 'mouse', age: 0, id: e.pointerId };
       updateDrag(p[0], p[1]);
@@ -449,6 +522,7 @@
       var d = S.drag; S.drag = null;
       var tg = tutTarget();
       if (tg && d.ok && (d.gx !== tg.x || d.gy !== tg.y)) { d.ok = false; S.tut.bad = 0.4; }   // 튜토리얼: 점선 칸에만
+      if (S.omen) d.ok = false;   // (v0.5.1) 전조 중에는 놓기 잠금
       if (d.ok) { var ev = K.place(S.run, d.ti, d.gx, d.gy); if (ev) { onPlaced(ev); if (S.tut) tutAfterPlace(ev); } }
       else G.audio.bad();
       return;
@@ -467,12 +541,14 @@
     var rdt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     // (v0.5) 히트스톱: 연출(파티클·애니메이션·몬스터 흔들림)만 잠깐 멈춤. 입력·판 시간·타이머는 그대로 (턴제)
-    var dt = rdt;
-    if (S.hitstop > 0) { S.hitstop = Math.max(0, S.hitstop - rdt); dt = 0; }
-    if (S.anim.monFlash > 0) S.anim.monFlash = Math.max(0, S.anim.monFlash - rdt);
+    var dt = F.step(rdt);   // 공용 feel: 히트스톱 중 0, 번쩍임은 실제 시간으로 줄어듦
     if (S.anim.reso > 0) S.anim.reso = Math.max(0, S.anim.reso - rdt);
     if (S.confirm) S.confirm.t += rdt;
-    if (S.omen) {
+    if (S.cardView) S.cardView.t += rdt;
+    if (S.dailyCard) S.dailyCard.t += rdt;
+    // 일시정지(설정 창이 열려 있음) 동안은 판 시간·몬스터 타이머가 흐르지 않는다
+    var frozen = (S.settingsOpen && (S.screen === 'play' || S.screen === 'reward'));
+    if (S.omen && !frozen && !document.hidden) {   // (v0.5.1) 일시정지·탭 숨김 중엔 전조·심장박동도 멈춤 (전조 뒤 이름 띠 타이머와 같이)
       var om = S.omen; om.t += rdt;
       if (om.beats < C.omen.beats.length && om.t >= C.omen.beats[om.beats]) { om.beats++; G.audio.heartbeat(); }
       if (om.t >= om.dur) S.omen = null;
@@ -480,10 +556,8 @@
     S.time += dt; S.screenT += rdt;
     if (S.menuArm > 0) S.menuArm -= rdt;
     if (S.charmTip) { S.charmTip.t -= rdt; if (S.charmTip.t <= 0) S.charmTip = null; }
-    // 일시정지(설정 창이 열려 있음) 동안은 판 시간·몬스터 타이머가 흐르지 않는다
-    var frozen = (S.settingsOpen && (S.screen === 'play' || S.screen === 'reward'));
     if (S.screen === 'play' && S.run && !document.hidden && !frozen && !S.ruleCard) S.run.time += rdt;
-    if (!frozen) for (var i = S.timers.length - 1; i >= 0; i--) {
+    if (!frozen && !(S.omen && document.hidden)) for (var i = S.timers.length - 1; i >= 0; i--) {
       var tm = S.timers[i]; tm.t -= rdt;
       if (tm.t <= 0) { S.timers.splice(i, 1); try { tm.fn(); } catch (er) { if (window.console) console.error(er); } }
     }
@@ -536,10 +610,16 @@
     window.addEventListener('pagehide', save);
     window.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && S.confirm) { S.confirm = null; return; }
+      if (e.key === 'Escape' && (S.cardView || S.dailyCard)) { S.cardView = null; S.dailyCard = null; return; }
       if (e.key === 'Escape') { if (S.ruleCard && !S.settingsOpen) { closeRuleCard(); return; } S.settingsOpen = !S.settingsOpen; }
       if ((e.key === 'Enter' || e.key === ' ') && S.ruleCard && !S.settingsOpen) closeRuleCard();
       if (e.key === 'm' || e.key === 'M') G.audio.toggleMute();
     });
+    // (v0.5.1) 허브 「오늘의 버기」 띠에서 #daily 로 오면 오늘의 던전 안내 창 (새로 고침 반복을 막으려 해시는 지움)
+    if (/^#daily$/.test(window.location.hash || '')) {
+      try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* 무시 */ }
+      openDaily();
+    }
     requestAnimationFrame(loop);
   }
 
@@ -556,9 +636,10 @@
     goMap: goMap,
     /** 스크린샷·검사용: stage 의 floor 층 시작 (튜토리얼 건너뜀) */
     jump: function (stage, floor, hard) { store.setTutDone(); S.tut = null; startRun(K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot, stage: stage || 1, hard: !!hard, unlocked: K.unlockedCharms(clearedCount()) })); if (floor > 1) { K.jump(S.run, floor); resetAnim(); syncView(); setScreen('play'); floorIntro(); } return S.run; },
+    daily: { open: openDaily, start: startDaily, text: function () { return G.share.text(S.dailyInfo); }, card: function () { return G.share.card(S.dailyInfo); }, done: function (run, win, quit) { return dailyDone(run || S.run, win, quit); }, finish: function (win) { finish(!!win); return S.dailyInfo; } },
     stageClear: function () { var ev = { win: true, stageStars: K.stageStars(S.run) }; stageClear(ev); return S.clearInfo; },
     /** 놓기 (봇 플레이용): 화면 입력과 같은 경로로 처리 */
-    place: function (ti, gx, gy) { var ev = K.place(S.run, ti, gx, gy); if (ev) onPlaced(ev); return ev; }
+    place: function (ti, gx, gy) { if (S.omen) return null; var ev = K.place(S.run, ti, gx, gy); if (ev) onPlaced(ev); return ev; }   // (v0.5.1) 전조 중 잠금은 화면 입력과 같음
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

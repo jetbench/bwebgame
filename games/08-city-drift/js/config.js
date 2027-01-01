@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3',
+    version: 'v0.3.1',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 
@@ -74,7 +74,9 @@
       cityCol: { seoul: '#FFC36B', tokyo: '#FF3FA4', newyork: '#FFC531' },
       flameIn: '#FFFFFF', flameMid: '#FFC36B', flameJit: 0.15, flameJitMs: 60, flameIgnite: 1.6, flameIgniteMs: 80, flameBackMs: 200,
       lines: 24, lineW: 2, lineA: 0.35,
-      bigShakePx: 4, bigShakeMs: 180, bigFov: 0.13, bigFovIn: 0.12, bigFovOut: 0.6,
+      bigShakePx: 2, bigShakeMs: 180, bigFov: 0.13, bigFovIn: 0.12, bigFovOut: 0.6,   // (v0.3.1) 흔들림 4 → 2px (회의 #24: 기본 ≤2px). 화면 흔들림 합계도 2px 로 자름
+      // (v0.3.1 스프린트 #22) 공용 손맛 shared/feel.js: 부스트 발동 그 프레임 흰 번쩍임 + 1·2·3단 다른 음 (feel.tierNote). 레이싱은 히트스톱 없음 (회의 #22·#24)
+      feelFlash: [0.06, 0.08, 0.1], feelFlashA: [0.18, 0.26, 0.36],
       failPx: 20, failSec: 0.6
     },
 

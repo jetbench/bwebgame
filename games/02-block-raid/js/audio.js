@@ -50,7 +50,8 @@
   }
   function play(fn) { return function () { if (ready()) try { fn.apply(null, arguments); } catch (e) { /* 무시 */ } }; }
 
-  function comboSemi(combo) { var H = C.hitFx; return (combo || 0) >= H.comboFrom ? Math.min(H.semiMax, combo - H.comboFrom + 1) : 0; }
+  // (v0.5.1) 공용 ../../shared/feel.js 의 comboSemi (콤보 2부터 +1반음, 최대 +7). 공용 파일이 없으면 같은 식
+  function comboSemi(combo) { var H = C.hitFx; if (window.BuggiFeel) return window.BuggiFeel.comboSemi(combo, H.comboFrom, H.semiMax); return (combo || 0) >= H.comboFrom ? Math.min(H.semiMax, combo - H.comboFrom + 1) : 0; }
   var SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568];
 
   // ───── (v0.4) 스테이지 음악: config.music 의 16칸 순환 (앞을 0.2초 미리 예약, 탭 숨김·일시정지·음소거면 멈춤) ─────
@@ -94,11 +95,11 @@
     pickUp: play(function () { tone('sine', 700, 900, 0.06, 0.08); }),
     place: play(function () { noise(0.06, 0.25, 1800, 2); tone('triangle', 220, 160, 0.08, 0.18); }),
     bad: play(function () { tone('square', 200, 180, 0.08, 0.05); }),
-    /** (v0.5) 콤보 음 높이: 콤보 3부터 콤보마다 +1반음, 최대 +7 (3 → +1, 5 → +3, 8 → +6) */
+    /** 콤보 음 높이: (v0.5.1) 콤보 2부터 콤보마다 +1반음, 최대 +7 (2 → +1, 3 → +2, 5 → +4, 8 → +7) */
     comboSemi: comboSemi,
-    /** 줄 지우기: 콤보 3부터 반음씩 올라감 (comboSemi) */
+    /** 줄 지우기: 콤보 2부터 반음씩 올라감 (comboSemi) */
     clear: play(function (lines, combo) {
-      var up = Math.pow(2, comboSemi(combo) / 12);
+      var up = window.BuggiFeel ? window.BuggiFeel.ratio(comboSemi(combo)) : Math.pow(2, comboSemi(combo) / 12);
       for (var i = 0; i < Math.min(lines + 1, 4); i++) {
         var f = SCALE[Math.min(i * 2, SCALE.length - 1)] * up;
         tone('triangle', f, f, 0.18, 0.18, i * 0.05);

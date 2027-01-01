@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.5',
+    version: 'v0.5.1',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -54,7 +54,7 @@
     // 공명 = 같은 줄 색(fam: red 빨강 공격 · blue 파랑 방어 · green 초록 콤보·회복) 부적 2개 이상 → 그 부적들 효과 +bonus.
     reso: { floor: 3, bonus: 0.3, healPct: 0.3, fxSec: 0.5 },
     botReso: { noviceHeal: 0.7, noviceGold: 0.6, expertHeal: 0.75, expertGold: 0.45 },   // 봇(tools/bot-sim.js)의 3층 선택 성향 (게임에는 안 씀)
-    floorHpMult: [1, 1.05, 1.15, 1.12, 1],   // (v0.5) 층별 몬스터 HP 배수: 4층 압박 +12%
+    floorHpMult: [1, 1.05, 1.13, 1.15, 1],   // (v0.5.1) 층별 몬스터 HP 배수: 4층 압박 +15% ≥ 3층 +13% (회의 결정. v0.5 는 3층 1.15 > 4층 1.12 로 거꾸로였음)
 
     // 조각 색 확률 (불, 방패, 잎)
     colorWeights: [0.42, 0.30, 0.28],
@@ -70,12 +70,18 @@
       slot: { max: 1, cost: [25], name: '부적 칸 +1' }
     },
 
-    // (v0.5 스프린트 #21) 타격감: 명중 흰 번쩍임 80ms, 히트스톱 일반 50ms / 강공·치명(2줄 이상·콤보 5+·피해 20+) 90ms, 콤보 3부터 +1반음(최대 +7), 8콤보 퍼펙트
-    hitFx: { flashSec: 0.08, stop: 0.05, stopCrit: 0.09, comboFrom: 3, semiMax: 7, perfect: 8 },
+    // (v0.5 스프린트 #21) 타격감: 명중 흰 번쩍임 80ms, 히트스톱 일반 50ms / 강공·치명(2줄 이상·콤보 5+·피해 20+) 90ms, 8콤보 퍼펙트
+    // (v0.5.1 스프린트 #22) 콤보 음: 콤보 2부터 +1반음(최대 +7) — 회의 결정대로 복구 (v0.5 는 3부터였음). 계산은 공용 shared/feel.js
+    hitFx: { flashSec: 0.08, stop: 0.05, stopCrit: 0.09, comboFrom: 2, semiMax: 7, perfect: 8 },
     omen: { sec: 1.5, beats: [0.15, 0.75], vignette: 0.3 },   // 5층 보스 입장 전조: 심장박동 2번(시각), 가장자리 붉은 비네트 불투명 30%
     shake: { off: 0, on: 1 },   // 흔들림 최대 px: 끔 / 켬(기본). 주인 피드백으로 예전 약하게(2px)의 절반, 1번 게임 켬(상한 약 1px)과 같은 세기
     shakeMs: 120,               // 부드럽게 줄어드는 시간(지수 감쇠 시간상수 = 이 값 × 0.4)
     shakeFreq: 9,               // Hz, 무작위 떨림 대신 사인 오프셋
+
+    // (v0.5.1 스프린트 #22) 「오늘의 던전」 데일리: KST 날짜 시드. 스테이지는 cycle 차례로(6일마다 한 바퀴), 몬스터 HP × hp[스테이지] 로 난이도를 맞춤
+    //  (처음 봇 30일 정복률 편차 ≤15pp, tools/curve.js --daily 30). 첫 판만 공식 기록, 그 뒤는 연습. 공유 글·결과 카드(360×480)
+    daily: { kstOffsetMin: 540, salt: 'buggi-block-daily:', cycle: [1, 4, 2, 5, 3, 6], hp: [1.16, 1.02, 1, 0.94, 0.78, 0.72],
+      url: 'https://jetbench.github.io/bwebgame/games/02-block-raid/', cardW: 360, cardH: 480, cardBg: '#1B1F3B', cardBar: '#FFD166', popSec: 0.4 },
 
     keys: {
       best: 'buggi2_best_floor',
@@ -86,6 +92,7 @@
       run: 'buggi2_run',
       onboard: 'buggi2_onboard',   // v0.1 손 힌트를 본 적 있음
       tut: 'buggi2_tut2',          // v0.2 3수 튜토리얼을 봄 (v0.2.1: v0.1 힌트 키와 따로 → 기존 유저도 한 번 봄)
+      daily: 'buggi2_daily',       // v0.5.1 오늘의 던전 {v:1, date, tries, done, off:{stage, floor, win, reso, charms, stars, combo, time}, prac}
       stages: 'buggi2_stages'      // v0.4 스테이지 진행 {v:1, st:[별 0~3 ×6], hard:[하드 클리어 ×6], seen:[규칙 안내 봄 ×6]}
     },
     masterVolume: 0.5,

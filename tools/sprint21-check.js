@@ -161,7 +161,7 @@ function bot(extra) {
       for (var i = 0; i < 30; i++) { var o = G.fx.shakeOffset(); mx = Math.max(mx, Math.abs(o[0]), Math.abs(o[1])); G.fx.update(0.008); }
       return { semis: semis, perf: perf, combo: fx.combo, off: off, onMax: mx, cap: G.fx.maxShake() };
     }, SETUP_CLEAR.toString());
-    check('⑤ 콤보 1·2 = 0, 3 → +1, 5 → +3, 8 → +6 반음, 최대 +7', a.semis.join(',') === '0,0,1,2,3,6,7,7', a.semis.join(','));
+    check('⑤ (v0.5.1 스프린트 #22 에서 바뀜) 콤보 1 = 0, 2 → +1, 5 → +4, 8 → +7 반음, 최대 +7', a.semis.join(',') === '0,1,2,3,4,7,7,7', a.semis.join(','));
     check('⑤ 8콤보 「퍼펙트」 음 1번', a.perf === 1 && a.combo === 8, JSON.stringify({ perf: a.perf, combo: a.combo }));
     check('⑤ 흔들림 끔 = 0px · 켬 ≤2px', a.off[0] === 0 && a.off[1] === 0 && a.onMax <= 2 && a.cap <= 2, JSON.stringify(a.off) + ' on ' + a.onMax.toFixed(2) + 'px');
 
@@ -220,7 +220,7 @@ function bot(extra) {
     });
     var exp = (eff.fire - eff.none) * 1.3 + eff.none;
     check('⑦ 공명 효과 +30% (불꽃 부적 더하는 몫 × 1.3)', Math.abs(eff.reso - Math.round(exp)) <= 1, JSON.stringify(eff) + ' 기대 ' + exp.toFixed(1));
-    check('⑧ 4층 몬스터 HP +12% (압정 기사 135 → 151)', r2.maxHp === 151, String(r2.maxHp));
+    check('⑧ 4층 몬스터 HP (v0.5.1: 3층 ≤ 4층 ×1.15, 압정 기사 135 → 155)', r2.maxHp === 155, String(r2.maxHp));
     // HP 회복 선택
     await toReso(p, ['wall'], 0.4);
     var hh = await p.evaluate(function () { var S = G.debug.S; return { hp: S.run.hp, max: S.run.maxHp, kind: S.run.rewardKind }; });
@@ -252,7 +252,7 @@ function bot(extra) {
     });
     await p.waitForTimeout(1000);
     var f1 = await p.evaluate(function () { return G.debug.frames; });
-    check('⑧ 버전 v0.5', m.v === 'v0.5');
+    check('⑧ 버전 v0.5 이상', /^v0\.5(\.\d+)?$/.test(m.v), m.v);
     check('⑧ 가장 무거운 장면 update+그리기 평균 < 8ms (60fps 한 프레임 16.7ms 의 절반)', m.ms < 8, m.ms.toFixed(2) + 'ms');
     check('⑧ 1초 동안 rAF ≥ 25 프레임 (헤드리스는 30/60 사이를 오감 — 참고용)', f1 - m.f0 >= 25, String(f1 - m.f0));
     await shot(p, 's21-dark-375');
@@ -301,7 +301,7 @@ function bot(extra) {
   if (PROD) {
     var pp = await open(PROD.replace(/\/?$/, '/') + 'games/02-block-raid/index.html', 375, 667);
     var pr = await pp.evaluate(function () { return { debug: typeof G.debug, v: G.CONFIG.version }; });
-    check('운영 2번 G.debug 없음 · v0.5', pr.debug === 'undefined' && pr.v === 'v0.5', JSON.stringify(pr));
+    check('운영 2번 G.debug 없음 · v0.5', pr.debug === 'undefined' && /^v0\.5/.test(pr.v), JSON.stringify(pr));
     check('운영 콘솔 에러 0', pp.errs.length === 0, pp.errs.join(' | '));
     await pp.ctx.close();
   }

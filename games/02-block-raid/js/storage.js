@@ -22,7 +22,24 @@
     return isFinite(n) && n > 0 && n < max ? n : 0;
   }
 
+  // (v0.5.1) 저장이 되는 브라우저인지 (시크릿·저장 막힘이면 false → 오늘의 던전 화면에 경고)
+  var canSave = (function () { try { var t = 'buggi2__t'; window.localStorage.setItem(t, '1'); window.localStorage.removeItem(t); return true; } catch (e) { return false; } })();
+  function emptyDaily(date) { return { v: 1, date: date, tries: 0, done: false, off: null, prac: null }; }
+
   G.storage = {
+    canSave: function () { return canSave; },
+    /** (v0.5.1) 오늘의 던전 기록 (그날 것만, 날이 바뀌면 빈 기록). tries = 시작한 판 수 (1 = 공식 첫 판을 시작함), done = 공식 첫 판이 끝남,
+     *  off = 공식 기록 {stage, floor, win, reso[], charms[], stars, combo, time, quit}, prac = 연습 판 최고 {floor, win} */
+    getDaily: function (date) {
+      try {
+        var o = JSON.parse(rawGet(K.daily) || 'null');
+        if (o && o.date === date) return { v: 1, date: date, tries: Math.max(0, o.tries | 0), done: !!o.done, off: o.off && typeof o.off === 'object' ? o.off : null, prac: o.prac && typeof o.prac === 'object' ? o.prac : null };
+      } catch (e) { /* 빈 기록 */ }
+      return emptyDaily(date);
+    },
+    /** 저장된 오늘의 던전 날짜 (없으면 null): 날을 넘겨 끝낸 어제 판이 오늘 기록을 덮지 않게 */
+    dailyDate: function () { try { var o = JSON.parse(rawGet(K.daily) || 'null'); return o && typeof o.date === 'string' ? o.date : null; } catch (e) { return null; } },
+    setDaily: function (d) { try { return rawSet(K.daily, JSON.stringify(d)); } catch (e) { return false; } },
     getBest: function () { return getInt(K.best, 100); },
     setBest: function (n) { return rawSet(K.best, Math.max(0, n | 0)); },
     getCoins: function () { return getInt(K.coins, 1e9); },
