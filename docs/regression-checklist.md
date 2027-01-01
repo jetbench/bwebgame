@@ -40,11 +40,14 @@
 | 34 | 5번 확인 창: 이어하기 후 새로고침해도 원래 판, 배경 탭·× 취소, 새로 시작, Enter = 이어하기, 허브 #daily 는 일반 판 안 지움, confirm() 없음, 옛 저장 옮김 | 〃 (⑥) |
 | 35 | 5번 트레이 미니 칸 ≥ 판 칸 70%(긴 막대 예외 수치 출력), 슬롯 ≥44px, 쪽 넘기기, 360×640 겹침 없음, 일시정지 44px 원, 「힌트 다 씀」 | 〃 (⑦) |
 | 36 | 1·3번 칸 기존 동작(done 만 ✓, 3번 이어하기, 복사 글) | 〃 (⑧) |
+| 37 | 2번 v0.4: 옛 v1 판 이어하기 → 1스테이지, best_floor 6 → 1스테이지 별 1, 지도 잠금·패널·규칙 카드, 6스테이지 × 5층 끝까지·고유 행동·보스 단계, 스테이지 클리어 별·보상·다음 스테이지, 하드 모드, 저장·이어하기, 패배 → 지도, 320·360·375 넘침 없음·프레임, 새 부적 카드 글 폭, 콘솔 에러 0 | `node tools/block-raid-stages-check.js` |
+| 38 | 2번 스테이지 곡선: 1스테이지 = v0.3.1 숫자(처음 30~40%·잘함 70~80%·무작위 ≤3%), 스테이지마다 무작위 ≤3%·층 낙폭(1~5층) ≤20pp·1층 98%+ | `node games/02-block-raid/tools/bot-sim.js 1000 --stages` |
 
 ## 결과 기록
 - 2026-12-31 (회의 #12·#13): 아래 「실행 기록」 참고.
 
 ## 실행 기록
+- 2027-01-01 2번 v0.4 스테이지 (로컬 file://): `tools/block-raid-stages-check.js` 41/41 · `smoke.js` 모두 통과 · `sprint12-check.js` 52/52 · `sprint13-check.js` 28/28 · `sprint14-check.js` 49/49 · 봇 `--stages` 1000판 (표 `docs/block-raid-bot-report.md` v0.4). `sprint17-check.js` ⑤b(7번 카드 크기)는 스프린트 19 카드 바꿈(112×168) 뒤 기준이 안 맞아 실패 — 2번과 무관, 7번은 `sprint19-check.js` 가 봄.
 - 2026-12-31 회의 #12 (로컬 file://): `tools/smoke.js` 5/5 통과(콘솔 에러 0, 가로 넘침 없음) · `tools/sprint12-check.js` 52/52 통과 · 2번 봇 1000판 처음 38.9% / 잘함 72.5% / 무작위 1.6%, 처음 봇 최대 층 낙폭 9.6pp, 1층 99.8% · 3번 `daily-test.js` ALL PASS.
 - 2026-12-31 회의 #13 ① (로컬 file://): `tools/sprint13-check.js` 23/23 통과 · `tools/sprint12-check.js` 52/52 통과 · `tools/smoke.js` 5/5 통과 · 3번 `daily-test.js` ALL PASS.
 - 2026-12-31 회의 #13 ②③ (로컬 file://): `tools/sprint13-check.js` 28/28 · `sprint12-check.js` 52/52 · `smoke.js` 5/5 · 3번 `daily-test.js` ALL PASS · 2번 봇 1000판 처음 39.7% / 잘함 71.5% / 무작위 2.1%, 1층 99.8%, 최대 층 낙폭 7.6pp · 부적 표 처음 봇 격차 2.4pp.

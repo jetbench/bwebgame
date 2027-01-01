@@ -7,7 +7,9 @@
  *   expert  — 잘하는 사람: 모든 조각·자리를 따져 공격·방어·회복 값 + 판 모양(구멍·막힘)을 점수로. 공격 예고가 다음 턴이면 방어색을 더 쳐 줌
  *  보고: 첫 층 클리어율, 평균 도달 층, 5층 클리어율, 첫 줄 지우기까지 수, 층별 패배 원인.
  *  (v0.3.1 회의 #13) --charm <id|none> : 부적 하나 고정 — 첫 보상에 그 부적을 반드시 넣고 집은 뒤, 다른 부적은 안 집음(그 부적 하나로 끝까지).
- *     none = 부적 없이. --charm-first 를 더하면 첫 보상만 그 부적, 그 뒤 보상은 봇이 평소대로. --charm-table : 부적 6종 + 없음 각각 처음 봇(novice)·잘하는 봇(expert) 5층 정복률 표. */
+ *     none = 부적 없이. --charm-first 를 더하면 첫 보상만 그 부적, 그 뒤 보상은 봇이 평소대로. --charm-table : 부적 6종 + 없음 각각 처음 봇(novice)·잘하는 봇(expert) 5층 정복률 표.
+ *  (v0.4 스테이지) --stage N : N 스테이지만 (기본 1 = 옛 5층 탑 그대로). 앞 스테이지를 다 깬 사람처럼 열린 부적이 가게에 나옴.
+ *     --stages : 6스테이지 표 — 스테이지별 클리어율(처음/잘함), 평균 수·예상 시간, 층별 도달·낙폭, 별 2·3 비율. --hard 를 더하면 하드 모드. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var ROOT = path.join(__dirname, '..', 'js');
@@ -30,7 +32,7 @@ var K = G.core, N = K.N, SH = K.SHAPES;
 process.argv.forEach(function (a, i) {
   if (a !== '--mon') return;
   var kv = process.argv[i + 1].split('='), ks = kv[0].split('.');
-  var o = K.MONSTERS.filter(function (m) { return m.id === ks[0]; })[0];
+  var o = [].concat.apply([], K.STAGE_MONSTERS).filter(function (m) { return m.id === ks[0]; })[0];
   for (var k = 1; k < ks.length - 1; k++) o = o[ks[k]];
   o[ks[ks.length - 1]] = JSON.parse(kv[1]);
   console.log('mon', kv[0], '=', kv[1]);
@@ -40,7 +42,10 @@ var GAMES = parseInt(args[0], 10) || 1000;
 var ji = args.indexOf('--json'), JSON_OUT = ji >= 0 ? args[ji + 1] : null;
 var si = args.indexOf('--seed0'), SEED0 = si >= 0 ? parseInt(args[si + 1], 10) : 1;
 var chi = args.indexOf('--charm'), FORCE = chi >= 0 ? args[chi + 1] : null;   // 부적 고정 (위 설명)
-var FIRST = args.indexOf('--charm-first') >= 0;   // 고정 방식 바꾸기: 첫 보상만 그 부적, 그 뒤는 봇이 평소대로 고름
+var FIRST = args.indexOf('--charm-first') >= 0;
+var sti = args.indexOf('--stage'), STAGE = sti >= 0 ? parseInt(args[sti + 1], 10) : 1;
+var HARD = args.indexOf('--hard') >= 0;
+var hpi = args.indexOf('--hp'), HPLV = hpi >= 0 ? parseInt(args[hpi + 1], 10) : 0;   // 시작 HP 강화 단계 (성장 반영 표: --hp 5)   // 고정 방식 바꾸기: 첫 보상만 그 부적, 그 뒤는 봇이 평소대로 고름
 if (FORCE && FORCE !== 'none' && !K.CHARMS[FORCE]) { console.error('없는 부적: ' + FORCE + ' (' + K.CHARM_IDS.join(', ') + ', none)'); process.exit(2); }
 
 function mkRand(seed) { var s = seed >>> 0 || 1; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -57,14 +62,13 @@ function moves(run) {
 /** 놓은 뒤 판과 지운 칸 색 수 (core.place 를 흉내 낸 가벼운 계산) */
 function simulate(run, m) {
   var b = run.board.slice(), p = run.tray[m.ti], s = SH[p.s];
-  s.c.forEach(function (q) { b[(m.y + q[1]) * N + m.x + q[0]] = p.c; });
-  var rows = [], cols = [], x, y;
-  for (y = 0; y < N; y++) { var f = true; for (x = 0; x < N; x++) if (!b[y * N + x]) { f = false; break; } if (f) rows.push(y); }
-  for (x = 0; x < N; x++) { var g = true; for (y = 0; y < N; y++) if (!b[y * N + x]) { g = false; break; } if (g) cols.push(x); }
-  var seen = {}, cnt = [0, 0, 0, 0, 0];
+  var mk = run.mark ? run.mark.slice() : null;
+  s.c.forEach(function (q, k) { var i = (m.y + q[1]) * N + m.x + q[0]; b[i] = p.c; if (mk) mk[i] = p.b === k ? K.BOMB : p.k === k ? K.KEY : 0; });
+  var L = K.fullLines(b), rows = L.rows, cols = L.cols;   // (v0.4) 잠긴 칸은 빈칸처럼
+  var seen = {}, cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ice = run.ice;
   rows.forEach(function (yy) { for (var xx = 0; xx < N; xx++) seen[yy * N + xx] = 1; });
   cols.forEach(function (xx) { for (var yy = 0; yy < N; yy++) seen[yy * N + xx] = 1; });
-  Object.keys(seen).forEach(function (k) { cnt[b[+k]]++; b[+k] = 0; });
+  Object.keys(seen).forEach(function (k) { if (mk && mk[+k]) cnt[9] += mk[+k] === K.KEY ? 2 : 1; if (ice && ice[+k]) { cnt[8]++; return; } cnt[b[+k]]++; b[+k] = 0; });   // cnt[8] = 금만 간 얼음, cnt[9] = 폭탄 1·열쇠 2
   return { board: b, lines: rows.length + cols.length, cnt: cnt, cells: Object.keys(seen).length };
 }
 /** 판 모양 나쁨 정도: 사방이 막힌 빈칸, 빈칸-찬칸 경계 길이 */
@@ -116,15 +120,15 @@ var bots = {
       var best = null, bs = -1e9;
       ms.forEach(function (m) {
         var r = simulate(run, m), c = r.cnt, mult = r.lines ? 1 + C.lineBonus * (r.lines - 1) : 0;
-        var dmg = (r.cells + c[1] * C.dmgFireExtra) * mult, sh = c[2] * mult, heal = c[3] * C.healPerCell * mult;
+        var dmg = (r.cells + c[1] * C.dmgFireExtra + c[5] * 3) * mult, sh = (c[2] + c[6] * 2) * mult, heal = c[3] * C.healPerCell * mult;
         var need = soon ? Math.max(0, atk.v - run.shield) : 0;
-        var sc = dmg * 1.0 + Math.min(sh, need + 4) * (soon ? 1.6 : 0.4) + heal * (low ? 1.4 : 0.3) + r.lines * 6 - roughness(r.board) * 1.2 + R() * 0.1;
+        var sc = dmg * 1.0 + c[9] * 8 + Math.min(sh, need + 4) * (soon ? 1.6 : 0.4) + heal * (low ? 1.4 : 0.3) + r.lines * 6 - roughness(r.board) * 1.2 + R() * 0.1;
         if (sc > bs) { bs = sc; best = m; }
       });
       return best;
     },
     charm: function (run) {
-      var pref = ['fire', 'lantern', 'wall', 'thorn', 'sprout', 'broom'];
+      var pref = ['fire', 'lantern', 'starlamp', 'feather', 'wall', 'frost', 'ember', 'thorn', 'shell', 'sprout', 'broom'];
       var bi = 0, bp = 99;
       run.reward.forEach(function (id, i) { var p = pref.indexOf(id); if (p < bp) { bp = p; bi = i; } });
       return bi;
@@ -138,8 +142,11 @@ var bots = {
 };
 
 function play(botName, seed) {
-  var bot = bots[botName], R = mkRand(seed * 2654435761 + 7), run = K.newRun({ seed: seed });
-  var res = { floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [] };
+  var bot = bots[botName], R = mkRand(seed * 2654435761 + 7);
+  var run = K.newRun({ seed: seed, stage: STAGE, hard: HARD, hpLevel: HPLV, unlocked: K.unlockedCharms(STAGE - 1) });
+  // (v0.4) 어둠의 성: 처음 하는 사람은 안 보이는 칸 때문에 실수가 늘어남
+  if (bot.miss != null && K.stageDef(run).dark) { bot = Object.create(bot); bot.miss = Math.min(0.9, bot.miss + 0.1); }
+  var res = { floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [], stars: null };
   var ft = 0, guard = 0;
   while (guard++ < 2000) {
     if (run.phase === 'reward') {
@@ -160,12 +167,13 @@ function play(botName, seed) {
     if (ev.killed && run.floor === 1) res.floor1Clear = true;
   }
   res.floor = run.floor; res.win = run.phase === 'win'; res.cause = run.phase === 'over' ? (run.cause || '?') : '';
-  if (res.win) res.floorTurns.push(ft);
+  if (res.win) { res.floorTurns.push(ft); res.stars = K.stageStars(run); res.chal = K.challengeProgress(run).v; }
   if (res.floor > 1) res.floor1Clear = true;
   return res;
 }
 
 function summarize(name) {
+  var chal = [], star2 = 0, star3 = 0, fT = [0, 0, 0, 0, 0], fN = [0, 0, 0, 0, 0];
   var n = GAMES, f1 = 0, wins = 0, floors = 0, firsts = [], reach = [0, 0, 0, 0, 0, 0], causes = {}, f1turns = [], turns = 0;
   for (var g = 0; g < n; g++) {
     var r = play(name, SEED0 + g);
@@ -174,6 +182,8 @@ function summarize(name) {
     var reached = r.win ? 6 : r.floor;
     floors += Math.min(5, r.floor); for (var k = 1; k <= Math.min(5, reached - (r.win ? 0 : 0)); k++) reach[k]++;
     if (r.firstClearTurn != null) firsts.push(r.firstClearTurn);
+    if (r.win) { star2 += r.stars[1] ? 1 : 0; star3 += r.stars[2] ? 1 : 0; chal.push(r.chal); }
+    r.floorTurns.forEach(function (v, i) { fT[i] += v; fN[i]++; });
     if (r.cause) { var key = '층' + r.floor + ' ' + r.cause.replace(/\d+$/, '').trim(); causes[key] = (causes[key] || 0) + 1; }
     turns += r.turns;
   }
@@ -187,6 +197,8 @@ function summarize(name) {
     reachPct: reach.slice(1, 6).map(function (v) { return +(v / n * 100).toFixed(1); }),
     firstClearTurnMedian: med(firsts), firstClearTurnAvg: avg(firsts),
     floor1TurnsAvg: avg(f1turns), avgTurns: +(turns / n).toFixed(1),
+    challengeMedian: med(chal), star2Pct: wins ? +(star2 / wins * 100).toFixed(1) : 0, star3Pct: wins ? +(star3 / wins * 100).toFixed(1) : 0,
+    floorTurnsAvg: fT.map(function (v, i) { return fN[i] ? +(v / fN[i]).toFixed(1) : null; }),
     topCauses: Object.keys(causes).sort(function (a, b) { return causes[b] - causes[a]; }).slice(0, 5).map(function (k) { return k + ' ' + (causes[k] / n * 100).toFixed(1) + '%'; })
   };
 }
@@ -211,7 +223,29 @@ if (args.indexOf('--charm-table') >= 0) {
   if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(tab, null, 2)); console.log('저장', JSON_OUT); }
   process.exit(0);
 }
-var out = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, floor1: { hp: K.MONSTERS[0].hp, tracks: K.MONSTERS[0].tracks }, bots: ['random', 'novice', 'expert', 'novice50'].map(summarize) };
+if (args.indexOf('--stages') >= 0) {
+  // 사람 시간 어림: 한 수 약 3초 + 층마다 안내·부적 고르기 약 6초 (v0.2 GDD: 50~70수 ≈ 2~4분)
+  var SEC_MOVE = 3, SEC_FLOOR = 6;
+  var tab2 = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, hard: HARD, hpLevel: HPLV, secPerMove: SEC_MOVE, secPerFloor: SEC_FLOOR, stages: [] };
+  console.log('스테이지 표' + (HARD ? ' [하드]' : '') + ' (' + GAMES + '판씩, ' + (HPLV ? '시작 HP 강화 ' + HPLV + '단계' : '강화 없음') + ', 앞 스테이지 부적 열림)');
+  for (var st = 1; st <= K.STAGE_N; st++) {
+    STAGE = st;
+    var row = { stage: st, name: C.stages[st - 1].name };
+    ['random', 'novice', 'expert'].forEach(function (b) {
+      var sm = summarize(b), drops = [];
+      for (var f = 1; f < 5; f++) drops.push(+(sm.reachPct[f - 1] - sm.reachPct[f]).toFixed(1));
+      drops.push(+(sm.reachPct[4] - sm.winPct).toFixed(1));
+      var winTurns = sm.floorTurnsAvg.reduce(function (a, v) { return a + (v || 0); }, 0);
+      row[b] = { clearPct: sm.winPct, reachPct: sm.reachPct, dropPp: drops, maxDropPp: Math.max.apply(null, drops), avgTurns: sm.avgTurns, floorTurnsAvg: sm.floorTurnsAvg,
+        clearMinutes: +((winTurns * SEC_MOVE + 5 * SEC_FLOOR) / 60).toFixed(1), challengeMedian: sm.challengeMedian, star2Pct: sm.star2Pct, star3Pct: sm.star3Pct, topCauses: sm.topCauses.slice(0, 3) };
+    });
+    tab2.stages.push(row);
+    console.log(String(st) + ' ' + row.name.padEnd(7) + ' | 처음 ' + String(row.novice.clearPct).padStart(5) + '% (도달 ' + row.novice.reachPct.join('/') + ', 최대 낙폭 ' + row.novice.maxDropPp + 'pp) | 잘함 ' + String(row.expert.clearPct).padStart(5) + '% (낙폭 ' + row.expert.maxDropPp + ') | 무작위 ' + row.random.clearPct + '% | 클리어 ' + row.novice.clearMinutes + '분(처음)/' + row.expert.clearMinutes + '분(잘함) · 층별 수 ' + row.expert.floorTurnsAvg.join('/') + ' | 별2 ' + row.expert.star2Pct + '% 별3 ' + row.expert.star3Pct + '% (잘함, 과제 중앙 ' + row.expert.challengeMedian + '/' + C.stages[st - 1].challenge.n + ') | ' + row.novice.topCauses.join(', '));
+  }
+  if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(tab2, null, 2)); console.log('저장', JSON_OUT); }
+  process.exit(0);
+}
+var out = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, stage: STAGE, floor1: { hp: K.STAGE_MONSTERS[STAGE - 1][0].hp, tracks: K.STAGE_MONSTERS[STAGE - 1][0].tracks }, bots: ['random', 'novice', 'expert', 'novice50'].map(summarize) };
 out.bots.forEach(function (b) {
   console.log(b.bot.padEnd(7) + ' 첫 층 ' + String(b.floor1ClearPct).padStart(5) + '%  5층 클리어 ' + String(b.winPct).padStart(5) + '%  평균 층 ' + b.avgFloor + '  층별 도달 ' + b.reachPct.join('/') + '  첫 줄 ' + b.firstClearTurnMedian + '수(중앙)  첫 층 ' + b.floor1TurnsAvg + '수  ' + b.topCauses.join(', '));
 });
