@@ -7,8 +7,19 @@
   var FONT = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
   var VW = 360, VH = 640, hoverId = 0, altOn = false, cv, ctx, cam = { x: 0, y: 0, init: false }, dark = 0, darkCv = null, darkKey = "", fogCv = null, fogG = null;
   var lavaL = [], MOOD = !!(C.mood && C.mood.on), ambS = -1, moodCv = null, vigCv = null, vigKey = '', dust = [], fogs = [], fogImg = null;
-  var fx = { stains: [], beams: [], circles: [], waves: [], corpses: [], slashes: [], gusts: [], ghosts: [], pool: [], parts: [], texts: [], rings: [], arcs: [], chains: [], flies: [], banner: null, lvup: null, shakeT: 0, shakeA: 0, popup: null };
+  var fx = { stains: [], beams: [], circles: [], waves: [], corpses: [], slashes: [], gusts: [], ghosts: [], pool: [], parts: [], texts: [], dmgs: [], agg: null, lights: [], hw: null, rings: [], arcs: [], chains: [], flies: [], banner: null, lvup: null, shakeT: 0, shakeA: 0, popup: null };
 
+  function light(x, y, r, col, life) { fx.lights.push({ x: x, y: y, r: r, col: col || '#FFD8A0', t: 0, life: life || 0.35 }); if (fx.lights.length > 24) fx.lights.shift(); }
+  /** v0.5 데미지 숫자: 동시에 최대 8개 (일반 20px #E8E2D0 · 치명타 30px #FFCF4A + 검은 외곽선 3px, 0.55초 떠오르며 사라짐). 넘치면 「×N 합계 X」 한 줄 */
+  function dmg(x, y, v, crit) {
+    var D = fx.dmgs;
+    if (D.length >= 8) {
+      var g = fx.agg; if (!g || g.t >= 0.45) g = fx.agg = { x: x, y: y - 20, n: 0, sum: 0, t: 0, crit: 0 };
+      g.n++; g.sum += v; g.t = Math.min(g.t, 0.08); if (crit) g.crit = 1; return;
+    }
+    D.push({ x: x, y: y, v: v, crit: !!crit, t: 0 });
+  }
+  function hookWarn(t, r) { fx.hw = { t: 0, life: t, r: r, a: Math.random() * 6 }; }
   function init(canvas) { cv = canvas; ctx = cv.getContext('2d'); A = G.art; K = G.core; }
 
   // ---------- 효과 만들기 (main 이 사건을 보고 부름) ----------
@@ -27,6 +38,7 @@
   function circle(x, y, r, col, life) { fx.circles.push({ x: x, y: y, r: r, col: col, t: 0, life: life || 0.6 }); if (fx.circles.length > 8) fx.circles.shift(); }
   // 큰 폭발: 섬광 + 충격파 + 불꽃 + 연기 (흔들림 없음)
   function blast(x, y, r, col, big) {
+    light(x, y, r * (big ? 2.6 : 2), col, 0.35);   // v0.5 폭발 빛: 어둠을 뚫고 0.35초
     fx.waves.push({ x: x, y: y, r: r * (big ? 2.2 : 1.7), col: col, t: 0, life: big ? 0.5 : 0.36, big: !!big });
     burst(x, y - 8, col, big ? 22 : 12, big ? 200 : 130, 0.55, 30);
     burst(x, y - 8, '#FFF7E6', big ? 10 : 5, big ? 120 : 80, 0.4, 20);
@@ -251,10 +263,13 @@
     // 동굴: 좁은 시야
     var here = K.regionAt(p.x, p.y), wantDark = !W.dg && C.regions[here] && C.regions[here].fx === 'dark' ? 1 : 0;
     dark += (wantDark - dark) * Math.min(1, dt * 2.5);
-    if (W.dg) drawDgDark(W, cx0 - sx, cy0 - sy);
-    else if (MOOD) drawMood(S, W, p.x - cx0 + sx, p.y - cy0 - 20 + sy, cx0 - sx, cy0 - sy, here, dt);
-    else if (dark > 0.02) drawDark(p.x - cx0 + sx, p.y - cy0 - 20 + sy, V);
-    if (eyeList.length) { ctx.save(); ctx.translate(-cx0 + sx, -cy0 + sy); drawEyes(); ctx.restore(); }
+    var DL = darkLv();
+    if (W.dg) drawDgDark(W, cx0 - sx, cy0 - sy, DL);
+    else if (DL > 0) drawTorch(S, W, p.x - cx0 + sx, p.y - cy0 - 20 + sy, cx0 - sx, cy0 - sy, here, dt, DL);
+    else if (!MOOD && dark > 0.02) drawDark(p.x - cx0 + sx, p.y - cy0 - 20 + sy, V);
+    ctx.save(); ctx.translate(-cx0 + sx, -cy0 + sy);   // 어둠 위: 빛기둥 · 눈 · 글자·숫자
+    drawLit(W, cx0, cy0, DL); if (eyeList.length) drawEyes(); drawTexts(W, dt);
+    ctx.restore();
     if (MOOD) drawAir(W, dt, cx0, cy0);
 
     V0 = V; drawHud(S, W, dt, ui, cx0, cy0);
@@ -439,13 +454,13 @@
     return (pillarC[col] = c);
   }
   function drawDrop(d, W) {
-    var gr = C.gear.grades[d.it.grade], col = gr.color, b = Math.sin(W.t * 4 + d.id) * 2 - (d.z || 0), h = 70 + d.it.grade * 14;
-    if (d.z > 0) h *= 0.4;
-    ctx.globalAlpha = 0.45 + Math.sin(W.t * 3 + d.id) * 0.12; ctx.drawImage(pillarImg(col), d.x - 10, d.y - h, 20, h); ctx.globalAlpha = 1;
+    var gr = C.gear.grades[d.it.grade], col = gr.color, b = Math.sin(W.t * 4 + d.id) * 2 - (d.z || 0), h = pillarH(d);
+    if (h) { ctx.globalAlpha = 0.45 + Math.sin(W.t * 3 + d.id) * 0.12; ctx.drawImage(pillarImg(col), d.x - (d.it.grade >= 3 ? 14 : 10), d.y - h, d.it.grade >= 3 ? 28 : 20, h); ctx.globalAlpha = 1; }   // v0.5: 빛기둥은 영웅(짧게)·전설(길게)만
+    else if (d.it.grade === 1) { ctx.globalAlpha = 0.5; ctx.drawImage(glowImg(col), d.x - 18, d.y - 22, 36, 28); ctx.globalAlpha = 1; }   // 희귀: 바닥 파란 빛만
     ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(d.x, d.y + 2, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
     A.el(ctx, d.x, d.y - 8 + b, 9, 9, '#FFF7E6', 2.5); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(d.x, d.y - 8 + b, 6.5, 0, Math.PI * 2); ctx.stroke();
     ctx.font = '11px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(G.ui && G.ui.itemIcon ? G.ui.itemIcon(d.it) : '⚔️', d.x, d.y - 8 + b); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-    if (altOn && G.ui && G.ui.itemLabel) {   // Alt: 바닥 장비 이름 (등급 색 띠)
+    if ((altOn || d.it.grade >= 2 && !(d.z > 0)) && G.ui && G.ui.itemLabel) {   // Alt: 바닥 장비 이름 (등급 색 띠) · v0.5 영웅 이상은 늘 보임
       var lb = G.ui.itemLabel(d.it); ctx.font = '800 10px ' + FONT; var lw = ctx.measureText(lb).width + 10;
       rr(d.x - lw / 2, d.y - 34 + b, lw, 15, 5); ctx.fillStyle = 'rgba(16,12,22,.82)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = col; ctx.stroke();
       ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(lb, d.x, d.y - 23 + b); ctx.textAlign = 'left';
@@ -453,7 +468,7 @@
   }
 
   function drawFx(W, dt) {
-    var i, f;
+    var i, f, p0x = W.p.x, p0y = W.p.y;
     // 마법진 (땅 위, 회전하는 두 겹 원 + 별)
     for (i = fx.circles.length - 1; i >= 0; i--) {
       f = fx.circles[i]; f.t += dt; var ec = f.t / f.life; if (ec >= 1) { fx.circles.splice(i, 1); continue; }
@@ -541,7 +556,23 @@
         if (Math.random() < 0.6) fx.parts.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 20, vx: 0, vy: -70 - Math.random() * 40, t: 0, life: 0.8, col: Math.random() < 0.5 ? P.gold : '#FFF7E6', r: 3 });
       }
     }
-    // 떠오르는 숫자
+    // 매복 예고: 버기 둘레 땅이 붉게 갈라짐 (v0.5 첫 훅)
+    if (fx.hw) {
+      var H = fx.hw; H.t += dt; var eh = H.t / H.life; if (eh >= 1) fx.hw = null;
+      else {
+        ctx.save(); ctx.translate(p0x, p0y); ctx.scale(1, 0.55); ctx.globalAlpha = 0.25 + eh * 0.55; ctx.strokeStyle = '#E0242A'; ctx.lineWidth = 3 + eh * 2;
+        ctx.beginPath(); for (var hk = 0; hk < 13; hk++) { var ha = H.a + hk / 13 * Math.PI * 2, r0 = H.r * (1 - 0.25 * eh), r1 = H.r * (0.55 + 0.2 * Math.sin(hk * 1.7)); ctx.moveTo(Math.cos(ha) * r0, Math.sin(ha) * r0); ctx.lineTo(Math.cos(ha + 0.12) * (r0 + r1) / 2, Math.sin(ha + 0.12) * (r0 + r1) / 2); ctx.lineTo(Math.cos(ha - 0.05) * r1 * eh + Math.cos(ha) * r0 * (1 - eh), Math.sin(ha - 0.05) * r1 * eh + Math.sin(ha) * r0 * (1 - eh)); } ctx.stroke();
+        ctx.globalAlpha = 0.18 + eh * 0.3; ctx.fillStyle = '#140A10'; ctx.beginPath(); ctx.arc(0, 0, H.r * 1.1, 0, Math.PI * 2); ctx.arc(0, 0, H.r * 0.8, 0, Math.PI * 2, true); ctx.fill();
+        ctx.restore(); ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // 던전: 짙은 어둠 + 버기 둘레 빛 원 + 횃불·불·상자·출구 불빛 (구멍 뚫기) + 따뜻한 불빛 덧칠
+  var dgCv = null;
+  // 떠오르는 글자·데미지 숫자: 어둠 위에 그림 (v0.5)
+  function drawTexts(W, dt) {
+    var i, f;
     ctx.textAlign = 'center';
     for (i = fx.texts.length - 1; i >= 0; i--) {
       f = fx.texts[i]; f.t += dt; var e5 = f.t / f.life; if (e5 >= 1) { fx.texts.splice(i, 1); continue; }
@@ -549,16 +580,23 @@
       var pop = e5 < 0.12 ? 1 + (0.12 - e5) * 3 : 1;
       outText(f.s, f.x, f.y - f.rise * e5, Math.round(f.size * pop), f.col);
     }
+    var D = fx.dmgs, DL = 0.55; ctx.lineJoin = 'round';
+    for (i = D.length - 1; i >= 0; i--) {
+      f = D[i]; f.t += dt; var e6 = f.t / DL; if (e6 >= 1) { D.splice(i, 1); continue; }
+      ctx.globalAlpha = e6 > 0.6 ? (1 - e6) / 0.4 : 1;
+      var y6 = f.y - 34 * (1 - (1 - e6) * (1 - e6)), s6 = f.crit && e6 < 0.1 ? 1 + (0.1 - e6) * 3 : 1;
+      if (f.crit) { ctx.font = '900 ' + Math.round(30 * s6) + 'px ' + FONT; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(f.v, f.x, y6); ctx.fillStyle = '#FFCF4A'; ctx.fillText(f.v, f.x, y6); }
+      else { ctx.font = '800 20px ' + FONT; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(f.v, f.x, y6); ctx.fillStyle = '#E8E2D0'; ctx.fillText(f.v, f.x, y6); }
+    }
+    var g = fx.agg;
+    if (g) { g.t += dt; var e7 = g.t / DL; if (e7 >= 1) fx.agg = null; else { ctx.globalAlpha = e7 > 0.6 ? (1 - e7) / 0.4 : 1; var s7 = '×' + g.n + ' 합계 ' + g.sum; ctx.font = '900 18px ' + FONT; ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(s7, g.x, g.y - 20 * e7); ctx.fillStyle = g.crit ? '#FFCF4A' : '#E8E2D0'; ctx.fillText(s7, g.x, g.y - 20 * e7); } }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
-
-  // 던전: 짙은 어둠 + 버기 둘레 빛 원 + 횃불·불·상자·출구 불빛 (구멍 뚫기) + 따뜻한 불빛 덧칠
-  var dgCv = null;
-  function drawDgDark(W, ox, oy) {
-    var w = Math.ceil(VW / 2), h = Math.ceil(VH / 2), L = C.dungeon.light, p = W.p, g, holes = [];
+  function drawDgDark(W, ox, oy, DL) {
+    var w = Math.ceil(VW / 2), h = Math.ceil(VH / 2), L = C.dungeon.light, p = W.p, g, holes = [], dk = L.dark * (DL == null ? 1 : DL > 0.7 ? 1 : DL > 0 ? 0.75 : 0.45);   // 설정 「어둠」 약하게·끄기 = 던전도 옅게
     if (!dgCv || dgCv.width !== w || dgCv.height !== h) { dgCv = document.createElement('canvas'); dgCv.width = w; dgCv.height = h; }
     g = dgCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(10,7,20,' + L.dark + ')'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(10,7,20,' + dk + ')'; g.fillRect(0, 0, w, h);
     holes.push([p.x, p.y - 20, L.r * (1 + Math.sin(W.t * 2) * 0.02), 1]);
     W.dg.map.torches.forEach(function (q) { holes.push([q.x, q.y - 30, L.torch * (0.92 + Math.sin(W.t * 11 + q.x) * 0.06), 0.95]); });
     if (W.dg.chest) holes.push([W.dg.chest.x, W.dg.chest.y - 14, 90, 0.9]);
@@ -582,6 +620,67 @@
     });
     ctx.globalCompositeOperation = 'source-over';
   }
+  // ---------- v0.5 횃불 빛 + 가장자리 어둠 (회의 #19): 어둠 한 겹 #07060A · 버기 둘레 반지름 r 밝고 바깥 fall 감쇠 · 직업 빛 색 · 0.9초 주기 ±4% 흔들림 ----------
+  // 어둠을 뚫는 것: 주문 폭발(0.35초) · 용암 · 정예/대장 붉은 오라 · 드롭 빛기둥 · 쉼터 모닥불. 네 모서리 비네트 · 지역 색 살짝. 그라디언트는 한 번만 만들어 캐시 (반 해상도 캔버스 1장)
+  var torchCv = null, holeImg = null, softImg = null, glowC2 = {}, vig2 = null, vig2Key = '', regC = [58, 74, 58], lvS = -1;
+  function darkLv() { var m = G.state && G.state.dark, D = C.dark; return m === 'off' ? 0 : m === 'weak' ? D.weak : D.a; }
+  function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  function holeCv() {   // 버기 빛 구멍: 가운데 ~ r 까지 완전히 밝고, r ~ r+fall 에서 부드럽게 (반 해상도)
+    if (holeImg) return holeImg; var D = C.dark, R = (D.r + D.fall) / 2, c = document.createElement('canvas'); c.width = c.height = Math.ceil(R * 2); var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+    var k = D.r / (D.r + D.fall); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(k * 0.55, 'rgba(0,0,0,1)'); gr.addColorStop(k, 'rgba(0,0,0,0.86)'); gr.addColorStop(k + (1 - k) * 0.45, 'rgba(0,0,0,0.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)');   // 반지름 안도 가장자리로 갈수록 아주 살짝 (횃불 느낌)
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height); return (holeImg = c);
+  }
+  function softCv() { if (softImg) return softImg; var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return (softImg = c); }
+  function glowImg(col) { if (glowC2[col]) return glowC2[col]; var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); var q = hexRgb(col); gr.addColorStop(0, 'rgba(' + q + ',1)'); gr.addColorStop(0.5, 'rgba(' + q + ',0.45)'); gr.addColorStop(1, 'rgba(' + q + ',0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return (glowC2[col] = c); }
+  function vignette2() {   // 네 모서리 #000 0.55 (반 해상도, 창 크기가 바뀔 때만 다시)
+    var key = VW + 'x' + VH; if (vig2Key === key) return vig2; vig2Key = key;
+    vig2 = document.createElement('canvas'); vig2.width = Math.ceil(VW / 4); vig2.height = Math.ceil(VH / 4);
+    var g = vig2.getContext('2d'), w = vig2.width, h = vig2.height, gr = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.hypot(w, h) / 2);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + C.dark.vig + ')'); g.fillStyle = gr; g.fillRect(0, 0, w, h); return vig2;
+  }
+  function drawTorch(S, W, px, py, ox, oy, here, dt, DL) {
+    var D = C.dark, w = Math.ceil(VW / 2), h = Math.ceil(VH / 2), now = performance.now() / 1000, i, q;
+    if (!torchCv || torchCv.width !== w || torchCv.height !== h) { torchCv = document.createElement('canvas'); torchCv.width = w; torchCv.height = h; }
+    lvS = lvS < 0 ? DL : lvS + (DL - lvS) * Math.min(1, dt * 4);
+    var g = torchCv.getContext('2d'), RC = hexRgb(D.tint[here] || D.tint[6]);
+    for (i = 0; i < 3; i++) regC[i] += (RC[i] - regC[i]) * Math.min(1, dt * 1.5);   // 지역 색 (부드럽게 바뀜)
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+    g.fillStyle = D.col; g.globalAlpha = lvS; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgb(' + (regC[0] | 0) + ',' + (regC[1] | 0) + ',' + (regC[2] | 0) + ')'; g.globalAlpha = D.tintA; g.fillRect(0, 0, w, h);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out';
+    var fl = 1 + D.flick * Math.sin(now * Math.PI * 2 / D.per) + D.flick * 0.35 * Math.sin(now * 7.3), HI = holeCv(), HR = HI.width / 2 * fl * (here === 3 ? D.caveK : 1);   // 동굴은 빛이 좁음
+    g.drawImage(HI, px / 2 - HR, py / 2 - HR, HR * 2, HR * 2);
+    var SI = softCv();
+    function hole(x, y, r, a) { x = (x - ox) / 2; y = (y - oy) / 2; r /= 2; if (x < -r || y < -r || x > w + r || y > h + r) return; g.globalAlpha = a; g.drawImage(SI, x - r, y - r, r * 2, r * 2); }
+    W.wd.camps.forEach(function (c) { var cp = K.campPx(c); hole(cp.x, cp.y - 10, C.mood.campR * 1.3 * (0.95 + Math.sin(now * 9 + cp.x) * 0.04), 0.95); });
+    if (lavaL.length) { g.globalAlpha = 0.6; g.fillStyle = '#000'; g.beginPath(); for (var li = 0; li < lavaL.length; li += 2) { var lx = ((lavaL[li] + 0.5) * TS - ox) / 2, ly = ((lavaL[li + 1] + 0.5) * TS - oy) / 2; g.moveTo(lx + TS * 0.5, ly); g.arc(lx, ly, TS * 0.5, 0, Math.PI * 2); } g.fill(); }   // 용암은 스스로 빛남
+    W.zones.forEach(function (z) { if (z.k === 'burn' || z.k === 'efire' || z.k === 'meteor' || z.k === 'ult') hole(z.x, z.y, z.r * 1.5, 0.7); });
+    for (i = fx.lights.length - 1; i >= 0; i--) { q = fx.lights[i]; q.t += dt; if (q.t >= q.life) { fx.lights.splice(i, 1); continue; } hole(q.x, q.y, q.r, (1 - q.t / q.life) * 0.9); }
+    for (i = 0; i < W.mobs.length; i++) { q = W.mobs[i]; if ((q.elite || q.boss) && q.hp > 0) hole(q.x, q.y - 10, MDr(q) * 6, 0.55); }
+    for (i = 0; i < W.drops.length; i++) { q = W.drops[i]; if (q.it.grade >= 2) hole(q.x, q.y - 40, q.it.grade >= 3 ? 170 : 110, q.it.grade >= 3 ? 0.85 : 0.65); }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.drawImage(vignette2(), 0, 0, w, h);
+    ctx.drawImage(torchCv, 0, 0, w * 2, h * 2);
+    // 빛 색: 직업 횃불 색을 살짝 더함 (흔들림 같이) · 모닥불 · 폭발
+    ctx.globalCompositeOperation = 'lighter';
+    var TR = D.r + D.fall, tg = glowImg(D.torch[S.cls] || D.torch.knight); ctx.globalAlpha = D.glowA * (0.9 + 0.1 * Math.sin(now * Math.PI * 2 / D.per)) * Math.min(1, lvS / D.a + 0.3);
+    ctx.drawImage(tg, px - TR * fl, py - TR * fl, TR * 2 * fl, TR * 2 * fl);
+    var cg = glowImg('#FF9A3C');
+    W.wd.camps.forEach(function (c) { var cp = K.campPx(c), x = cp.x - ox, y = cp.y - 10 - oy; if (x < -140 || y < -140 || x > VW + 140 || y > VH + 140) return; ctx.globalAlpha = 0.2 + Math.sin(now * 9 + x) * 0.04; ctx.drawImage(cg, x - 120, y - 120, 240, 240); });
+    for (i = 0; i < fx.lights.length; i++) { q = fx.lights[i]; var x2 = q.x - ox, y2 = q.y - oy; if (x2 < -q.r || y2 < -q.r || x2 > VW + q.r || y2 > VH + q.r) continue; ctx.globalAlpha = (1 - q.t / q.life) * 0.35; ctx.drawImage(glowImg(q.col.length === 7 ? q.col : '#FFD8A0'), x2 - q.r * 0.7, y2 - q.r * 0.7, q.r * 1.4, q.r * 1.4); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    void S;
+  }
+  function MDr(o) { var d = C.mobs[o.type]; return d ? d.r : 14; }
+  // 어둠 위에 한 번 더: 영웅·전설 빛기둥 (어둠을 뚫고 빛남) · 정예 붉은 오라 빛
+  function drawLit(W, cx0, cy0, DL) {
+    var i, q; if (!(DL > 0) || W.dg) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (i = 0; i < W.drops.length; i++) { q = W.drops[i]; if (q.it.grade < 2 || Math.abs(q.x - cx0 - VW / 2) > VW / 2 + 40 || Math.abs(q.y - cy0 - VH / 2) > VH / 2 + 300) continue; var col = C.gear.grades[q.it.grade].color, hh = pillarH(q); ctx.globalAlpha = 0.35 + Math.sin(W.t * 3 + q.id) * 0.08; ctx.drawImage(pillarImg(col), q.x - (q.it.grade >= 3 ? 14 : 10), q.y - hh, q.it.grade >= 3 ? 28 : 20, hh); }
+    for (i = 0; i < W.mobs.length; i++) { q = W.mobs[i]; if (!(q.elite || q.boss) || q.hp <= 0 || Math.abs(q.x - cx0 - VW / 2) > VW / 2 + 80 || Math.abs(q.y - cy0 - VH / 2) > VH / 2 + 80) continue; var rr = MDr(q) * 3.2; ctx.globalAlpha = 0.16 + Math.sin(W.t * 5 + q.id) * 0.05; ctx.drawImage(glowImg(q.boss ? '#FF5A2A' : '#E0242A'), q.x - rr, q.y - rr * 0.9, rr * 2, rr * 1.4); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  function pillarH(d) { var h = d.it.grade >= 3 ? 260 : d.it.grade >= 2 ? 110 : 0; return d.z > 0 ? h * 0.4 : h; }
   // 들판 어둠: 지역마다 다른 짙기 + 버기 둘레 빛 원 + 쉼터 모닥불 빛 (반 해상도 캔버스)
   // 지역 색조: [어둠 색 r,g,b, 덧칠 색 r,g,b] — 초원 잿빛 녹색 · 숲 짙은 청록 · 사막 황토 먼지 · 동굴 검푸름 · 얼음 창백한 청색 · 화산 붉은 재 · 마을 따뜻한 불빛
   var TINT = [[12, 16, 10, 120, 132, 104], [4, 16, 16, 60, 120, 116], [22, 14, 6, 190, 150, 90], [4, 6, 22, 50, 70, 140], [10, 16, 28, 150, 180, 220], [26, 6, 4, 200, 80, 50], [20, 12, 6, 230, 170, 110]], tintC = [12, 16, 10, 120, 132, 104];
@@ -804,5 +903,5 @@
     c.textAlign = 'left';
   }
 
-  G.render = { inkStain: inkStain, shards: shards, beam: beam, init: init, frame: frame, text: text, ring: ring, burst: burst, corpse: corpse, slash: slash, gust: gust, afterimage: afterimage, circle: circle, blast: blast, spark: spark, shake: shake, fly: fly, lvup: lvup, popup: popup, banner: banner, fx: fx, drawWorldMap: drawWorldMap, resetCam: function () { cam.init = false; }, cam: function () { return cam; } };
+  G.render = { inkStain: inkStain, shards: shards, beam: beam, init: init, frame: frame, text: text, ring: ring, burst: burst, corpse: corpse, slash: slash, gust: gust, afterimage: afterimage, circle: circle, blast: blast, light: light, dmg: dmg, hookWarn: hookWarn, spark: spark, shake: shake, fly: fly, lvup: lvup, popup: popup, banner: banner, fx: fx, drawWorldMap: drawWorldMap, resetCam: function () { cam.init = false; }, cam: function () { return cam; } };
 })();

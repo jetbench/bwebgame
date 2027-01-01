@@ -91,6 +91,9 @@
     boomLow: play(function (tone, noise, n) { var k = Math.min(1, (n || 1) / 6); noise(0.5 + k * 0.3, 0.2 + k * 0.12, 320, 0.7); tone('sine', 70, 30, 0.6, 0.22 + k * 0.08); tone('sawtooth', 55, 32, 0.4, 0.05); }),
     screech: play(function (tone, noise) { tone('sawtooth', 880, 420, 0.22, 0.025); tone('sawtooth', 660, 300, 0.26, 0.02, 0.05); noise(0.15, 0.04, 1800, 2); }),
     elite: play(function (tone, noise) { tone('sawtooth', 73.4, 69.3, 0.9, 0.09); tone('sawtooth', 103.8, 98, 0.9, 0.06, 0.1); noise(0.6, 0.06, 600, 1.2); }),
+    drop1: play(function (tone) { tone('triangle', 1180, 1180, 0.07, 0.035); tone('sine', 1770, 1770, 0.09, 0.02, 0.04); }),   // 희귀: 작고 맑은 '틱'
+    drop2: play(function (tone, noise) { [659.3, 987.8, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.32, 0.055, i * 0.06); }); noise(0.2, 0.025, 6000, 3, 0.05); }),   // 영웅: 차가운 종 세 번
+    dropLegend: play(function (tone, noise) { tone('sine', 65.4, 49, 1.4, 0.2); tone('sawtooth', 130.8, 98, 0.9, 0.04); [523.3, 784, 1046.5, 1568].forEach(function (f, i) { tone('triangle', f, f * 1.01, 0.9, 0.05, 0.12 + i * 0.09); }); noise(0.9, 0.05, 5200, 2, 0.1); }),   // 전설: 깊은 울림 + 올라가는 종소리
     legend: play(function (tone, noise) { [392, 587.3, 784, 1174.7].forEach(function (f, i) { tone('triangle', f, f, 0.6, 0.06, i * 0.07); }); tone('sine', 98, 98, 0.9, 0.12); }),
     blink: play(function (tone, noise) { tone('sine', 1300, 300, 0.12, 0.06); noise(0.08, 0.06, 3000, 2); }),
     dead: play(function (tone, noise) { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.08, i * 0.15); }); })

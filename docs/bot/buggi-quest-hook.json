@@ -1,0 +1,50 @@
+{
+ "version": "v0.5",
+ "hook": {
+  "knight": {
+   "n": 20,
+   "meet90": 100,
+   "multi8": 100,
+   "rare5": 100,
+   "hookAtMed": 9.1,
+   "meetMed": 9.1,
+   "meetMax": 15.6,
+   "multiMin": 13,
+   "multiMed": 13,
+   "eliteMed": 15.6,
+   "rareMed": 16.5,
+   "deaths": 30,
+   "miss": []
+  },
+  "mage": {
+   "n": 20,
+   "meet90": 100,
+   "multi8": 100,
+   "rare5": 100,
+   "hookAtMed": 9.1,
+   "meetMed": 9.1,
+   "meetMax": 20.1,
+   "multiMin": 8,
+   "multiMed": 13,
+   "eliteMed": 13,
+   "rareMed": 13.8,
+   "deaths": 33,
+   "miss": []
+  },
+  "fairy": {
+   "n": 20,
+   "meet90": 100,
+   "multi8": 100,
+   "rare5": 100,
+   "hookAtMed": 9.1,
+   "meetMed": 9.1,
+   "meetMax": 23.5,
+   "multiMin": 10,
+   "multiMed": 12,
+   "eliteMed": 17.2,
+   "rareMed": 17.8,
+   "deaths": 40,
+   "miss": []
+  }
+ }
+}

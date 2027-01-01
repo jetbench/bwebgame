@@ -5,14 +5,14 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.4',
+    version: 'v0.5',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,
     step: 1 / 30,                  // 규칙 한 걸음 (초). 화면은 60fps 로 그리고 규칙은 고정 걸음으로 (봇과 같은 결과)
 
     keys: {
-      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', daily: 'buggi6_daily', saveBak2: 'buggi6_save_bak2', tab: 'buggi6_tab'
+      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', dark: 'buggi6_dark', daily: 'buggi6_daily', saveBak2: 'buggi6_save_bak2', tab: 'buggi6_tab'
     },
 
     // 레벨
@@ -27,7 +27,7 @@
       knight: {
         name: '기사', icon: '🛡', color: '#C9D3DE',
         desc: '가까이 붙어 싸워요. 튼튼하고, 돌진으로 몬스터를 끌어모아요.',
-        hp: [130, 19], mp: [30, 2], atk: [10.5, 3.7], def: [6, 1.5], spd: 125, range: 38, aspd: 0.5,
+        hp: [130, 19], mp: [30, 2], atk: [10.5, 3.7], def: [6, 1.5], spd: 145, range: 38, aspd: 0.42,   // v0.5 이동 125→145 · 공격 간격 0.5→0.42 (분당 처치 직업 격차 ≤20%)
         hpRegen: 1.6, mpRegen: 1.2, evade: 0, proj: null, wMul: 1.15,
         base: 'dash', tree: [['whirl', 'wall'], ['quake', 'roar']]
       },
@@ -115,10 +115,14 @@
       mob: { sat: 0.62, con: 1.12, mul: [0.8, 0.77, 0.84] },
       amb: [0.34, 0.46, 0.38, 0.0, 0.44, 0.48, 0.26],   // 지역별 어둠 (초원·숲·사막·동굴(따로)·얼음·화산·마을)
       lightR: 250, campR: 190, vig: 0.62,
-      dust: 40, fog: 4, fogA: 0.06,
+      dust: 40, fog: 3, fogA: 0.03,   // v0.5 안개 덩어리는 어둠과 겹쳐 지저분하지 않게 옅게
       eye: '#E9F2B8', eyeGlow: 'rgba(214,240,150,.6)',   // 몬스터 눈: 텅 빈 눈구멍 + 희미한 빛
       ink: ['#141019', '#1E1826', '#2A2233'], shard: ['#DDEBFF', '#B8D6FF', '#FFF4D6']   // 피 대신 먹물 · 빛 조각 (전 연령)
     },
+    // v0.5 횃불 빛 + 가장자리 어둠 (설정 「어둠: 보통/약하게/끄기」 = a / weak / 0). r = 밝은 반지름, fall = 바깥 감쇠, per = 흔들림 주기(초), flick = ±비율
+    dark: { col: '#07060A', a: 0.78, weak: 0.5, r: 340, fall: 140, per: 0.9, flick: 0.04, glowA: 0.2, caveK: 0.7, vig: 0.55, tintA: 0.12,
+      torch: { knight: '#FFB25A', mage: '#9C7BFF', fairy: '#7FE3A0' },
+      tint: ['#3A4A3A', '#25382E', '#4A3A24', '#1E2433', '#22374A', '#4A1C10', '#3A2A1C'] },   // 들판 · 숲 · 사막 · 동굴 · 얼음 · 화산 · 마을
     dungeon: {
       slot: 15, grid: 3, room: [9, 12], corr: 3,
       rooms: 7, perRoom: [9, 13], eliteP: 0.5, mob: { hp: 2.8, atk: 1.2 },
@@ -201,10 +205,10 @@
     // 장비. tier = 지역 번호(초원0 … 화산5), grade 0 일반 1 희귀 2 영웅
     gear: {
       grades: [
-        { name: '일반', color: '#A3A9AF', mult: 1.0 },   // 회의(1/1 UI): 일반 회색 · 희귀 보라 · 영웅 주황 · 전설 금
-        { name: '희귀', color: '#A77BFF', mult: 1.35 },
-        { name: '영웅', color: '#FF8C38', mult: 1.75 },
-        { name: '전설', color: '#F4CC4A', mult: 2.1 }
+        { name: '일반', color: '#E8E2D0', mult: 1.0 },   // v0.5 회의 #19 드롭 신호: 일반 흰색(조용) · 희귀 파랑(작은 소리) · 영웅 노랑(소리+짧은 빛기둥) · 전설 주황(전용 소리+긴 빛기둥+0.1초 정지)
+        { name: '희귀', color: '#5A9CFF', mult: 1.35 },
+        { name: '영웅', color: '#FFD23F', mult: 1.75 },
+        { name: '전설', color: '#FF8A1E', mult: 2.1 }
       ],
       dropGrade: [0.795, 0.17, 0.03, 0.005],  // 일반 몬스터 (장비 나올 확률은 dropRate)
       bossGrade: [0.0, 0.66, 0.27, 0.07],     // 필드 보스 (장비 1개 확정)
@@ -292,7 +296,7 @@
     // v0.4 격리 경보 단계 (쉼터에서 고름): 몹 수·체력·공격과 보상이 함께 오름. lv = 열리는 레벨
     alert: [
       { lv: 1, name: '경보 1 · 고요', pack: 1, hp: 1, atk: 1, rew: 1, elite: 1, col: '#8FA0A8' },
-      { lv: 6, name: '경보 2 · 웅성임', pack: 1.25, hp: 1.35, atk: 1.15, rew: 1.5, elite: 1.3, col: '#E0C060' },
+      { lv: 4, name: '경보 2 · 웅성임', pack: 1.25, hp: 1.35, atk: 1.15, rew: 1.5, elite: 1.3, col: '#E0C060' },
       { lv: 12, name: '경보 3 · 범람', pack: 1.45, hp: 1.8, atk: 1.3, rew: 2.1, elite: 1.6, col: '#F09040' },
       { lv: 18, name: '경보 4 · 붕괴', pack: 1.65, hp: 2.4, atk: 1.5, rew: 2.9, elite: 2.0, col: '#F05A3A' },
       { lv: 24, name: '경보 5 · 대균열', pack: 1.85, hp: 3.1, atk: 1.7, rew: 3.8, elite: 2.5, col: '#D02040' }
@@ -306,6 +310,9 @@
     weight: { item: { w: 6, a: 8, helm: 3, cape: 2, glove: 1.5, boots: 2, off: 4, ring: 0.3, neck: 0.3 }, pot: 0.5, scroll: 0.2, cap0: 50, capLv: 2, heavy: 0.8 },
     // 땅에 떨어진 장비: 등급 색 빛기둥. 자동 줍기 켬 = 230 안이면 0.5초 뒤 날아옴, 끔 = 닿아야 주움. 3분 뒤 사라짐
     drops: { magnet: 260, touch: 28, delay: 0.45, fly: 520, life: 180 },
+    // v0.5 첫 90초 훅: 새 캐릭터가 들판에 나서면 (at 초 뒤, 쉼터 campD 밖, 늦어도 late 초) 땅이 갈라지는 예고(warn 초) 뒤 졸개 n 이 둘레 r 에서 한꺼번에 솟아오르고 정예 1 (er) 이 뒤따름.
+    // 졸개는 약하게(hp·atk 배수) · 모두 한 방 범위 안 → 한 방(T)으로 8마리 이상. 정예는 격리 안 됨 · 영웅(노랑) 이상 확정 (grade 가중치)
+    hook: { at: 8, late: 40, campD: 190, maxLv: 4, warn: 1.0, n: 13, r: 118, er: 210, fodder: 'puff', hp: 1.25, atk: 0.35, spd: 60, elite: 'acorn', trait: [], name: '매복한', grade: [0, 0, 0.85, 0.15] },
     // 몬스터 잡는 손맛: 무리·정예·넉백·구슬·전리품 분수
     feel: {
       pack: [3, 6], eliteAt: 0.14, elite: { hp: 4, atk: 1.5, spd: 1.08, exp: 4, gold: 4 },
