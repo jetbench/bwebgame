@@ -40,6 +40,9 @@
       return 'on';
     },
     setShake: function (v) { return rawSet(K.shake, v === 'on' ? 'on' : 'off'); },
+    /** v0.5 어둠: 'on'(보통) | 'weak'(약하게) | 'off'(끄기). 저장값이 없으면 보통 */
+    getDark: function () { var v = rawGet(K.dark); return v === 'weak' || v === 'off' ? v : 'on'; },
+    setDark: function (v) { return rawSet(K.dark, v === 'weak' || v === 'off' ? v : 'on'); },
     /** 오늘의 보스 기록 {date, tries, cleared} (그날 것만, 날이 바뀌면 빈 기록) */
     getDaily: function (date) {
       try { var o = JSON.parse(rawGet(K.daily) || 'null'); if (o && o.date === date) return { date: date, tries: o.tries | 0, cleared: !!o.cleared, best: +o.best || 0 }; } catch (e) { /* 빈 기록 */ }

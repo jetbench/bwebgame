@@ -5,29 +5,42 @@
   var G = window.G, lastHit = 0;
   var A = window.BuggiAudio.create({ volume: 0.5, muted: G.storage.getMute(), onMute: G.storage.setMute });
   var play = A.play;   // fn(tone, noise, ...인자)
-  // 낮게 깔리는 바람·웅웅 소리 (v0.3 6단계 어두운 분위기). 공용 엔진과 따로 작은 AudioContext 하나, 음소거 따라감
-  var amb = null;
+  // 낮게 깔리는 바람·웅웅 소리 (v0.3 6단계 어두운 분위기). v0.5: 공용 엔진의 AudioContext 하나를 같이 씀 (따로 만들지 않음), 음소거 따라감
+  var amb = null, ambHeld = false;
   function ambStart() {
     if (amb || A.isMuted()) return;
-    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var ac = A.context ? A.context() : null; if (!ac) return;
     try {
-      var ac = new AC(), out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination);
+      var out = ac.createGain(), srcs = []; out.gain.value = 0; out.connect(ac.destination);
       var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; lp.connect(out);
-      [55, 55.6, 82.4].forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(); o.type = i === 2 ? 'sine' : 'sawtooth'; o.frequency.value = f; g.gain.value = i === 2 ? 0.25 : 0.12; o.connect(g); g.connect(lp); o.start(); });
+      [55, 55.6, 82.4].forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(); o.type = i === 2 ? 'sine' : 'sawtooth'; o.frequency.value = f; g.gain.value = i === 2 ? 0.25 : 0.12; o.connect(g); g.connect(lp); o.start(); srcs.push(o); });
       var len = ac.sampleRate * 2, nb = ac.createBuffer(1, len, ac.sampleRate), d = nb.getChannelData(0), last = 0;
       for (var i = 0; i < len; i++) { last = (last + (Math.random() * 2 - 1) * 0.02) / 1.02; d[i] = last * 3.5; }   // 갈색 잡음 = 바람
       var ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 400; bp.Q.value = 0.6;
-      var ng = ac.createGain(); ng.gain.value = 0.5; ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start();
-      var lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 180; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+      var ng = ac.createGain(); ng.gain.value = 0.5; ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(); srcs.push(ns);
+      var lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 180; lfo.connect(lg); lg.connect(bp.frequency); lfo.start(); srcs.push(lfo);
       // 전투 긴장: 낮은 맥박 (몬스터가 몰려오면 살짝 올라감)
       var to = ac.createOscillator(), tg = ac.createGain(), tl = ac.createOscillator(), tlg = ac.createGain(); to.type = 'sawtooth'; to.frequency.value = 41.2; tg.gain.value = 0; to.connect(tg); tg.connect(lp);
-      tl.frequency.value = 1.8; tlg.gain.value = 0; tl.connect(tlg); tlg.connect(tg.gain); to.start(); tl.start();
-      out.gain.setTargetAtTime(0.05, ac.currentTime, 2.5);
-      amb = { ac: ac, out: out, lp: lp, bp: bp, ng: ng, tg: tg, tlg: tlg, reg: -1, ten: 0 };
-      amb.tick = setInterval(ambTick, 140);
+      tl.frequency.value = 1.8; tlg.gain.value = 0; tl.connect(tlg); tlg.connect(tg.gain); to.start(); tl.start(); srcs.push(to, tl);
+      if (!ambHeld) out.gain.setTargetAtTime(0.05, ac.currentTime, 2.5);
+      amb = { ac: ac, out: out, lp: lp, bp: bp, ng: ng, tg: tg, tlg: tlg, reg: -1, ten: 0, srcs: srcs, tick: 0 };
+      if (!ambHeld) amb.tick = setInterval(ambTick, 140);
     } catch (e) { amb = null; }
   }
-  function ambStop() { if (!amb) return; clearInterval(amb.tick); try { amb.ac.close(); } catch (e) { /* 무시 */ } amb = null; }
+  function ambStop() {
+    if (!amb) return; clearInterval(amb.tick);
+    amb.srcs.forEach(function (o) { try { o.stop(); } catch (e) { /* 무시 */ } });
+    try { amb.out.disconnect(); } catch (e) { /* 무시 */ }
+    amb = null;   // 공용 AudioContext 는 닫지 않음 (효과음이 함께 씀)
+  }
+  /** 일시정지·탭 숨김: 분위기 소리를 줄이고 setInterval 을 멈춤 (다시 놀면 이어서) */
+  function ambHold(on) {
+    on = !!on; if (on === ambHeld) return; ambHeld = on;
+    if (!amb) return;
+    var t = amb.ac.currentTime;
+    if (on) { clearInterval(amb.tick); amb.tick = 0; amb.out.gain.setTargetAtTime(0, t, 0.15); }
+    else { if (!amb.tick) amb.tick = setInterval(ambTick, 140); amb.out.gain.setTargetAtTime(0.05, t, 0.8); }
+  }
   // 지역 소리: [저음 필터 Hz, 바람 대역 Hz, 바람 크기] + 지역 효과음(동굴 물방울 · 화산 불꽃 튐 · 얼음/사막 강한 바람)
   var AREG = [[220, 380, 0.5], [200, 300, 0.55], [260, 700, 0.9], [160, 260, 0.35], [240, 900, 1.1], [300, 220, 0.6], [240, 420, 0.35]];
   function ambRegion(i) {
@@ -50,7 +63,11 @@
     isMuted: A.isMuted,
     toggleMute: function () { var m = A.toggleMute(); if (m) ambStop(); else if (G.CONFIG.mood && G.CONFIG.mood.on) ambStart(); return m; },
     ambOn: function () { return !!amb; },
-    ambRegion: ambRegion, ambTension: ambTension,
+    ambRegion: ambRegion, ambTension: ambTension, ambHold: ambHold, ambTicking: function () { return !!(amb && amb.tick); },
+    /** 처치음 아래 낮은 한 겹 (뼈 = 부서지는 소리). 높낮이 ±15% 무작위 */
+    killLow: play(function (tone, noise, bone) { var k = 0.85 + Math.random() * 0.3;
+      if (bone) { noise(0.05, 0.16, 1800 * k, 2.2); noise(0.09, 0.1, 900 * k, 1.6, 0.03); tone('square', 150 * k, 60 * k, 0.07, 0.05); tone('sine', 72 * k, 40 * k, 0.16, 0.12); }
+      else { tone('sine', 68 * k, 34 * k, 0.24, 0.16); noise(0.12, 0.08, 220 * k, 0.9); } }),
     swing: play(function (tone, noise) { noise(0.09, 0.18, 2400, 1.2); }),
     shoot: play(function (tone, noise, mage) { if (mage) tone('sine', 660, 990, 0.12, 0.08); else noise(0.06, 0.12, 4200, 2); }),
     hit: play(function (tone, noise, crit) { var t = Date.now(); if (t - lastHit < 50) return; lastHit = t; tone('square', crit ? 420 : 300, 120, 0.07, crit ? 0.07 : 0.045); tone('sine', crit ? 130 : 105, 42, crit ? 0.16 : 0.11, crit ? 0.16 : 0.11); noise(0.05, crit ? 0.12 : 0.07, 700, 1); }),   // 묵직한 저음 퉁
@@ -74,6 +91,9 @@
     boomLow: play(function (tone, noise, n) { var k = Math.min(1, (n || 1) / 6); noise(0.5 + k * 0.3, 0.2 + k * 0.12, 320, 0.7); tone('sine', 70, 30, 0.6, 0.22 + k * 0.08); tone('sawtooth', 55, 32, 0.4, 0.05); }),
     screech: play(function (tone, noise) { tone('sawtooth', 880, 420, 0.22, 0.025); tone('sawtooth', 660, 300, 0.26, 0.02, 0.05); noise(0.15, 0.04, 1800, 2); }),
     elite: play(function (tone, noise) { tone('sawtooth', 73.4, 69.3, 0.9, 0.09); tone('sawtooth', 103.8, 98, 0.9, 0.06, 0.1); noise(0.6, 0.06, 600, 1.2); }),
+    drop1: play(function (tone) { tone('triangle', 1180, 1180, 0.07, 0.035); tone('sine', 1770, 1770, 0.09, 0.02, 0.04); }),   // 희귀: 작고 맑은 '틱'
+    drop2: play(function (tone, noise) { [659.3, 987.8, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.32, 0.055, i * 0.06); }); noise(0.2, 0.025, 6000, 3, 0.05); }),   // 영웅: 차가운 종 세 번
+    dropLegend: play(function (tone, noise) { tone('sine', 65.4, 49, 1.4, 0.2); tone('sawtooth', 130.8, 98, 0.9, 0.04); [523.3, 784, 1046.5, 1568].forEach(function (f, i) { tone('triangle', f, f * 1.01, 0.9, 0.05, 0.12 + i * 0.09); }); noise(0.9, 0.05, 5200, 2, 0.1); }),   // 전설: 깊은 울림 + 올라가는 종소리
     legend: play(function (tone, noise) { [392, 587.3, 784, 1174.7].forEach(function (f, i) { tone('triangle', f, f, 0.6, 0.06, i * 0.07); }); tone('sine', 98, 98, 0.9, 0.12); }),
     blink: play(function (tone, noise) { tone('sine', 1300, 300, 0.12, 0.06); noise(0.08, 0.06, 3000, 2); }),
     dead: play(function (tone, noise) { [392, 330, 262, 196].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.08, i * 0.15); }); })

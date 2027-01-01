@@ -25,7 +25,7 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'core.js'), 'utf8'), ctx, { file
 var K = G.core, WD = K.worldData(), TS = C.world.tile;
 var N = parseInt(argv[0], 10) || 3;
 function opt(k, d) { var i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }
-var TRACE2 = argv.indexOf('--trace2') >= 0, TRACE = argv.indexOf('--trace') >= 0, MIN = +opt('--min', 100), JSON_OUT = opt('--json', null), DT = C.step, ONLY = opt('--only', null);
+var HTRACE = argv.indexOf('--htrace') >= 0, TRACE2 = argv.indexOf('--trace2') >= 0, TRACE = argv.indexOf('--trace') >= 0, MIN = +opt('--min', 100), JSON_OUT = opt('--json', null), DT = C.step, ONLY = opt('--only', null);
 
 function mkRng(seed) { var s = seed | 0; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -93,9 +93,11 @@ function botInput0(S, W, r, B) {
     }
   }
   var near = K.nearestMob(W, p.x, p.y, 1e9), fight = near && K.dist(p.x, p.y, near.x, near.y) < 120 && (near.aggro || near.boss);
+  // v0.5 사람처럼: 자동 다가가기가 「못 닿는다」(물·나무 너머)고 건너뛴 몬스터는 서서 맞지 말고 20초 동안 다른 사냥감으로
+  if (near && p.skipT > 0 && p.skip && p.skip.indexOf(near) >= 0 && !near.boss) { B.ign = B.ign || {}; B.ign[near.id] = W.t + 20; fight = false; }
   // 12초 싸워도 하나도 못 잡으면(물 건너 원거리 몬스터 등) 8초 동안 그냥 걸어감
   // (대장과 싸울 땐 오래 걸려도 계속)
-  if (fight && B.noFight <= 0 && !near.boss) { B.fightT += DT; if (S.stats.kills !== B.k0) { B.k0 = S.stats.kills; B.fightT = 0; } if (B.fightT > 12) { B.noFight = 8; B.fightT = 0; B.wander = null; } } else B.fightT = 0;
+  if (fight && B.noFight <= 0 && !near.boss) { B.fightT += DT; if (S.stats.kills !== B.k0) { B.k0 = S.stats.kills; B.fightT = 0; } if (B.fightT > 12) { B.noFight = 8; B.fightT = 0; B.wander = null; B.ign = B.ign || {}; B.ign[near.id] = W.t + 30; } } else B.fightT = 0;   // v0.5: 못 닿는 그 몬스터는 30초 동안 사냥감에서 뺌 (나무 너머 나방을 3분씩 붙잡지 않게)
   if (B.noFight > 0) { B.noFight -= DT; fight = false; }
   var here = K.regionAt(p.x, p.y), tr = targetRegion(S);
   // 갈 곳 정하기
@@ -109,7 +111,7 @@ function botInput0(S, W, r, B) {
   } else if (!fight) {
     // 사냥: 가까운 몬스터 (지역 안 450) → 없으면 지역 안 아무 데로
     var prey = null, pd2 = 450;
-    W.mobs.forEach(function (o) { if (o.region === tr || o.boss) { var dd = K.dist(p.x, p.y, o.x, o.y); if (dd < pd2) { pd2 = dd; prey = o; } } });
+    W.mobs.forEach(function (o) { if ((o.region === tr || o.boss) && !(B.ign && B.ign[o.id] > W.t)) { var dd = K.dist(p.x, p.y, o.x, o.y); if (dd < pd2) { pd2 = dd; prey = o; } } });
     near = prey;
     if (near) {
       var d = K.dist(p.x, p.y, near.x, near.y);
@@ -142,16 +144,19 @@ function botInput0(S, W, r, B) {
   }
   if (S.cls === 'mage' && p.mp < st.mp * 0.2 && S.pots.mp > 0) inp.pot = 'mp';
   // 한 방: 둘레에 몬스터 3마리 이상이면 / 이동기: 체력 45% 아래에서 몬스터가 붙으면
-  if (p.ultCd <= 0) { var nU = 0, U = C.ult[S.cls]; W.mobs.forEach(function (o) { if (o.hp > 0 && K.dist(o.x, o.y, p.x, p.y) < U.r * 0.8) nU++; }); if (nU >= 3 || W.boss.state === 'alive' && K.nearestMob(W, p.x, p.y, 120)) inp.ult = true; }
+  // (v0.5 매복 무리: 안내대로 「다 모였을 때」 — 8마리 이상 붙거나 체력 50% 밑이면)
+  if (p.ultCd <= 0) { var nU = 0, nH = 0, U = C.ult[S.cls]; W.mobs.forEach(function (o) { if (o.hp > 0 && K.dist(o.x, o.y, p.x, p.y) < U.r * 0.8) { nU++; if (o.hook === 1) nH++; } }); var hookOn = W.mobs.some(function (o) { return o.hook === 1 && o.hp > 0 && K.dist(o.x, o.y, p.x, p.y) < 420; });
+    if (hookOn ? nH >= 8 || p.hp < st.hp * 0.5 : nU >= 3 || W.boss.state === 'alive' && K.nearestMob(W, p.x, p.y, 120)) inp.ult = true; }
   if (p.dgCd <= 0 && p.hp < st.hp * 0.45 && K.nearestMob(W, p.x, p.y, 50)) { inp.dodge = true; var c0 = K.nearestMob(W, p.x, p.y, 50); inp.mx = p.x - c0.x; inp.my = p.y - c0.y; var l0 = Math.sqrt(inp.mx * inp.mx + inp.my * inp.my) || 1; inp.mx /= l0; inp.my /= l0; }
   return inp;
 }
 
 var roundTrips = 0, roundTripFail = 0;
-function runChar(cls, seed) {
-  var r = mkRng(seed * 7919 + 17), S = K.newChar(cls, 0), t = 0, out = { cls: cls, seed: seed, lvAt: {}, regionAt: {}, deaths: 0, bossSeen: 0, bossKills: 0, bossByType: {}, enh: [], walkSec: 0 };
+function runChar(cls, seed, minOv) {
+  var MINr = minOv || MIN;
+  var r = mkRng(seed * 7919 + 17), S = K.newChar(cls, 0), t = 0, out = { cls: cls, seed: seed, lvAt: {}, regionAt: {}, deaths: 0, bossSeen: 0, bossKills: 0, bossByType: {}, enh: [], walkSec: 0, hookAt: null, hookMeet: null, hookMulti: 0, hookElite: null, rareAt: null };
   var W = K.newWorld(S, seed * 131), B = { lx: 0, ly: 0, stuck: 0, unstick: 0, shopT: 0, fightT: 0, noFight: 0, k0: 0 }, lastBoss = null;
-  for (var s = 0; t < MIN * 60; s++) {
+  for (var s = 0; t < MINr * 60; s++) {
     var pend = K.pendingPick(S);
     if (pend >= 0) K.choose(S, K.pickOptions(S, pend)[r() < 0.5 ? 0 : 1]);
     // 쉼터 가기: 물약 3개 아래거나 6분마다 (보스와 싸우는 중이 아니면)
@@ -160,10 +165,12 @@ function runChar(cls, seed) {
     K.step(S, W, DT, botInput(S, W, r, B));
     t += DT;
     if (B.atCamp) { town(S, r); B.atCamp = false; B.shopping = false; B.shopT = 0; }
-    var kStep = 0;
+    var kStep = 0, hkStep = 0;
     for (var e = 0; e < W.ev.length; e++) {
       var ev = W.ev[e];
-      if (ev.k === 'kill') { kStep++; if (ev.elite) out.elites = (out.elites || 0) + 1; }
+      if (ev.k === 'kill') { kStep++; if (ev.elite) out.elites = (out.elites || 0) + 1; if (ev.hook) hkStep++; if (ev.hook === 2 && out.hookElite == null) out.hookElite = +t.toFixed(1); }
+      if (ev.k === 'hook' && out.hookAt == null) out.hookAt = +t.toFixed(1);
+      if (ev.k === 'loot' && ev.it.grade >= 2 && out.rareAt == null) out.rareAt = +t.toFixed(1);
       if (ev.k === 'lvup' && !out.lvAt[ev.lv]) out.lvAt[ev.lv] = +(t / 60).toFixed(1);
       if (ev.k === 'region' && ev.r < 6 && S.lv >= C.regions[ev.r].lv[0] && out.regionAt[C.regions[ev.r].id] == null) out.regionAt[C.regions[ev.r].id] = +(t / 60).toFixed(1);   // 권장 레벨이 되고 처음 들어선 때
       if (ev.k === 'boss') { out.bossSeen++; lastBoss = ev.type; out.bossByType[ev.type] = out.bossByType[ev.type] || { seen: 0, kill: 0 }; out.bossByType[ev.type].seen++; }
@@ -181,7 +188,10 @@ function runChar(cls, seed) {
       else { roundTrips++; S = S2; W.p.x = S.pos.x; W.p.y = S.pos.y; }
     }
     if (kStep > (out.maxMulti || 0)) out.maxMulti = kStep;
-    if (TRACE2 && t > 1500 && t < 1560 && s % 60 === 0) { var nm = K.nearestMob(W, W.p.x, W.p.y, 1e9); console.log(' .', t.toFixed(0), Math.round(W.p.x), Math.round(W.p.y), 'near', nm && nm.type, nm && Math.round(K.dist(nm.x, nm.y, W.p.x, W.p.y)), nm && nm.st, nm && Math.round(nm.x), nm && Math.round(nm.y), 'wander', JSON.stringify(B.wander), 'stuck', B.stuck, B.unstick, 'tile', WD.T[K.tileI(nm.x, nm.y)], 'safe', WD.SAFE[K.tileI(nm.x, nm.y)]); }
+    if (hkStep > out.hookMulti) out.hookMulti = hkStep;
+    if (HTRACE && out.hookAt != null && t < out.hookAt + 14 && s % 6 === 0) { var hm2 = W.mobs.filter(function (o) { return o.hook && o.hp > 0; }); console.log(' h', t.toFixed(1), 'hp', Math.round(W.p.hp), 'ult', W.p.ultCd.toFixed(1), 'n', hm2.length, 'd', hm2.map(function (o) { return Math.round(K.dist(o.x, o.y, W.p.x, W.p.y)) + o.st[0]; }).join(' '), 'kill', hkStep); }
+    if (out.hookAt != null && out.hookMeet == null && (hkStep || W.ev.some(function (q) { return q.k === 'hit' && q.id && (K.mobById(W, q.id) || {}).hook; }) || W.mobs.some(function (o) { return o.hook && o.hp > 0 && K.dist(o.x, o.y, W.p.x, W.p.y) < 120; }))) out.hookMeet = +t.toFixed(1);   // 조우 = 그 무리를 처음 때리거나 120 안으로 붙음
+    if (TRACE2 && t > +opt('--t2', 1500) && t < +opt('--t2', 1500) + 60 && s % 60 === 0) { var nm = K.nearestMob(W, W.p.x, W.p.y, 1e9); console.log(' .', t.toFixed(0), Math.round(W.p.x), Math.round(W.p.y), 'near', nm && nm.type, nm && Math.round(K.dist(nm.x, nm.y, W.p.x, W.p.y)), nm && nm.st, nm && Math.round(nm.x), nm && Math.round(nm.y), 'wander', JSON.stringify(B.wander), 'stuck', B.stuck, B.unstick, 'tile', WD.T[K.tileI(nm.x, nm.y)], 'safe', WD.SAFE[K.tileI(nm.x, nm.y)]); }
     if (TRACE && s % (30 * 60) === 0) console.log('t', (t / 60).toFixed(0), 'lv', S.lv, 'reg', K.regionAt(W.p.x, W.p.y), 'pos', Math.round(W.p.x / TS), Math.round(W.p.y / TS), 'mobs', W.mobs.length, 'kills', S.stats.kills, 'goal', JSON.stringify(B.goal), 'shop', !!B.shopping, 'hp', Math.round(W.p.hp), 'pots', S.pots.hp, 'gold', S.gold);
   }
   void lastBoss;
@@ -403,6 +413,21 @@ if (argv.indexOf('--first10') >= 0) {
   var bc = Object.keys(f10).map(function (c) { return f10[c].bossWinPerTry; });
   console.log('초원 대장 도전당 클리어 직업 격차', Math.max.apply(null, bc) - Math.min.apply(null, bc), 'pp');
   if (JSON_OUT) { fs.mkdirSync(path.dirname(path.resolve(JSON_OUT)), { recursive: true }); fs.writeFileSync(JSON_OUT, JSON.stringify({ version: C.version, first10: f10 }, null, 1)); }
+  process.exit(0);
+}
+// --hook [시드 수=20]: v0.5 첫 90초 훅. 새 캐릭터 5분: 매복 무리 조우(90초 안) · 그 무리 한 걸음에 8마리+ · 5분 안 영웅(노랑) 이상 줍기
+if (argv.indexOf('--hook') >= 0) {
+  var NH = parseInt(opt('--hook', '20'), 10) || 20, hres = {}; var HSEED = opt('--hseed', null);
+  (ONLY ? [ONLY] : ['knight', 'mage', 'fairy']).forEach(function (cls) {
+    var rs = []; for (var i = 0; i < NH; i++) { if (HSEED && 1000 + i !== +HSEED) continue; rs.push(runChar(cls, 1000 + i, 5)); }
+    var pc = function (f) { return Math.round(rs.filter(f).length / rs.length * 100); };
+    hres[cls] = { n: NH, meet90: pc(function (x) { return x.hookMeet != null && x.hookMeet <= 90; }), multi8: pc(function (x) { return x.hookMulti >= 8; }), rare5: pc(function (x) { return x.rareAt != null && x.rareAt <= 300; }),
+      hookAtMed: med(rs.map(function (x) { return x.hookAt; })), meetMed: med(rs.map(function (x) { return x.hookMeet; })), meetMax: Math.max.apply(null, rs.map(function (x) { return x.hookMeet == null ? 999 : x.hookMeet; })),
+      multiMin: Math.min.apply(null, rs.map(function (x) { return x.hookMulti; })), multiMed: med(rs.map(function (x) { return x.hookMulti; })), eliteMed: med(rs.map(function (x) { return x.hookElite; })), rareMed: med(rs.map(function (x) { return x.rareAt; })), deaths: rs.reduce(function (a, x) { return a + x.deaths; }, 0) };
+    hres[cls].miss = rs.filter(function (x) { return !(x.hookMeet != null && x.hookMeet <= 90) || x.hookMulti < 8 || !(x.rareAt != null && x.rareAt <= 300); }).map(function (x) { return { seed: x.seed, meet: x.hookMeet, multi: x.hookMulti, rare: x.rareAt, elite: x.hookElite }; });
+    console.log(C.classes[cls].name, JSON.stringify(hres[cls]));
+  });
+  if (JSON_OUT) { fs.mkdirSync(path.dirname(path.resolve(JSON_OUT)), { recursive: true }); fs.writeFileSync(JSON_OUT, JSON.stringify({ version: C.version, hook: hres }, null, 1)); }
   process.exit(0);
 }
 var classes = ONLY ? [ONLY] : ['knight', 'mage', 'fairy'], all = {};

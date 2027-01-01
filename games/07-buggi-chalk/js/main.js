@@ -174,7 +174,10 @@
   }
 
   function onKey(e) {
+    var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     var k = e.key;
+    if (/^Key[A-Z]$/.test(e.code || '')) k = e.code.charAt(3).toLowerCase();   // 한/영 한글 상태여도 Z·T·M·P 동작 (물리 키 기준)
+    else if (/^Digit[0-9]$/.test(e.code || '')) k = e.code.charAt(5);
     if (k === 'm' || k === 'M') { A.toggleMute(); return; }
     if (S.screen !== 'play') { if (k === 'Enter' || k === ' ') start(true); return; }
     if (S.result) { if (k === 'Enter') restart(); return; }

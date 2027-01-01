@@ -325,13 +325,15 @@
       g.fillStyle = gr; g.beginPath(); g.arc(bx, by, br, 0, Math.PI * 2); g.fill();
     }
     // 3) 길·마을·쉼터 바닥
+    var roadC = {};
     for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++) {
       i = at(tx, ty); if (i < 0) continue;
       var t = T[i], cxp = (tx + 0.5) * TS, cyp = (ty + 0.5) * TS;
-      if (t === 1) { g.fillStyle = ROAD[regId(R[i])] || ROAD.meadow; g.beginPath(); g.arc(cxp, cyp, TS * 0.62, 0, Math.PI * 2); g.fill(); }
+      if (t === 1) { var rc = ROAD[regId(R[i])] || ROAD.meadow; (roadC[rc] = roadC[rc] || []).push(cxp, cyp); }   // v0.5 길: 한 경로로 모아 옅게 (솜구름 테두리가 어둠과 겹쳐 지저분하지 않게)   // v0.5 길: 한 경로로 모아 옅게 (솜구름 테두리가 어둠과 겹쳐 지저분하지 않게)
       else if (t === 2) { g.fillStyle = '#E8D6A8'; g.fillRect(tx * TS - 1, ty * TS - 1, TS + 2, TS + 2); }
       else if (t === 4) { g.fillStyle = '#E2C994'; g.beginPath(); g.arc(cxp, cyp, TS * 0.8, 0, Math.PI * 2); g.fill(); }
     }
+    for (var rk in roadC) { var rl = roadC[rk]; g.fillStyle = rk; g.globalAlpha = 0.55; g.beginPath(); for (var ri2 = 0; ri2 < rl.length; ri2 += 2) { g.moveTo(rl[ri2] + TS * 0.62, rl[ri2 + 1]); g.arc(rl[ri2], rl[ri2 + 1], TS * 0.62, 0, Math.PI * 2); } g.fill(); g.globalAlpha = 1; }
     // 마을 돌길 무늬
     g.lineWidth = 1.2; g.strokeStyle = 'rgba(43,33,24,.22)';
     for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++) {

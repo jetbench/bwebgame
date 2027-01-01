@@ -97,7 +97,7 @@
       scrolls: { home: C.startScrolls.home, tele: C.startScrolls.tele, morph: C.startScrolls.morph, cap: C.startScrolls.cap }, buff: { haste: 0, brave: 0, morph: 0 }, morphType: null, lastKill: null, autoAt: C.autoPotAt, autoPick: true,
       gear: { w: null, a: null, helm: null, cape: null, glove: null, boots: null, off: null, ringL: null, ringR: null, neck: null }, bag: [], stash: [], codex: {}, docs: [], rp: 0, picks: [], equip: [null, null, null, null], vars: {}, autoPot: true, seq: 0, pos: null, seen: 0, fog: '',
       stats: { kills: 0, bossKills: 0, bossSeen: 0, deaths: 0, playSec: 0, bestEnh: 0, enhTries: 0, dry: 0, opened: 0, dgTry: 0, dgClear: 0, chBest: 0, contained: 0, capTry: 0, capFail: 0 },   // dry: 재료 없이 잡은 수 (8 이면 다음은 꼭 재료), opened: 대장을 잡아 밝힌 다음 지역 입구 (비트)
-      alert: 1, sigils: 0, hideCommon: false,   // v0.4 격리 경보 단계 · 인장석 · 흔한 장비 숨김
+      alert: 1, sigils: 0, hideCommon: false, hook: 0,   // v0.4 격리 경보 단계 · 인장석 · 흔한 장비 숨김 · v0.5 첫 훅 (0 아직 · 1 나타남 · 2 끝)
       lastSeen: now || 0, created: now || 0
     };
     S.gear.w = newItem(S, 'w', 0, 0);
@@ -154,7 +154,7 @@
     S.seen = o.seen | 0; S.fog = typeof o.fog === 'string' ? o.fog : '';
     var st = o.stats || {};
     for (var k in S.stats) S.stats[k] = Math.max(0, +st[k] || 0);
-    S.sigils = clamp(o.sigils | 0, 0, 99999); S.hideCommon = o.hideCommon === true; S.alert = clamp(o.alert | 0 || 1, 1, alertMax(S));
+    S.sigils = clamp(o.sigils | 0, 0, 99999); S.hideCommon = o.hideCommon === true; S.alert = clamp(o.alert | 0 || 1, 1, alertMax(S)); S.hook = o.hook === 0 || o.hook === 1 ? o.hook : 2;   // 옛 저장 = 훅 끝난 것으로
     S.lastSeen = +o.lastSeen || 0;
     return S;
   }
@@ -246,7 +246,7 @@
   function perksOf(S) { var o = {}, LO = G.LORE; if (!LO || !S.codex) return o; LO.entities.forEach(function (e) { if (S.codex[e.code] > 0) o[e.perk.k] = (o[e.perk.k] || 0) + e.perk.v; }); return o; }
   function rankOf(S) { var LO = G.LORE, r = 0; if (!LO) return { i: 0, name: '' }; LO.ranks.forEach(function (q, i) { if ((S.rp || 0) >= q.at) r = i; }); return { i: r, name: LO.ranks[r].name, next: LO.ranks[r + 1] ? LO.ranks[r + 1].at : null }; }
   function entOf(o) { var LO = G.LORE; return LO && LO.byType[o.type] || null; }
-  function canCap(W, o) { var e = entOf(o); return !!e && W.capOn !== false && (e.boss ? o.boss : (o.elite && !o.child)) && !(W.arena && W.arena.id === o.id); }
+  function canCap(W, o) { var e = entOf(o); return !!e && !o.hook && W.capOn !== false && (e.boss ? o.boss : (o.elite && !o.child)) && !(W.arena && W.arena.id === o.id); }
   function capChance(S, o) { var CP = C.capture; return Math.min(CP.maxP, CP.base - (o.boss ? CP.bossPen : 0) + rankOf(S).i * CP.rankP); }
   function giveDoc(S, W, region) {
     var LO = G.LORE; if (!LO) return null;
@@ -542,6 +542,7 @@
       chunks: {}, ckT: 0, reg: -2, bossT: C.regions.map(function () { return C.boss.first; }), boss: { state: 'wait', id: 0, region: -1, t: 0 },
       arena: null, fog: fogLoad(S.fog), fogDirty: true, fogT: 0
     };
+    if (S.hook === 1) S.hook = 0;   // 무리가 나온 뒤 새로고침 → 다시 나옴 (첫 정예 보상을 잃지 않게)
     reveal(W, px, py);
     return W;
   }
@@ -590,6 +591,31 @@
     if (tr.indexOf('fire') >= 0) m.fT = 0;
     m.ename = tr.map(function (k) { return TR[k].name; }).join(' ') + ' ' + MD(type).name;
     return m;
+  }
+  // ---------- v0.5 첫 90초 훅: 매복 무리 (정예 1 + 졸개 H.n) 가 버기를 둥글게 에워싸고 한꺼번에 몰려옴 → 한 방(T)으로 쓸어버리는 순간 ----------
+  function hookCheck(S, W) {
+    var H = C.hook, p = W.p; if (!H || p.dead > 0 || W.t < H.at || S.lv > H.maxLv) return;
+    var ti = tileI(p.x, p.y); if (ti < 0 || WD.R[ti] !== 0 || SAFE[ti]) return;
+    if (W.t < H.late && nearestCamp(p.x, p.y).d < H.campD) return;   // 쉼터 바로 앞은 피함 (늦어지면 그냥)
+    S.hook = 1; W.hookQ = { t: H.warn }; p.ultCd = 0;   // 땅이 갈라지는 예고 (H.warn 초) → 둘레에서 한꺼번에 솟아오름. 한 방(T)이 차오름
+    W.ev.push({ k: 'hookWarn', x: p.x, y: p.y, t: H.warn });
+  }
+  function spawnHook(S, W) {
+    var H = C.hook, p = W.p, pk = W.pkN++, pts = [], ids = [], a0 = rng(W) * Math.PI * 2, fd = MD(H.fodder);
+    function spot(a, r0) { var rs = [r0, r0 - 30, r0 + 30, r0 - 55, r0 + 50, r0 - 75]; for (var j = 0; j < rs.length; j++) { var x = p.x + Math.cos(a) * rs[j], y = p.y + Math.sin(a) * rs[j]; var ti = tileI(x, y); if (ti >= 0 && !blockedAt(x, y, true) && WD.R[ti] === 0) return { x: x, y: y }; } return null; }
+    for (var k = 0; k < H.n + 16 && ids.length < H.n; k++) {   // 막힌 자리(물·나무)는 건너뛰고 사이 각도로 (최대 H.n)
+      var a = a0 + (k < H.n ? k / H.n : (k - H.n + 0.5) / 16) * Math.PI * 2 + (rng(W) - 0.5) * 0.2, q = spot(a, H.r);
+      if (!q) continue;
+      var m = spawnMob(W, H.fodder, q.x, q.y, { hp: H.hp, atk: H.atk, spd: H.spd / fd.spd });
+      m.ck = -1; m.pk = pk; m.aggro = true; m.st = 'chase'; m.hook = 1; m.region = 0; m.calm = 0; ids.push(m.id); pts.push([q.x, q.y]);
+    }
+    var qe = null; for (var e2 = 0; e2 < 8 && !qe; e2++) qe = spot(a0 + Math.PI / H.n + e2 * 0.8, H.er);
+    if (!qe) qe = { x: p.x + 1, y: p.y + 1 };
+    var el = makeElite(W, H.elite, qe.x, qe.y, H.trait || [], 0);
+    el.ck = -1; el.pk = pk; el.aggro = true; el.st = 'chase'; el.hook = 2; el.region = 0; el.ename = H.name + ' ' + MD(H.elite).name;
+    S.hook = 1; p.ultCd = 0;
+    W.hookPk = pk; W.hookT = W.t;
+    W.ev.push({ k: 'hook', x: p.x, y: p.y, pts: pts, ex: qe.x, ey: qe.y, n: ids.length, eid: el.id });
   }
   function hasTr(o, k) { return !!(o.tr && o.tr.indexOf(k) >= 0); }
   function packSize(W) { var P = C.feel.pack, k = W.al ? W.al.pack : 1; return Math.round((P[0] + Math.floor(rng(W) * (P[1] - P[0] + 1))) * Math.sqrt(k)); }
@@ -647,7 +673,7 @@
       if (o.elite) kb *= 0.4;
       o.kx = (o.kx || 0) + kx / kl * kb * 12; o.ky = (o.ky || 0) + ky / kl * kb * 12;
     }
-    W.ev.push({ k: 'hit', x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big });
+    W.ev.push({ k: 'hit', id: o.id, x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big });
     if (opt.stun) o.stun = Math.max(o.stun, o.boss ? opt.stun * 0.4 : opt.stun);
     if (opt.slow) { o.slow = opt.slow; o.slowT = opt.slowDur; }
     if (!(o.subT > 0) && o.hp <= o.max * C.capture.at && canCap(W, o)) subdue(S, W, o);   // 정예·대장: 체력이 바닥나면 무력화 (격리 기회)
@@ -687,6 +713,10 @@
         if (S.hideCommon && gr === 0 && !d.boss) { gd += sellPrice(gear); gear = null; }   // 줍기 거르기: 흔한 것은 바로 골드로
         else dropAt(W, o, gear, d.boss ? 1 : 0);   // 땅에 떨어짐 (빛기둥) → 줍기
       }
+      if (o.hook === 2) {   // v0.5 첫 정예: 영웅(노랑) 이상 확정 — 소리·빛기둥 신호를 처음 보는 순간
+        var HS2 = Object.keys(C.gear.dropSlot), hsl = rng(W) < 0.5 ? 'w' : HS2[pickW(rng(W), HS2.map(function (k) { return C.gear.dropSlot[k]; }))];
+        dropAt(W, o, newItem(S, hsl, tier, pickW(rng(W), C.hook.grade), function () { return rng(W); }), 1); S.hook = 2;
+      }
       // 정예·대장: 전리품 분수 (몇 개가 튀어 올라 흩어짐)
       var extra = o.elite ? C.feel.eliteDrops : d.boss ? 2 : 0;
       for (var xi = 0; xi < extra; xi++) {
@@ -720,7 +750,7 @@
       if (dep < maxD) { W.chainQ = W.chainQ || []; if (W.chainQ.length < CB.maxQ) W.chainQ.push({ x: o.x, y: o.y, t: CB.delay, dmg: o.max * CB.hpPct * (o.boss ? 0.2 : 1) + W.p.atkNow * CB.atkMul, d: dep + 1, r: CB.r * (1 + (W.p.boomR || 0)) * (o.elite || o.boss ? 1.4 : 1) }); }
     }
     S.gold += gd; S.mats += mats; if (!o.child) S.stats.kills++; if (!o.boss && !arena) S.lastKill = o.type;
-    W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, cont: !!o.cont, kx: o.kx || 0, ky: o.ky || 0 });
+    W.ev.push({ k: 'kill', x: o.x, y: o.y, type: o.type, exp: ex, gold: gd, mats: mats, gear: gear, boss: o.boss, elite: !!o.elite, cont: !!o.cont, kx: o.kx || 0, ky: o.ky || 0, hook: o.hook || 0 });
     if (arena) arenaEnd(S, W, true);
     else if (o.dgBoss) { S.stats.bossKills++; W.ev.push({ k: 'bossDown', type: o.type, dg: true }); }
     else if (o.boss) { S.stats.bossKills++; if (!o.cont && rng(W) < 0.4) giveDoc(S, W, W.boss.region); W.boss.state = 'wait'; W.bossT[W.boss.region] = C.boss.every; W.ev.push({ k: 'bossDown', type: o.type });
@@ -1026,7 +1056,7 @@
     var atk = st.atk * (p.roar > 0 ? p.roarBuff || C.skills.roar.buff : 1), F = C.feel;
     W.ev.push({ k: 'ult', cls: S.cls, x: p.x, y: p.y, r: U.r });
     if (S.cls === 'knight') { var n = 0; mobsIn(W, p.x, p.y, U.r).forEach(function (o) { hitMob(S, W, o, atk * U.mult, { kb: F.kbUlt, stun: U.stun, big: true }); n++; }); }
-    else if (S.cls === 'mage') { var tg = nearestMob(W, p.x, p.y, 200), x = tg ? (tg.x + p.x) / 2 : p.x, y = tg ? (tg.y + p.y) / 2 : p.y; W.zones.push({ k: 'ult', x: x, y: y, r: U.r, t: U.delay, t0: U.delay, dmg: atk * U.mult, n: 1, every: 0, tick: U.delay }); }
+    else if (S.cls === 'mage') { var tg = nearestMob(W, p.x, p.y, 200), x = tg ? (tg.x + p.x) / 2 : p.x, y = tg ? (tg.y + p.y) / 2 : p.y; if (tg && U.self !== false && mobsIn(W, p.x, p.y, U.r * 0.8).length >= mobsIn(W, x, y, U.r * 0.8).length) { x = p.x; y = p.y; }   /* v0.5 둘러싸였으면 내 자리에 */ W.zones.push({ k: 'ult', x: x, y: y, r: U.r, t: U.delay, t0: U.delay, dmg: atk * U.mult, n: 1, every: 0, tick: U.delay }); }
     else W.zones.push({ k: 'ult', x: p.x, y: p.y, r: U.r, t: 9, t0: U.every * U.waves, dmg: atk * U.mult, n: U.waves, every: U.every, tick: 0.05, follow: true });
     return true;
   }
@@ -1184,6 +1214,8 @@
     if (!W.dg) { W.fogT -= dt; if (W.fogT <= 0) { W.fogT = 0.25; reveal(W, p.x, p.y); } }
     // 청크 (0.5초마다)
     if (!W.dg) { W.ckT -= dt; if (W.ckT <= 0) { W.ckT = 0.5; updateChunks(W, 0.5); } }
+    if (W.hookQ) { W.hookQ.t -= dt; if (W.hookQ.t <= 0) { W.hookQ = null; if (!W.dg && p.dead <= 0) spawnHook(S, W); else S.hook = 0; } }
+    else if (S.hook === 0 && !W.dg && !W.arena) hookCheck(S, W);   // v0.5 첫 90초 훅: 새 캐릭터는 들판에서 정예 1 + 졸개 12 에게 포위됨 (확정)
 
     // 정령
     for (i = W.spirits.length - 1; i >= 0; i--) {
@@ -1256,7 +1288,7 @@
           if (Math.abs(o.x - ox0) + Math.abs(o.y - oy0) < ms * dt * 0.3) { o.stk = (o.stk || 0) + dt; if (o.stk > 1.5 && !o.boss && !d.shot) { o.st = 'idle'; o.aggro = false; o.t = 0; o.stk = 0; o.calm = 4; } } else o.stk = 0;
         }
         else { o.st = 'wind'; o.t = d.wind; }
-        if (!o.boss && pd > 420) { o.st = 'idle'; o.aggro = false; o.t = 0; }
+        if (!o.boss && pd > (o.hook === 2 ? 1200 : 420)) { o.st = 'idle'; o.aggro = false; o.t = 0; }   // 첫 훅 정예는 멀리까지 쫓아옴 (확정 보상을 놓치지 않게)
       } else if (o.st === 'wind') {
         o.t -= dt;
         if (o.t <= 0) {
@@ -1597,6 +1629,6 @@
     perksOf: perksOf, rankOf: rankOf, entOf: entOf, canCap: canCap, capChance: capChance, startCapture: startCapture, contain: contain, escapeMob: escapeMob, subdue: subdue, giveDoc: giveDoc,
     equip: equip, bagFull: bagFull, bagMove: bagMove, equipTo: equipTo, unequipTo: unequipTo, swapRings: swapRings, stashPut: stashPut, stashTake: stashTake, stashMove: stashMove, dropItem: dropItem, sellBB: sellBB, buyBack: buyBack, salvageOf: salvageOf, bulk: bulk, sortBag: sortBag, toggleLock: toggleLock, upgradeGain: upgradeGain, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance, alertMax: alertMax, setAlert: setAlert, reroll: reroll,
     bestRegion: bestRegion, addExp: addExp, offline: offline,
-    newWorld: newWorld, step: step, hitMob: hitMob, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist
+    newWorld: newWorld, step: step, hitMob: hitMob, mobById: mobById, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist
   };
 })(typeof window !== 'undefined' ? window : globalThis);

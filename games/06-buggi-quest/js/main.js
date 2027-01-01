@@ -7,7 +7,8 @@
   var cv = $('game'), ui = $('ui'), hudL = $('hudL'), U = { scale: 1, ox: 0, oy: 0 };
   var S = null, W = null, mode = 'title', modalOpen = false, modalKind = '', acc = 0, last = 0, saveT = 0;
   var killN = 0, curGoal = null, qScroll = null, qUlt = false, qDodge = false, combo = { n: 0, t: 0, best: 0 }, atkRef = 10, hitStop = 0, V = { scale: 1, ox: 0, oy: 0, dpr: 1 }, joy = null, keys = {}, clickTo = null, qSkill = -1, qPot = null, toastT = {}, pickDue = 0, helpT = 0;
-  G.state = { shake: ST.getShake() };
+  G.state = { shake: ST.getShake(), dark: ST.getDark() };
+  var DARK_N = { on: '어둠: 보통', weak: '어둠: 약하게', off: '어둠: 끄기' };
   var ESC = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' };
   function esc(s) { return String(s).replace(/[<>&"]/g, function (c) { return ESC[c]; }); }
 
@@ -116,7 +117,7 @@
     $('bCont').classList.toggle('hidden', !sv);
     if (sv) $('bCont').textContent = '이어하기 · ' + C.classes[sv.cls].name + ' Lv ' + sv.lv;
     $('tMute').textContent = AU.isMuted() ? '소리 끔' : '소리 켬';
-    $('tShake').textContent = G.state.shake === 'on' ? '흔들림 켬' : '흔들림 끔';
+    $('tShake').textContent = G.state.shake === 'on' ? '흔들림 켬' : '흔들림 끔'; $('tDark').textContent = DARK_N[G.state.dark];
     $('verT').textContent = C.version + ' · 확률·보상 모두 화면에 공개 · 유료 요소 없음';
     drawTitle();
   }
@@ -126,6 +127,7 @@
     save();
     G.home.press(function () { window.location.href = C.hubUrl; });
   }
+  function toggleDark() { G.state.dark = { on: 'weak', weak: 'off', off: 'on' }[G.state.dark] || 'on'; ST.setDark(G.state.dark); }
   function toggleShake() { G.state.shake = G.state.shake === 'on' ? 'off' : 'on'; ST.setShake(G.state.shake); if (G.state.shake === 'on') R.shake(2); }
 
   // ---------- 직업 고르기 ----------
@@ -259,8 +261,21 @@
   $('bFull').addEventListener('click', toggleFull);
   $('bChar').addEventListener('click', function () { AU.click(); openChar(); });
   function toggleFull() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (er) { /* 무시 */ } }
+  // 키 판정은 물리 키(e.code) 기준: 한/영이 한글이어도 Q(ㅂ)·I(ㅑ) 등이 그대로 동작. 입력 칸 타이핑은 건드리지 않음.
+  var CODE_K = { Space: ' ', ShiftLeft: 'shift', ShiftRight: 'shift', AltLeft: 'alt', AltRight: 'alt', Tab: 'tab', Escape: 'escape', Enter: 'enter', ControlLeft: 'control', ControlRight: 'control' };
+  function keyOf(e) {
+    var c = e.code || '';
+    if (/^Key[A-Z]$/.test(c)) return c.charAt(3).toLowerCase();
+    if (/^(Digit|Numpad)[0-9]$/.test(c)) return c.charAt(c.length - 1);
+    if (CODE_K[c]) return CODE_K[c];
+    if (/^Arrow/.test(c)) return c.toLowerCase();
+    return String(e.key || '').toLowerCase();
+  }
+  function typing(e) { var t = e.target; return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+  G.keyOf = keyOf;
   window.addEventListener('keydown', function (e) {
-    var k = e.key.toLowerCase(); keys[k] = true; AU.unlock();
+    if (typing(e)) return;
+    var k = keyOf(e); keys[k] = true; AU.unlock();
     if (k === 'tab' || k === 'alt') e.preventDefault();
     if (mode !== 'play') return;
     if (G.inv.isOpen() && !modalOpen) {   // 장비·캐릭터 창이 열려 있으면 창 키만
@@ -279,7 +294,7 @@
     if (k === 'tab') tabOn = true; if (k === 'alt') altOn = true;
     if (k === 'f') { var a = $('bAct'); if (!a.classList.contains('hidden')) a.click(); }
   });
-  window.addEventListener('keyup', function (e) { var k = e.key.toLowerCase(); keys[k] = false; if (G.inv.isOpen()) G.inv.keyUp(k); if (k === 'tab') tabOn = false; if (k === 'alt') { altOn = false; e.preventDefault(); } });
+  window.addEventListener('keyup', function (e) { if (typing(e)) return; var k = keyOf(e); keys[k] = false; if (G.inv.isOpen()) G.inv.keyUp(k); if (k === 'tab') tabOn = false; if (k === 'alt') { altOn = false; e.preventDefault(); } });
   window.addEventListener('blur', function () { keys = {}; lmb = false; tabOn = false; altOn = false; });
   function inputVec() {
     var x = (keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0), y = (keys.arrowdown ? 1 : 0) - (keys.arrowup ? 1 : 0);
@@ -309,12 +324,15 @@
   function onEvents(ev) {
     var nHit = 0; for (var h0 = 0; h0 < ev.length; h0++) if (ev[h0].k === 'hit' || ev[h0].k === 'kill') nHit++;
     var busy = nHit > 5 || crowdN > 25;   // v0.4 무리 사냥: 글자를 줄여 화면이 보이게 (치명타·정예만 숫자)
+    hitStop = 0; hitIds.length = 0;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
       switch (e.k) {
         case 'hit':
-          if (e.crit) { R.text(e.x + (Math.random() - 0.5) * 10, e.y - 6, e.v + '!', '#FFD23F', busy ? 16 : 24, 0.9, 34); if (!busy) R.text(e.x, e.y + 10, '치명타', '#FFF7E6', 10, 0.7, 20); R.burst(e.x, e.y, '#FFE38A', 9, 120, 0.35); R.ring(e.x, e.y, 26, '#FFE38A', 0.22, 3); hitStop = Math.max(hitStop, 0.07); }
-          else if (!busy || e.big || e.boss) { var rel = e.v / Math.max(1, atkRef); R.text(e.x + (Math.random() - 0.5) * 10, e.y, String(e.v), rel > 2 ? '#FFE9C8' : '#FFFFFF', Math.round(12 + Math.min(9, rel * 2.2)) + (e.big ? 3 : 0)); if (S.cls === 'knight') hitStop = Math.max(hitStop, 0.035); }
+          if (e.id) { hitIds.push(e.id); var hm0 = K.mobById ? K.mobById(W, e.id) : null; if (hm0) hm0.hitAt = performance.now(); }
+          R.dmg(e.x + (Math.random() - 0.5) * 12, e.y - (e.crit ? 6 : 0), e.v, e.crit);   // v0.5 숫자: 동시에 8개까지, 나머지는 「×N 합계」 한 줄
+          if (e.crit) { R.burst(e.x, e.y, '#FFE38A', 9, 120, 0.35); R.ring(e.x, e.y, 26, '#FFE38A', 0.22, 3); hitStop = Math.max(hitStop, 0.07); }
+          else if (S.cls === 'knight') hitStop = Math.max(hitStop, 0.035);
           R.spark(e.x, e.y, S.cls); AU.hit(e.crit);
           if (e.crit || e.big || e.boss) { if (sndT.thud <= 0) { AU.thud(e.crit || e.boss); sndT.thud = 0.09; } if (e.crit && (e.big || e.boss)) R.shake(1.2); }
           else if (S.cls === 'knight' && sndT.thud <= 0) { AU.thud(false); sndT.thud = 0.12; }
@@ -343,9 +361,8 @@
           if (e.exp && (!busy || e.elite || e.boss)) R.text(e.x, e.y - d.r * 2 - 8, '+' + e.exp + ' EXP', '#FFE38A', 11, 1, 26);
           for (var f = 0; f < Math.min(4, 1 + (e.gold > 0 ? 2 : 0)); f++) R.fly(e.x, e.y - 8, P.gold, 'gold');
           if (e.mats) { for (var m = 0; m < Math.min(5, e.mats); m++) R.fly(e.x, e.y - 8, '#9FE7FF', 'mat'); toast('💎 반짝돌 +' + e.mats, 'mat'); }
-          if (e.gear && e.gear.grade >= 3) AU.legend(); else if (e.gear && e.gear.grade >= 2 && sndT.leg <= 0) { AU.legend(); sndT.leg = 1; }
-          if (e.gear && e.gear.grade >= 1) R.banner('✨ ' + C.gear.grades[e.gear.grade].name + ' 장비가 떨어졌어요!', C.gear.grades[e.gear.grade].color, 2);
-          AU.kill(); if (e.gold) setTimeout(AU.coin, 300);
+          if (e.hook === 2) { R.banner('매복 대장을 쓰러뜨렸다 — 빛기둥을 주워요', '#FFD23F', 2.4); }
+          AU.kill(); if (sndT.low <= 0) { AU.killLow(d.fx === 'bone'); sndT.low = 0.06; } if (e.gold) setTimeout(AU.coin, 300);
           break;
         }
         case 'lvup': R.lvup(e.lv); AU.lvup(); toast('🎉 Lv ' + e.lv + '! 체력·공격·방어가 올랐어요', 'lv'); buildSkills(); break;
@@ -384,7 +401,19 @@
         case 'sigil': toast('🔻 인장석 +1 (모두 ' + e.n + ') · 강화소에서 옵션 다시 굴리기', 'sig', 1800); R.ring(e.x, e.y - 10, 30, '#E04A5A', 0.5, 3); break;
         case 'alert': R.banner('⚠ 격리 경보 ' + C.alert[e.n - 1].name, C.alert[e.n - 1].col, 2.4); AU.elite(); break;
         case 'orb': R.ring(e.x, e.y - 20, 22, e.kind === 'hp' ? '#FF6A7A' : '#6AA8FF', 0.3, 3); AU.coin(); break;
-        case 'land': if (e.grade >= 1) R.ring(e.x, e.y, 26, C.gear.grades[e.grade].color, 0.4, 3); break;
+        case 'land': {   // v0.5 드롭 신호 3겹: 색 → +소리 → +빛기둥 (일반 조용 · 희귀 작은 소리 · 영웅 소리+짧은 빛기둥 · 전설 전용 소리+긴 빛기둥+0.1초 정지)
+          var gq = C.gear.grades[e.grade];
+          if (e.grade >= 1) R.ring(e.x, e.y, 26 + e.grade * 8, gq.color, 0.4 + e.grade * 0.1, 3);
+          if (e.grade === 1 && sndT.d1 <= 0) { AU.drop1(); sndT.d1 = 0.15; }
+          else if (e.grade === 2 && sndT.d2 <= 0) { AU.drop2(); sndT.d2 = 0.3; R.banner('✨ ' + gq.name + ' 장비!', gq.color, 1.6); }
+          else if (e.grade >= 3) { AU.dropLegend(); freezeAll(100); R.ring(e.x, e.y, 90, gq.color, 0.9, 5); R.burst(e.x, e.y - 30, gq.color, 26, 220, 0.9, 80); R.banner('★ ' + gq.name + ' 장비가 떨어졌다!', gq.color, 2.6); }
+          break;
+        }
+        case 'hookWarn': R.hookWarn(e.t, C.hook.r); R.banner('⚠ 발밑이 갈라진다 — 둘러싸인다!', '#E0242A', 1.4); AU.elite(); AU.ambTension && AU.ambTension(1); break;
+        case 'hook':
+          e.pts.forEach(function (q) { R.burst(q[0], q[1] - 10, '#2A2233', 8, 140, 0.5, 30); R.ring(q[0], q[1], 30, '#E0242A', 0.4, 3); });
+          R.ring(e.ex, e.ey, 60, '#FF3A2A', 0.6, 5); R.shake(1.5); AU.boomLow(6);
+          R.banner('⚡ 포위! T — 「' + C.ult[S.cls].name + '」 로 한꺼번에 쓸어버려요', '#FFB04A', 3.2); ultHinted = true; break;
         case 'scroll': R.ring(e.x, e.y - 20, 50, '#9FE7FF', 0.5, 4); R.burst(e.x, e.y - 20, '#9FE7FF', 16, 140, 0.6); R.resetCam(); R.ring(e.tx, e.ty - 20, 60, '#9FE7FF', 0.6, 4); R.burst(e.tx, e.ty - 20, '#FFF7E6', 18, 120, 0.7); AU.region();
           toast(C.shop[e.kind].icon + ' ' + C.shop[e.kind].name + '!', 'scr'); break;
         case 'noScroll': toast(e.why === 'town' ? '마을에선 바람길이 안 열려요' : e.why === 'morph' ? '먼저 몬스터를 하나 잡아야 흉내 낼 수 있어요' : e.why === 'morphLv' ? '마지막에 잡은 몬스터가 Lv' + e.lv + ' 이라 아직 못 흉내 내요' : e.why === 'dg' ? '던전 안에선 바람길이 안 열려요' : e.why === 'cap' ? '⛓ 곁에 무력화된 이상체가 없어요' : '오늘의 보스와 싸우는 중엔 못 써요', 'nsc'); break;
@@ -423,6 +452,7 @@
         case 'arenaEnd': setTimeout(function () { arenaResult(e); }, 600); break;
       }
     }
+    applyFreeze();
   }
   // ---------- 스킬 창 (v0.3): 4칸에 골라 끼우기 + 스킬마다 변형 고르기 (언제든 바꿈, 돈 안 듦) ----------
   var skSlotSel = 0;
@@ -740,7 +770,7 @@
     var html = '<h2>잠깐 쉬어요</h2><p style="text-align:center"><b>' + C.classes[S.cls].icon + ' ' + C.classes[S.cls].name + ' Lv ' + S.lv + '</b> · 전투력 ' + K.power(S) + '<br>체력 ' + st.hp + ' · 마나 ' + st.mp + ' · 공격 ' + st.atk + ' · 방어 ' + st.def + '<br>스킬: ' + sl.filter(Boolean).map(function (s) { return C.skills[s.id].name + '(' + C.vars[s.id][s.v].n + ')'; }).join(' · ') +
       '<br>잡은 몬스터 ' + S.stats.kills + ' · 보스 ' + S.stats.bossKills + ' · 최고 강화 +' + K.bestEnh(S) + '</p>' +
       '<div class="col"><button class="btn gold" data-a="close">계속하기</button><button class="btn" data-a="share">📸 공유 카드</button>' +
-      '<div class="row"><button class="btn small" data-a="mute">' + (AU.isMuted() ? '소리 끔' : '소리 켬') + '</button><button class="btn small" data-a="shake">' + (G.state.shake === 'on' ? '흔들림 켬' : '흔들림 끔') + '</button></div>' +
+      '<div class="row"><button class="btn small" data-a="mute">' + (AU.isMuted() ? '소리 끔' : '소리 켬') + '</button><button class="btn small" data-a="shake">' + (G.state.shake === 'on' ? '흔들림 켬' : '흔들림 끔') + '</button><button class="btn small" data-a="dark">' + DARK_N[G.state.dark] + '</button></div>' +
       '<p class="note">조작: 왼클릭 = 걷기·공격(누르고 있으면 계속) · Shift+클릭 = 제자리 공격 · 오른클릭·Q W E R = 스킬 · T 한 방 · Space 피하기 · 1·2·3 물약 · 4 변신 · H 귀환 · X 봉인 장치(무력화된 정예·우두머리 격리) · J 격리 기록 · I 장비·가방 · C 캐릭터 · K 스킬 · M 지도 · Tab 큰 지도 · Alt 장비 이름 · F 쉼터 · O 소리</p>' +
       '<button class="btn small" data-a="title">첫 화면으로 (저장됨)</button>' +
       '<button class="home" data-a="hub" style="position:static;align-self:flex-start"><img src="../../shared/home.svg" alt=""><span>게임랜드로</span></button></div>';
@@ -748,6 +778,7 @@
       on(r, '[data-a=close]', closeModal);
       on(r, '[data-a=mute]', function () { AU.toggleMute(); closeModal(); openPause(); });
       on(r, '[data-a=shake]', function () { toggleShake(); closeModal(); openPause(); });
+      on(r, '[data-a=dark]', function () { toggleDark(); closeModal(); openPause(); });
       on(r, '[data-a=share]', function () { closeModal(); openShare(); });
       on(r, '[data-a=title]', function () { closeModal(); G.inv.close(); save(); mode = 'title'; W = null; show('scr-title'); refreshTitle(); });
       on(r, '[data-a=hub]', function (b) { b.classList.add('press'); save(); G.home.press(function () { window.location.href = C.hubUrl; }); });
@@ -769,6 +800,7 @@
   $('bNew').addEventListener('click', function () { AU.unlock(); AU.click(); mode = 'class'; show('scr-class'); classCards(); });
   $('tMute').addEventListener('click', function () { AU.unlock(); AU.toggleMute(); refreshTitle(); });
   $('tShake').addEventListener('click', function () { toggleShake(); refreshTitle(); });
+  $('tDark').addEventListener('click', function () { AU.click(); toggleDark(); refreshTitle(); });
   $('bPause').addEventListener('click', function () { AU.click(); openPause(); });
   $('bBag').addEventListener('click', function () { AU.click(); bagSel = -1; openBag(); });
   $('bMap').addEventListener('click', function () { AU.click(); openMap(); });
@@ -777,7 +809,7 @@
 
   // 화면을 떠나면 멈추고 저장
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { save(); if (mode === 'play' && !modalOpen) openPause(); }
+    if (document.hidden) { AU.ambHold && AU.ambHold(true); save(); if (mode === 'play' && !modalOpen) openPause(); }   // 숨긴 탭은 그림 루프가 멈추므로 여기서 바로 분위기 소리 정지
     else if (mode === 'play' && S && !tabLost && modalKind !== 'offline') giveOffline();   // 돌아올 때도 방치 보상 (2분 넘게 떠나 있었으면)
   });
   window.addEventListener('blur', function () { if (mode === 'play' && !modalOpen) { save(); openPause(); } });
@@ -785,7 +817,7 @@
   window.addEventListener('resize', resize);
 
   // ---------- v0.4 긴장감: 가까이 쫓아오는 무리 수 → 낮은 긴장 음악, 처음 보는 정예·대장 → 어둠 속 빛나는 눈 + 낮은 울림 ----------
-  var crowdN = 0, sndT = { thud: 0, boom: 0, leg: 0, elite: 0, scr: 0 }, chainN = 0, dreadT = 0, ultHinted = false;
+  var crowdN = 0, sndT = { thud: 0, boom: 0, leg: 0, elite: 0, scr: 0, low: 0, d1: 0, d2: 0 }, chainN = 0, dreadT = 0, ultHinted = false;
   function dread() {
     var p = W.p, n = 0, el = null; crowdN = 0;
     for (var i = 0; i < W.mobs.length; i++) {
@@ -814,8 +846,7 @@
       acc += dt;
       while (acc >= C.step) {
         acc -= C.step;
-        var v = inputVec();
-        if (hitStop > 0) { hitStop -= C.step; continue; }   // 타격 정지: 아주 짧게 시간을 멈춤 (그림·효과는 계속)
+        var v = inputVec();   // v0.5: 계산은 절대 멈추지 않음 (타격 정지는 맞은 몹 그림만, 실제 시간 기준 · 이동 입력 유실 없음)
         snapPrev();
         var aimW = mouse.in ? mouseWorld() : null;
         if (focusId && !W.mobs.some(function (o) { return o.id === focusId && o.hp > 0; })) focusId = 0;
@@ -835,9 +866,11 @@
     }
     if (mouse.in && !paused) { var mw = mouseWorld(), hm = mobAt(mw.x, mw.y); hoverId = hm ? hm.id : 0; } else hoverId = 0;
     cv.style.cursor = hoverId ? 'pointer' : 'crosshair';
-    var lerpK = paused || hitStop > 0 ? 1 : Math.min(1, acc / C.step), tSave = lerpOn(lerpK);
+    AU.ambHold && AU.ambHold(paused || document.hidden);
+    var lerpK = paused ? 1 : Math.min(1, acc / C.step), tSave = lerpOn(lerpK);
+    freezeOn(now);
     R.frame(S, W, V, paused ? 0 : dt, { joy: null, goal: curGoal, hover: hoverId || focusId, alt: altOn, tab: tabOn });
-    lerpOff(tSave);
+    freezeOff(); lerpOff(tSave);
     frameStat(dt);
     updHud();
   }
@@ -860,6 +893,27 @@
     var t = W.t; if (W.it0 != null && W.t - W.it0 < C.step * 1.5) W.t = W.it0 + (W.t - W.it0) * k; return t;
   }
   function lerpOff(t) { for (var i = 0; i < LERP.length; i += 3) { LERP[i].x = LERP[i + 1]; LERP[i].y = LERP[i + 2]; } LERP.length = 0; if (t != null) W.t = t; }
+  // ---------- v0.5 타격 정지: 맞은 몹만 그림에서 잠깐 멈춤 (실제 시간 · 최대 50ms). 플레이어·입력·계산은 그대로 ----------
+  var hitIds = [], FRZ = {}, FRZL = [], HS = { max: 0, n: 0, skipped: 0 };
+  function applyFreeze() {
+    if (!hitIds.length || hitStop <= 0) return;
+    var now = performance.now(), ms = Math.min(50, hitStop * 1000);
+    for (var i = 0; i < hitIds.length; i++) { var o = K.mobById(W, hitIds[i]); if (!o || o.hp <= 0) continue; var f = FRZ[o.id]; if (f && f.until > now) { f.until = Math.max(f.until, f.t0 + ms); continue; } FRZ[o.id] = { x: o.x, y: o.y, t0: now, until: now + ms, first: 0, last: 0 }; }
+  }
+  function freezeAll(ms) {   // 전설 장비: 화면 안 몹 전부 잠깐 멈춤 (그림만)
+    var now = performance.now();
+    for (var i = 0; i < W.mobs.length; i++) { var o = W.mobs[i]; if (o.hp <= 0 || Math.abs(o.x - W.p.x) > V.vw || Math.abs(o.y - W.p.y) > V.vh) continue; FRZ[o.id] = { x: o.x, y: o.y, t0: now, until: now + ms, first: 0, last: 0, big: 1 }; }
+  }
+  function freezeOn(now) {
+    FRZL.length = 0;
+    for (var id in FRZ) {
+      var f = FRZ[id], o = K.mobById(W, +id);
+      if (!o || now >= f.until) { if (f.first && !f.big) { var d = f.last - f.first; HS.n++; if (d > HS.max) HS.max = d; } delete FRZ[id]; continue; }
+      if (!f.first) f.first = now; f.last = now;
+      FRZL.push(o, o.x, o.y); o.x = f.x; o.y = f.y;
+    }
+  }
+  function freezeOff() { for (var i = 0; i < FRZL.length; i += 3) { FRZL[i].x = FRZL[i + 1]; FRZL[i].y = FRZL[i + 2]; } FRZL.length = 0; }
   // 프레임 시간 기록 (check.js · 봇 보고용: 평균 fps · 1% 최저 · 최대 프레임 시간)
   var FT = [];
   function frameStat(dt) { FT.push(dt * 1000); if (FT.length > 1200) FT.shift(); }
@@ -882,8 +936,9 @@
   if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     G.debug = {
       frames: function (reset) { var r = frameReport(); if (reset) FT.length = 0; return r; },
+      hitStop: function (reset) { var r = { maxMs: +HS.max.toFixed(1), n: HS.n, skipped: HS.skipped }; if (reset) { HS.max = 0; HS.n = 0; } return r; }, keys: function () { return keys; }, q: function () { return { skill: qSkill, ult: qUlt, dodge: qDodge, scroll: qScroll, pot: qPot }; },
       S: function () { return S; }, W: function () { return W; },
-      start: function (cls) { S = K.newChar(cls || 'knight', Date.now()); ST.setSave(S); startPlay(true); $('help').classList.add('hidden'); helpT = 0; },
+      start: function (cls, o) { S = K.newChar(cls || 'knight', Date.now()); if (!(o && o.hook)) S.hook = 2;   /* 확인 도구는 기본으로 첫 훅을 건너뜀 (start(cls, {hook:true}) 로 켬) */ ST.setSave(S); startPlay(true); $('help').classList.add('hidden'); helpT = 0; },
       lv: function (n) { while (S.lv < n) K.addExp(S, W, C.expNeed(S.lv) - S.exp); buildSkills(); },
       give: function (g, m) { S.gold += g || 0; S.mats += m || 0; },
       tp: function (tx, ty) { W.p.x = (tx + 0.5) * C.world.tile; W.p.y = (ty + 0.5) * C.world.tile; W.ckT = 0; R.resetCam(); },
