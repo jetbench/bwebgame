@@ -20,6 +20,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1.1 | `games/05-block-jigsaw/index.html` |
 | 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.3 | `games/06-buggi-quest/index.html` |
 | 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.2 | `games/07-buggi-chalk/index.html` |
+| 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.1 | `games/08-city-drift/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -57,6 +58,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: ● 분필 끝에서 끌어 긋기(터치는 펜 끝이 손가락 34px 위), 아래 「★ 별」 → 길 옆 톡 = 별 붙이기, 「↶ 취소」 웨이브당 1번, 「▶ 바로 시작」, 웨이브 2·4 뒤 강화 카드 3장 중 1장(1·2·3 키). PC: Space/Enter 시작, Z 취소, 1·2·3 크레용, T 모드, Esc/P 일시정지, M 소리.
 - 설계: `docs/GDD.md` 7번, 봇: `node games/07-buggi-chalk/tools/bot-sim.js --json docs/bot/chalk-bot-v02.json`, 실제 입력 확인: `node games/07-buggi-chalk/tools/play-check.js --shots docs/chalk-shots`.
+
+## 08 · 버기 시티 드리프트 (가제)
+버기 카트로 서울 밤 한강 다리·비 오는 도쿄 네온 고가·뉴욕 바둑판 거리(실제 지도가 아닌 오리지널 코스)를 달리는 기울어진 추적 시점 레이싱. 코너에서 드리프트로 게이지를 모으면 미니 터보, 1.2초 안에 이어 가면 배수 ×5까지. 도시 레이스(AI 4대)·타임 어택(내 고스트)·드리프트 챌린지, 첫 판 1바퀴 그 뒤 2바퀴(약 1분), 서울 → 도쿄 → 뉴욕 해금.
+
+- **조작**: 터치 = 자동 가속, 좌우로 끌기 = 조향, 끝까지 0.15초 = 자동 드리프트, 아래로 쓸기 = 브레이크. PC = 방향키/WASD, Space 드리프트, Shift(N) 부스터, R 코스 복귀, Esc 일시정지, M 소리.
+- 설계: `docs/GDD.md` 8번, 봇: `node games/08-city-drift/tools/bot-sim.js --runs 20 --json docs/bot/city-drift-bot.json`, 실제 화면 확인: `node games/08-city-drift/tools/play-check.js --json docs/bot/city-drift-play.json`(스샷 `docs/city-drift-shots/`).
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

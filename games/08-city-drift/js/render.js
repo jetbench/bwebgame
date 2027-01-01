@@ -181,7 +181,7 @@
         var ey = b ? ex[1] : -ex[1];
         var fp = proj(x + (ex[0] - 0.3) * ca - ey * sa, y + (ex[0] - 0.3) * sa + ey * ca, z0 + ex[2]);
         if (!fp) continue;
-        var fr = (0.55 + 0.15 * Math.sin(t * 3 + b)) * cam.F / fp[2];
+        var fr = (0.3 + 0.08 * Math.sin(t * 3 + b)) * cam.F / fp[2];
         var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
         c.fillStyle = 'rgba(80,170,255,0.55)'; c.beginPath(); c.arc(fp[0], fp[1], fr * 1.6, 0, 6.283); c.fill();
         c.fillStyle = 'rgba(255,220,120,0.9)'; c.beginPath(); c.arc(fp[0], fp[1], fr * 0.7, 0, 6.283); c.fill();
@@ -329,8 +329,7 @@
       var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
       for (var l = 0; l < ch.lamps.length; l++) {
         var lp = ch.lamps[l], px = lp.x - Math.sin(lp.a) * lp.side * 3.2 * -1, py = lp.y + Math.cos(lp.a) * lp.side * 3.2 * -1;
-        groundDisc(px, py, 6, rgba(pal.lamp, 0.045 * (1 - fog)));
-        groundDisc(px, py, 3, rgba(pal.lamp, 0.06 * (1 - fog)));
+        groundDisc(px, py, 7, 0.16 * (1 - fog));
         if (env.rain) reflectLamp(lp, pal, fog);
       }
       if (env.rain) for (var e = 0; e < ch.neons.length; e++) reflectNeon(ch.neons[e], fog, env);
@@ -343,10 +342,14 @@
     else { edgeQuad(0.1, 0.1, 0, 0.45, col(pal.curb, env.night ? 0.85 : 1, fog)); edgeQuad(0.1, 0.1, 0.45, 0.55, col('#E8E2D0', env.night ? 0.6 : 1, fog)); }
   }
   // 가운데 벽·난간은 조각 안에서 그리므로, 차가 벽 옆을 달릴 때 차가 나중(앞)에 그려짐
-  function groundDisc(x, y, r, style) {
-    polyBegin();
-    for (var k = 0; k < 10; k++) { var a = k / 10 * 6.283; polyPt(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.05); }
-    c.beginPath(); if (polyPath()) { c.fillStyle = style; c.fill(); }
+  /** 바닥 빛웅덩이: 원근 타원 + 부드러운 가장자리 (방사형 그라데이션) */
+  function groundDisc(x, y, r, a) {
+    var p = proj(x, y, 0.05); if (!p || p[2] < 6) return;
+    var q = proj(x + cam.cs * r, y + cam.sn * r, 0.05), rx = r * cam.F / p[2], ry = q ? Math.max(2, Math.abs(p[1] - q[1])) : rx * 0.4;
+    c.save(); c.translate(p[0], p[1]); c.scale(1, ry / rx);
+    var g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, rgba(world.city.pal.lamp, a)); g.addColorStop(1, rgba(world.city.pal.lamp, 0));
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, 6.283); c.fill(); c.restore();
   }
   function reflectLamp(lp, pal, fog) {
     var hx = lp.x - Math.sin(lp.a) * lp.side * 1.6 * -1, hy = lp.y + Math.cos(lp.a) * lp.side * 1.6 * -1;
@@ -499,8 +502,8 @@
   function drawSmoke(p, env) {
     var pr = proj(p.x, p.y, p.z);
     if (!pr) return;
-    var r = p.r * cam.F / pr[2], a = p.life / p.max;
-    if (r < 0.5) return;
+    var r = Math.min(1.7, p.r) * cam.F / pr[2], a = p.life / p.max * Math.max(0, Math.min(1, (pr[2] - 7) / 9));
+    if (r < 0.5 || a <= 0.01) return;
     c.fillStyle = env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
     c.beginPath(); c.arc(pr[0], pr[1], r, 0, 6.283); c.fill();
   }

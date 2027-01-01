@@ -92,7 +92,6 @@
     shakePx: 2, shakeMs: 120,
 
     keys: {
-      medals: 'buggi8_medals',
       coins: 'buggi8_coins', cars: 'buggi8_cars', car: 'buggi8_car', paint: 'buggi8_paint',
       best: 'buggi8_best', ghost: 'buggi8_ghost_', daily: 'buggi8_daily',
       mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality'

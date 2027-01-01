@@ -93,6 +93,7 @@
 
   // ───── 입력 ─────
   function driveInput() {
+    if (G.debug && G.debug.autoOn) return G.debug.autoDrive(S.st);
     var k = G.input.drive();
     if (G.input.touch() || S.drag) {
       k.gas = !k.brake;
@@ -209,7 +210,7 @@
     var slip = Math.min(1, Math.abs(me.slip) / 0.6);
     A.update({ on: !S.paused && st.phase !== 'count', spd: me.speed, top: me.def.top, gas: S.lastInp && S.lastInp.gas, slip: slip * (me.speed > 8 ? 1 : 0), boost: me.boostT > 0, rain: G.cityById(S.city).weather === 'rain' });
     drawWorld(dt);
-    drawHud(dt);
+    if (!S.closeup) drawHud(dt);
     if (S.paused) drawPause();
     else if (S.result) drawResult();
   }
@@ -295,6 +296,7 @@
     var F = baseF * (1 - CAM.speedFov * spdK - CAM.boostFov * S.boostK);
     var sx = 0, sy = 0;
     if (S.shakeT > 0 && S.shake === 'on') { var k = S.shakeT / (C.shakeMs / 1000); sx = Math.sin(S.time * 90) * S.shakeA * k; sy = Math.cos(S.time * 77) * S.shakeA * k; }
+    if (S.closeup) { var cb = 4.6; R.setCam(me.x - Math.cos(S.camYaw) * cb, me.y - Math.sin(S.camYaw) * cb, 3.0, S.camYaw, 24, baseF, W / 2, H * 0.42); return; }   // 확인용 가까운 카메라 (debug)
     R.setCam(cx, cy, CAM.height, S.camYaw, CAM.pitchDeg, F, W / 2 + sx, H * 0.56 + sy);
   }
   function drawWorld(dt) {
@@ -380,7 +382,7 @@
     if (st.phase === 'count') { var n = Math.ceil(st.count); var f2 = st.count - Math.floor(st.count); U.textOut(String(n), W / 2, H * 0.38, 90 + f2 * 40, U.YEL, 'center', 900, 8); }
     // 도움말
     if (S.tip && S.tipT > 0) {
-      var tw = Math.min(W - 24, U.width(S.tip, small ? 15 : 18, 900) + 36), th = small ? 40 : 46, ty = H * 0.62;
+      var tw = Math.min(W - 24, U.width(S.tip, small ? 15 : 18, 900) + 36), th = small ? 40 : 46, ty = H - (touch ? 150 : 165) - th;   // 속도계 위 (차를 가리지 않게)
       c.save(); c.globalAlpha = Math.min(1, S.tipT * 2);
       U.panel(W / 2 - tw / 2, ty, tw, th, 'rgba(16,21,28,0.82)', 14);
       U.text(S.tip, W / 2, ty + th / 2 + 1, small ? 15 : 18, U.YEL, 'center', 900);
@@ -426,7 +428,7 @@
     var st = S.st, res = S.result, sz = R.size(), W = sz.w, H = sz.h, city = G.cityById(S.city);
     c.fillStyle = 'rgba(6,8,14,0.55)'; c.fillRect(0, 0, W, H);
     var pw = Math.min(420, W - 24), ph = Math.min(H - 80, 470), x = W / 2 - pw / 2, y = Math.max(64, H / 2 - ph / 2 + 20);
-    G.home.draw(c, 12, 12, '게임랜드', 104); S.buttons.push({ id: 'home', x: 12, y: 12, w: 104, h: 44 });
+    G.home.draw(c, 12, 12, '게임랜드', 112); S.buttons.push({ id: 'home', x: 12, y: 12, w: 112, h: 44 });
     U.panel(x, y, pw, ph);
     var cy = y + 34;
     U.text(city.name + ' · ' + (res.mode === 'race' ? '도시 레이스' : res.mode === 'ta' ? '타임 어택' : '드리프트 챌린지'), W / 2, cy, 16, 'rgba(255,246,229,0.8)', 'center', 800); cy += 48;
@@ -464,7 +466,7 @@
   function drawTitle(dt) {
     var sz = R.size(), W = sz.w, H = sz.h, land = W > H * 1.15;
     var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0B1224'); g.addColorStop(1, '#1B1538'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    G.home.draw(c, 12, 12, '게임랜드', 104); S.buttons.push({ id: 'home', x: 12, y: 12, w: 104, h: 44 });
+    G.home.draw(c, 12, 12, '게임랜드', 112); S.buttons.push({ id: 'home', x: 12, y: 12, w: 112, h: 44 });
     U.button('mute', W - 12 - 44, 12, 44, 44, A.isMuted() ? '🔇' : '🔊', { size: 18 });
     U.text('🪙 ' + S.coins, W - 66, 34, 16, U.YEL, 'right', 900);
     var titleY = 84;
@@ -542,6 +544,22 @@
       skip: function () { if (S.st && S.st.phase === 'count') { S.st.count = 0.001; } },
       setOnboarded: function () { store.setOnboarded(); S.onboard = false; },
       fps: function () { var a = 0; S.frameMs.forEach(function (m) { a += m; }); return 1000 / (a / (S.frameMs.length || 1)); },
+      autoOn: false,
+      /** 자동 운전 (봇 bot-sim.js 의 운전자와 같은 방식, 솜씨 0.7) — 실제 화면 부하로 fps 재기 */
+      autoDrive: function (st) {
+        var c = st.me, T = st.T, nr = T.nearest(c.x, c.y, c.idx), ang = G.track.angDiff;
+        var tp = T.at(nr.s + 7 + c.speed * 0.42), want = Math.atan2(tp.y - c.y, tp.x - c.x);
+        var err = c.drifting || Math.abs(c.slip) > 0.15 ? ang(want, Math.atan2(c.vy, c.vx)) * 1.2 - c.slip * 0.76 : ang(want, c.a);
+        var ca = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3), vt = T.limitSpeed(nr.s + 2, 19, 19, 30 + c.speed * 1.6);
+        var corner = T.curvAhead(nr.s, 10 + c.speed * 0.35).k;
+        if (corner > 0.019 && c.speed > 14) G.debug._dh = 0.75;
+        var drift = (G.debug._dh = (G.debug._dh || 0) - 1 / 60) > 0 && Math.abs(nr.off) < nr.w / 2 - 2.2;
+        return { steer: Math.max(-1, Math.min(1, err * 2.6)), gas: c.speed < vt + 1, brake: c.speed > vt + 5, drift: drift, boost: c.gauge >= 33.4 && ca.k < 0.012 };
+      },
+      /** 내 차의 화면 자리 (스샷 자르기) */
+      carScreen: function () { var m = S.st && S.st.me; if (!m) return null; return R.proj(m.x, m.y, 1); },
+      closeup: function (on) { S.closeup = !!on; },
+      unlocked: unlocked, coins: function () { return S.coins; }, result: function () { return S.result; },
       S: S
     };
   }

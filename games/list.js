@@ -96,5 +96,18 @@ window.BUGGI_GAMES = [
     preview: 'buggi-chalk',
     thumb: 'games/07-buggi-chalk/assets/thumb.svg',
     daily: '오늘의 비 예보'
+  },
+  {
+    no: 8,
+    status: 'live',
+    title: '버기 시티 드리프트 (가제)',
+    titleEn: 'Buggi City Drift',
+    desc: '버기 카트를 몰고 서울 밤 한강 다리·비 오는 도쿄 네온 고가·뉴욕 바둑판 거리를 달려요! 한 손으로 끌어 조향, 끝까지 밀면 자동 드리프트 — 1.2초 안에 이어 가면 배수 ×5까지, 게이지가 차면 미니 터보 쾅. AI 4대와 레이스·내 고스트와 타임 어택·드리프트 점수.',
+    tags: ['레이싱', '드리프트', '한 손 조작', '세계 도시'],
+    version: 'v0.1',
+    playtime: '한 판 약 1분',
+    href: 'games/08-city-drift/index.html',
+    preview: 'city-drift',
+    thumb: 'games/08-city-drift/assets/thumb.svg'
   }
 ];
