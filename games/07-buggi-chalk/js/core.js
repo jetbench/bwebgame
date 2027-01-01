@@ -67,8 +67,8 @@
       kills: 0, firstKillAt: -1, mixes: [], events: [],
       ledger: { spent: 0, refunded: 0, recharged: 0 }, rainLog: [],
       waveLog: [], waveHit: 0, over: false, win: false, score: 0,
-      runAll: [0], brk: [0], picks: [], pick: null, wet: 0,
-      mods: { rate: 1, red: 1, range: 1, undoN: 1, recharge: C.recharge, rainR: 1, refund: 1, puddle: 0 }, undoLeft: 1
+      runAll: [0], brk: [0], picks: [], pick: null, wet: 0, stains: [], wetCount: 0, chalkBonus: 0,
+      mods: { rate: 1, red: 1, range: 1, undoN: 1, recharge: C.recharge, rainR: 1, refund: 1, puddle: 0, wetBoom: 0, wetDps: 0 }, undoLeft: 1
     };
     // 굴뚝 옆 시작 별 1장 (첫 처치 5초 안)
     placeTurret(st, C.starter.x, C.starter.y, C.starter.type, true);
@@ -88,6 +88,23 @@
     brk[seg.length] = seg.length;
     for (i = seg.length - 1; i >= 0; i--) brk[i] = seg[i].alive ? brk[i + 1] : i;
     st.runAll = ra; st.brk = brk;
+    // (v0.3) 폴짝표: 점 i 에서 hopR 안에 있는 훨씬 뒤쪽(길로 hopGain 이상) 살아 있는 점 → 지그재그 낙서가 건너뜀. 접힌 길(지그재그)일수록 많다
+    var hop = new Array(seg.length).fill(-1), HR = C.hop.r * C.hop.r;
+    if (C.hop.r > 0) for (i = 0; i < seg.length; i++) {
+      if (!seg[i].alive) continue;
+      var bj = -1, bg = C.hop.gain;
+      for (var j = i + 2; j < seg.length; j++) {
+        if (!seg[j].alive) continue;
+        var dx = pts[j].x - pts[i].x, dy = pts[j].y - pts[i].y;
+        if (dx * dx + dy * dy > HR) continue;
+        var gain = ra[j] - ra[i] - Math.sqrt(dx * dx + dy * dy);
+        if (gain >= bg) { bg = gain; bj = j; }
+      }
+      hop[i] = bj;
+    }
+    st.hop = hop;
+    // (v0.3) 서두름: 살아 있는 길이 hurry.L0 보다 길면 그만큼 낙서가 서두른다 (긴 길 = 늘 이기는 길이 되지 않게). 길이는 앞에서부터 이어진 길 기준
+    var L = run[b]; st.hurry = Math.min(C.hurry.max, 1 + C.hurry.k * Math.max(0, L / C.hurry.L0 - 1));
     // 길 위 몹: 밟고 있던 칸이 그대로 살아 있으면 계속 그 길(번호만 고침), 없어졌거나 지워졌으면 그 자리에서 직선
     for (i = 0; i < st.mobs.length; i++) {
       var m = st.mobs[i];
@@ -163,6 +180,8 @@
     st.stroke = null;
     if (S.pts.length < 2) { return false; }
     var path = st.path, b = st.b, pts = path.pts, seg = path.seg, end = S.pts[S.pts.length - 1];
+    var holed = false;   // (v0.3) 비가 지운 칸(gap 아닌 죽은 칸)이 남아 있던 길을 다시 이음 → 「딩」
+    for (i = b; i < seg.length; i++) if (!seg[i].alive && !seg[i].gap) { holed = true; break; }
     var nPts = pts.slice(0, b + 1).concat(S.pts.slice(1)), nSeg = seg.slice(0, b).concat(S.segs), how = 'open', i;
     var firstNew = b;  // 새 칸 시작 번호
     if (dist(end.x, end.y, C.home.x, C.home.y) <= C.homeR) {
@@ -192,7 +211,7 @@
     st.undo = st.undoLeft > 0 ? S.snap : null; st.undoRain = false;
     mixCheck(st, firstNew, firstNew + nNew);
     recompute(st); rejoin(st);
-    st.events.push({ type: 'stroke', how: how });
+    st.events.push({ type: 'stroke', how: how, color: S.color, fixed: holed && (how === 'join' || how === 'home'), x: end.x, y: end.y });
     return how;
   }
   /** 되돌리기 (웨이브당 1회, 「지우개 하나 더」면 2회): 마지막 획을 없애고 그 획에 쓴 분필을 돌려줌. 비가 오면 되돌릴 수 없음 */
@@ -285,7 +304,7 @@
     var T = C.mobs[kind], hp = T.hp + Math.round(C.hpPerWave[st.wave - 1] * (st.firstTime ? C.firstHpK : 1));   // 처음 하는 사람 첫 판은 체력 덜 오름
     if (st.wave === 1 && st.spawnIdx === 0) hp = C.firstMobHp;
     var g0 = st.path.seg[0];
-    var m = { id: st.nextId++, kind: kind, hp: hp, max: hp, s: 0, si: 0, k: 0, g: g0, x: C.spawn.x, y: C.spawn.y, mode: 'path', slow: 0, hurt: 0, age: 0, leftG: null, leftEnd: null, seekG: null };
+    var m = { id: st.nextId++, kind: kind, hp: hp, max: hp, s: 0, si: 0, k: 0, g: g0, hops: 0, hopT: 0, x: C.spawn.x, y: C.spawn.y, mode: 'path', slow: 0, hurt: 0, age: 0, leftG: null, leftEnd: null, seekG: null };
     if (!g0 || !g0.alive) { m.mode = 'direct'; m.g = null; }
     st.mobs.push(m);
   }
@@ -295,13 +314,14 @@
     if (m.hp <= 1e-6) {
       m.hp = 0; st.kills++;
       if (st.firstKillAt < 0) st.firstKillAt = st.time;
-      st.events.push({ type: 'kill', x: m.x, y: m.y, kind: m.kind });
+      st.events.push({ type: 'kill', x: m.x, y: m.y, kind: m.kind, color: m.mode === 'path' && m.g ? m.g.color : 'w' });
     }
   }
   function moveMob(st, m, dt) {
-    var T = C.mobs[m.kind], v = T.speed, on = null, seg = st.path.seg, pts = st.path.pts, ra = st.runAll;
+    var T = C.mobs[m.kind], v = T.speed * (st.hurry || 1), on = null, seg = st.path.seg, pts = st.path.pts, ra = st.runAll;
     m.age += dt;
     if (st.wet > 0) v *= C.pickFx.puddleSlow;   // 「미끄러운 물웅덩이」: 비 온 뒤 잠깐 모두 느릿
+    if (st.mods.wetDps > 0 && st.stains.length && inStain(st, m.x, m.y)) hurt(st, m, st.mods.wetDps * dt);   // 「젖은 분필」: 비가 지운 얼룩 위 따끔
     if (m.mode === 'path') {
       var i = m.si, g = seg[i];
       if (!g || g !== m.g || !g.alive) { toDirect(st, m, g && !g.alive ? g : null); return; }
@@ -312,6 +332,12 @@
       m.s += v * dt;
       while (m.s >= ra[i + 1]) {
         i++;
+        if (T.hop && i < seg.length && st.hop[i] >= 0 && seg[i].alive && m.hops < C.hop.max) {   // 지그재그 낙서: 가까운 뒤쪽 길로 폴짝
+          var hj = st.hop[i]; m.hops++;
+          m.x = pts[i].x; m.y = pts[i].y; m.mode = 'seek'; m.seekG = seg[hj]; m.g = null; m.hopT = 0.35;
+          st.events.push({ type: 'hop', x: m.x, y: m.y, tx: pts[hj].x, ty: pts[hj].y });
+          return;
+        }
         if (i >= seg.length || !seg[i].alive) {   // 길 끝 또는 끊긴 칸: 그 점에서 집으로 직선 (길 끝이 집 문이면 도착)
           m.s = ra[i]; m.x = pts[i].x; m.y = pts[i].y;
           if (i >= seg.length && dist(m.x, m.y, C.home.x, C.home.y) < 1) { arrive(st, m); return; }
@@ -322,12 +348,12 @@
       }
       g = seg[i]; m.si = i; m.g = g; m.k = g.len > 0 ? (m.s - ra[i]) / g.len : 0;
       m.x = pts[i].x + (pts[i + 1].x - pts[i].x) * m.k; m.y = pts[i].y + (pts[i + 1].y - pts[i].y) * m.k;
-    } else if (m.mode === 'seek') {   // 다시 이어진 길로 걸어감
-      m.slow = 0; m.burn = 0;
+    } else if (m.mode === 'seek') {   // 다시 이어진 길로 걸어감 (또는 폴짝 건너뜀)
+      m.slow = 0; m.burn = 0; if (m.hopT > 0) { m.hopT -= dt; v *= C.hop.speed; }
       var q = seg.indexOf(m.seekG);
       if (q < 0 || !seg[q].alive) { m.mode = 'direct'; m.seekG = null; return; }
       var tx = pts[q].x - m.x, ty = pts[q].y - m.y, td = Math.sqrt(tx * tx + ty * ty);
-      if (td <= v * dt + 0.5) { m.x = pts[q].x; m.y = pts[q].y; m.mode = 'path'; m.si = q; m.g = seg[q]; m.k = 0; m.s = ra[q]; m.seekG = null; }
+      if (td <= v * dt + 0.5) { m.x = pts[q].x; m.y = pts[q].y; m.mode = 'path'; m.si = q; m.g = seg[q]; m.k = 0; m.s = ra[q]; m.seekG = null; m.hopT = 0; }
       else { m.x += tx / td * v * dt; m.y += ty / td * v * dt; }
     } else {
       m.slow = 0; m.burn = 0;
@@ -394,6 +420,8 @@
     if (!st.rained && rainFor(st, st.wave).length) return { wave: st.wave, list: rainFor(st, st.wave) };
     return { wave: st.wave + 1, list: rainFor(st, st.wave + 1) };
   }
+  /** 비가 지운 자리(얼룩): 지운 칸 가운데 점 목록 — 다음 웨이브 끝까지 남는다 */
+  function inStain(st, x, y) { var R2 = C.wetR * C.wetR; for (var i = 0; i < st.stains.length; i++) { var o = st.stains[i], dx = o.x - x, dy = o.y - y; if (dx * dx + dy * dy <= R2) return true; } return false; }
   function inRain(list, x, y) { for (var i = 0; i < list.length; i++) if (dist(x, y, list[i].x, list[i].y) <= list[i].r) return true; return false; }
   function doRain(st) {
     st.rained = true;
@@ -405,11 +433,23 @@
       var g = seg[i]; if (!g.alive) continue;
       var mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
       if (inRain(list, mx, my)) {
-        var give = g.paid * st.mods.refund;   // 「물받이」: 지운 분필 150%
-        back += give; st.chalk += give; st.ledger.refunded += give; g.alive = false; erased.push({ x: mx, y: my, len: g.len, paid: give });
+        var give = g.paid * st.mods.refund;   // 「물받이」: 지운 분필 × pickFx.bucket (170%)
+        st.ledger.extra = (st.ledger.extra || 0) + (give - g.paid);   // 돌려받은 것 중 원래 쓴 것보다 많은 몫 = 새로 받은 분필
+        back += give; st.chalk += give; st.ledger.refunded += give; g.alive = false; erased.push({ x: mx, y: my, len: g.len, paid: give, i: i, ax: pts[i].x, ay: pts[i].y, bx: pts[i + 1].x, by: pts[i + 1].y, color: g.color });
       }
     }
     if (st.mods.puddle > 0) st.wet = st.mods.puddle;
+    if (erased.length) {
+      st.wetCount++;
+      erased.forEach(function (e) { st.stains.push({ x: e.x, y: e.y, ax: e.ax, ay: e.ay, bx: e.bx, by: e.by, wave: st.wave }); });
+      if (st.mods.wetBoom > 0) {   // 「젖은 분필」: 지워지는 순간 분필 폭발 (낙서마다 한 번)
+        for (var q = 0; q < st.mobs.length; q++) {
+          var mm = st.mobs[q]; if (mm.hp <= 0) continue;
+          for (var z = 0; z < erased.length; z++) if (dist(mm.x, mm.y, erased[z].x, erased[z].y) <= C.wetBoomR) { hurt(st, mm, st.mods.wetBoom, true); break; }
+        }
+        st.events.push({ type: 'wetboom', list: erased });
+      }
+    }
     st.undoRain = !!st.undo; st.undo = null;   // 비가 오면 되돌리기 못 함 (지운 분필이 살아나지 않게) → 취소 누르면 「비가 지운 획은 되돌릴 수 없어요」
     st.mixes = st.mixes.filter(function (m) { return !inRain(list, m.x, m.y); });
     st.rainLog.push({ wave: st.wave, list: list, erased: erased, back: back, chalkBefore: before, chalkAfter: st.chalk });
@@ -430,9 +470,13 @@
     if (st.wave >= C.waves) { finish(st, st.hp > 0); return; }
     var done = st.wave;
     st.wave++; st.phase = 'draw'; st.t = 0; st.rained = false; st.wet = 0;
+    st.stains = st.stains.filter(function (o) { return o.wave >= done; });   // 얼룩: 다음 웨이브 끝까지
     var add = Math.min(st.chalkMax * st.mods.recharge, Math.max(0, st.chalkMax - st.chalk));
     st.chalk += add; st.ledger.recharged += add;
-    st.tokens += C.turretGain[st.wave - 1] | 0; st.undo = null; st.undoLeft = st.mods.undoN; st.undoUsed = false; st.undoRain = false;
+    st.tokens += C.turretGain[st.wave - 1] | 0;
+    // (v0.3) 분필 아낀 상: 웨이브가 끝났을 때(충전 전) 통에 saveStar.at 이상 남아 있으면 별 스티커 +1 (판마다 saveStar.max 장까지) → 짧은 길의 보상
+    if (C.saveStar.max > 0 && (st.saveStars | 0) < C.saveStar.max && st.chalk - add >= st.chalkMax * C.saveStar.at) { st.saveStars = (st.saveStars | 0) + 1; st.tokens++; st.events.push({ type: 'saveStar' }); }
+    st.undo = null; st.undoLeft = st.mods.undoN; st.undoUsed = false; st.undoRain = false;
     if (C.pickAfter.indexOf(done) >= 0) { st.phase = 'pick'; st.pick = { after: done, cards: pickCards(st, done) }; st.events.push({ type: 'pick', after: done }); }
     st.events.push({ type: 'wave', wave: st.wave, unlock: st.wave === C.crayon.r.unlock ? 'r' : st.wave === C.crayon.b.unlock ? 'b' : null });
     var fc = rainFor(st, st.wave + 1);
@@ -443,25 +487,28 @@
   function pickCards(st, after) {
     var R = rng(((st.seed ^ 0x5bd1e995) + after * 7919) >>> 0), out = [];
     ['atk', 'path', 'rain'].forEach(function (ax) {
-      var pool = C.picks[ax].filter(function (c) { return st.picks.indexOf(c.id) < 0; });
-      var c = pool[Math.floor(R() * pool.length)];
-      out.push({ id: c.id, axis: ax, name: c.name, desc: c.desc, icon: c.icon });
+      // (v0.3) 공격 카드는 다시 나올 수 있음(두 번째는 효과 70%), 길·비 카드는 고른 것 빼고
+      var pool = C.picks[ax].filter(function (c) { return ax === 'atk' || st.picks.indexOf(c.id) < 0; });
+      var c = pool[Math.floor(R() * pool.length)], again = st.picks.indexOf(c.id) >= 0;
+      out.push({ id: c.id, axis: ax, name: c.name, desc: again ? c.desc2 || c.desc : c.desc, icon: c.icon, again: again, num: again ? c.num2 || c.num : c.num });
     });
+    for (var i = out.length - 1; i > 0; i--) { var j = Math.floor(R() * (i + 1)), t = out[i]; out[i] = out[j]; out[j] = t; }   // 자리 섞기 (시드 → 데일리 모두 같음)
     return out;
   }
   function choose(st, idx) {
     if (st.phase !== 'pick' || !st.pick) return false;
     var c = st.pick.cards[idx]; if (!c) return false;
-    var X = C.pickFx, M = st.mods;
-    if (c.id === 'rapid') M.rate *= X.rapid;
-    else if (c.id === 'hot') M.red *= X.hot;
-    else if (c.id === 'scope') M.range *= X.scope;
-    else if (c.id === 'long') { var add = st.chalkMax * (X.long - 1); st.chalkMax += add; st.chalk += add; st.ledger.recharged += add; }
+    var X = C.pickFx, M = st.mods, k = st.picks.indexOf(c.id) >= 0 ? X.again : 1;   // 같은 공격 카드 두 번째 = 효과 70%
+    if (c.id === 'rapid') M.rate *= 1 - (1 - X.rapid) * k;
+    else if (c.id === 'hot') M.red *= 1 + (X.hot - 1) * k;
+    else if (c.id === 'scope') M.range *= 1 + (X.scope - 1) * k;
+    else if (c.id === 'long') { var add = st.chalkMax * (X.long - 1); st.chalkMax += add; st.chalk += add; st.ledger.recharged += add; M.red *= X.longRed; }
     else if (c.id === 'eraser') { M.undoN = X.eraser; st.undoLeft = X.eraser; }
     else if (c.id === 'refill') M.recharge = X.refill;
     else if (c.id === 'umbrella') M.rainR *= X.umbrella;
-    else if (c.id === 'bucket') M.refund = X.bucket;
+    else if (c.id === 'bucket') { M.refund = X.bucket; st.tokens += X.bucketStar; }
     else if (c.id === 'puddle') M.puddle = X.puddle;
+    else if (c.id === 'wetchalk') { M.wetBoom = X.wetBoom; M.wetDps = X.wetDps; }
     st.picks.push(c.id); st.pick = null; st.phase = 'draw'; st.t = 0;
     st.events.push({ type: 'picked', id: c.id, axis: c.axis });
     var fc = rainFor(st, st.wave + 1);
@@ -471,7 +518,10 @@
 
   function finish(st, win) {
     st.over = true; st.win = win; st.phase = 'over'; st.stroke = null;
-    st.score = st.kills + st.hp * C.hpBonus;
+    // (v0.3) 점수 = 처치 + HP × 5 + 분필 절약(남은 분필 % × chalkBonusK) → 만점 동점을 깬다
+    // 진 판은 지킨 웨이브만큼만 (일찍 져서 분필이 남은 판이 절약 점수를 다 받지 않게)
+    st.chalkBonus = Math.round(savedPct(st) * C.chalkBonusK * (win ? 1 : (st.wave - 1) / C.waves));
+    st.score = st.kills + st.hp * C.hpBonus + st.chalkBonus;
     st.events.push({ type: 'over', win: win });
   }
   function step(st, dt) {
@@ -495,13 +545,15 @@
   }
   /** 남은 분필 % — 비가 돌려준 분필로 통이 넘치면 100 보다 큰 값 그대로 (화면은 「100%+」) */
   function chalkPct(st) { return Math.round(100 * st.chalk / st.chalkMax); }
+  /** (v0.3) 남은 분필 % (점수·공유) = 이 판에 받은 분필 전부(처음 통 + 웨이브 충전 + 긴 분필 + 물받이 덤) 중 안 쓰고 남은 몫. 0~100 */
+  function savedPct(st) { var got = C.W * C.chalkK + st.ledger.recharged + (st.ledger.extra || 0); return got > 0 ? Math.max(0, Math.min(100, Math.round(100 * st.chalk / got))) : 0; }
 
   G.core = {
     rng: rng, dist: dist, plan: plan, newGame: newGame, step: step, go: go, drawSec: drawSec,
     canStart: canStart, strokeBegin: strokeBegin, strokeAdd: strokeAdd, strokeEnd: strokeEnd, undo: undo,
     turretCheck: turretCheck, placeTurret: placeTurret, unlocked: unlocked,
-    rainFor: rainFor, forecast: forecast, inRain: inRain, posAt: posAt, endPoint: endPoint,
-    aliveLen: aliveLen, runLen: runLen, chalkPct: chalkPct, recompute: recompute, rejoin: rejoin,
+    rainFor: rainFor, forecast: forecast, inRain: inRain, inStain: inStain, posAt: posAt, endPoint: endPoint,
+    aliveLen: aliveLen, runLen: runLen, chalkPct: chalkPct, savedPct: savedPct, recompute: recompute, rejoin: rejoin,
     pickCards: pickCards, choose: choose
   };
 })(typeof window !== 'undefined' ? window : globalThis);

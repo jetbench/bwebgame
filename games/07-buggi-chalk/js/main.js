@@ -10,8 +10,11 @@
     screen: 'title', st: null, mode: 'draw', color: 'w', ttype: 'basic', paused: false, menu: false,
     buttons: [], toast: null, parts: [], pops: [], rainFx: [], shake: store.getShake(), shakeT: 0, hitT: 0,
     finger: null, ghost: null, hoverPt: null, result: null, time: 0, dailyDate: null, isDaily: false,
-    onboard: !store.isOnboarded(), hint: 0, best: store.getBest(), shotSnd: 0, fps: 60
+    onboard: !store.isOnboarded(), hint: 0, best: store.getBest(), shotSnd: 0, fps: 60,
+    // v0.3: 공식 첫 판 여부 · 비 지우기 연출 · 반짝 별 · 집 닿음 물들기 · 연속 처치 · 획 진동 · 마우스 위치(카드 호버)
+    official: false, eraseFx: [], tint: null, combo: { n: 0, t: -9 }, vib: 0, mouse: null, hopSnd: 0
   };
+  var PART_MAX = 240;   // 파티클 상한 (60fps 유지)
 
   function today() { return G.daily.today(); }
   function toast(msg, sec) { S.toast = msg ? { msg: msg, t: sec || 1.8, max: sec || 1.8 } : null; }
@@ -19,69 +22,150 @@
   function goHub() { window.location.href = C.hubUrl; }
 
   // ───── 판 시작 ─────
+  /** (v0.3) 공식 첫 판을 끝내지 않고 나감(처음부터·첫 화면·게임랜드·창 닫기) → 0점 공식 판으로 굳힘 */
+  function abandonOfficial() {
+    if (!S.isDaily || !S.official || !S.st || S.st.over) return;
+    S.official = false;
+    var d = store.getDaily(S.dailyDate);
+    if (!d.off || !d.off.live) return;
+    var st = S.st;
+    d.off = { live: false, score: 0, win: false, wave: st.wave, quit: true };
+    d.done = true; d.best = 0; d.win = false;
+    d.rec = { score: 0, win: false, hp: st.hp, kills: st.kills, chalk: K.savedPct(st), saved: 0, wet: st.wetCount, waves: st.waveLog.map(function (g) { return { hit: g.hit, lost: g.lost }; }), reached: st.wave, quit: true };
+    store.setDaily(d);
+  }
+  /** 창을 닫았다가 다시 열었는데 오늘 공식 판이 live 로 남아 있음 (pagehide 를 못 받음) → 0점 공식 판 */
+  function settleStale() {
+    var d = store.getDaily(today());
+    if (d.off && d.off.live) { d.off = { live: false, score: 0, win: false, wave: d.off.wave | 0 || 1, quit: true }; d.done = true; d.best = 0; d.win = false; d.rec = { score: 0, win: false, hp: 0, kills: 0, chalk: 0, saved: 0, wet: 0, waves: [], reached: d.off.wave, quit: true }; store.setDaily(d); }
+  }
   function start(daily) {
     var seed, date = today();
+    abandonOfficial();
+    S.official = false;
     if (daily) {
       seed = G.daily.seedFor(date);
-      var d = store.getDaily(date); d.tries++; store.setDaily(d);
+      var d = store.getDaily(date);
+      // 첫 판만 공식: 오늘 기록이 없으면(첫 판) live 로 표시하고 시작 (v0.2 기록 done 만 있는 날 = 이미 한 판 → 연습)
+      S.official = !d.off && !d.done;
+      if (S.official) d.off = { live: true, score: 0, win: false, wave: 1 };
+      d.tries++; store.setDaily(d);
     } else seed = (Math.random() * 4294967296) >>> 0 || 7;
     S.isDaily = !!daily; S.dailyDate = daily ? date : null;
     S.st = K.newGame(seed, { firstTime: !store.isOnboarded(), daily: daily ? date : null });
     S.screen = 'play'; S.mode = 'draw'; S.color = 'w'; S.ttype = 'basic'; S.paused = false; S.menu = false; S.result = null;
-    S.parts.length = 0; S.pops.length = 0; S.rainFx.length = 0; S.finger = null; S.ghost = null; S.hint = 0; S.pickUi = null; S.pickFlash = null;
+    S.parts.length = 0; S.pops.length = 0; S.rainFx.length = 0; S.eraseFx.length = 0; S.tint = null; S.combo = { n: 0, t: -9 }; S.finger = null; S.ghost = null; S.hint = 0; S.pickUi = null; S.pickFlash = null;
     G.input.cancel();
     if (K.rainFor(S.st, 2).length) A.forecast();
-    toast(S.onboard ? '● 분필 끝에서 오른쪽 버기 집까지 그어요' : (daily ? '오늘의 비 예보 ' + date : '연습 판'), 2.6);
+    toast(S.onboard ? '● 분필 끝에서 오른쪽 버기 집까지 그어요' : (daily ? (S.official ? '오늘의 비 예보 — 첫 판만 기록돼요' : '오늘의 비 예보 · 연습 (기록은 첫 판)') : '연습 판'), 2.6);
     if (G.debug) G.debug.starts++;
   }
   function restart() { start(S.isDaily); }
+  function leaveTo(fn) { abandonOfficial(); fn(); }
 
   function finishRecord() {
     var st = S.st, weather = [];
     for (var w = 1; w <= C.waves; w++) weather.push(K.rainFor(st, w).length);
-    var rec = { score: st.score, win: st.win, hp: st.hp, kills: st.kills, chalk: K.chalkPct(st), waves: st.waveLog.map(function (g) { return { hit: g.hit }; }), weather: weather, reached: st.wave };
-    var newBest = st.score > S.best;
+    // v0.3 기록: chalk = 남은 분필 %(받은 분필 중), saved = 분필 절약 점수, wet = 비에 지워진 횟수, waves[i].lost = 진 웨이브
+    var rec = { score: st.score, win: st.win, hp: st.hp, kills: st.kills, chalk: K.savedPct(st), saved: st.chalkBonus, wet: st.wetCount, waves: st.waveLog.map(function (g) { return { hit: g.hit, lost: g.lost }; }), weather: weather, reached: st.wave };
+    var newBest = st.score > S.best, official = S.isDaily && S.official;
     if (newBest) { S.best = st.score; store.setBest(st.score); }
-    if (S.isDaily) {
+    if (official) {   // 첫 판(공식)만 기록·도장·공유. 두 번째 판부터는 연습 → 오늘 기록 그대로
       var d = store.getDaily(S.dailyDate);
-      var first = !d.done;
-      d.done = true; d.win = d.win || st.win;   // 이긴 판은 점수가 낮아도 win 기록 (v0.2)
-      if (st.score > d.best || first) { d.best = Math.max(d.best, st.score); d.rec = rec; }
+      d.off = { live: false, score: st.score, win: st.win, wave: st.wave, saved: st.chalkBonus };
+      d.done = true; d.win = st.win; d.best = st.score; d.rec = rec;
       store.setDaily(d);
     }
+    S.official = false;
     if (!store.isOnboarded()) { store.setOnboarded(); S.onboard = false; }
-    S.result = { t: 0, rec: rec, newBest: newBest }; S.toast = null;
+    S.result = { t: 0, rec: rec, newBest: newBest, official: official, share: S.isDaily ? store.getDaily(S.dailyDate).rec : null }; S.toast = null;
     if (st.win) A.win(); else A.lose();
   }
 
   // ───── 이벤트 (core → 소리·파티클) ─────
-  function burst(x, y, n, col, sp, life, size, g) { for (var i = 0; i < n; i++) { var a = Math.random() * Math.PI * 2, v = sp * (0.4 + Math.random() * 0.6); S.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.2, life: life, max: life, size: size * (0.6 + Math.random() * 0.6), col: col, g: g || 0 }); } }
-  function pop(x, y, msg, col) { S.pops.push({ x: x, y: y, msg: msg, col: col || U.pencil, t: 0 }); }
+  function burst(x, y, n, col, sp, life, size, g) { n = Math.min(n, PART_MAX - S.parts.length); for (var i = 0; i < n; i++) { var a = Math.random() * Math.PI * 2, v = sp * (0.4 + Math.random() * 0.6); S.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - sp * 0.2, life: life, max: life, size: size * (0.6 + Math.random() * 0.6), col: col, g: g || 0 }); } }
+  function pop(x, y, msg, col, size) { if (S.pops.length < 24) S.pops.push({ x: x, y: y, msg: msg, col: col || U.pencil, t: 0, size: size || 0 }); }
+  function sparkle(x, y, n) { for (var i = 0; i < n && S.parts.length < PART_MAX; i++) { var a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.9; S.parts.push({ star: true, x: x, y: y, vx: Math.cos(a) * 55, vy: Math.sin(a) * 55, life: 0.6, max: 0.6, size: 7, col: U.gold, g: 60 }); } }
+  var DUST = '#E8E2D4';
+  function crayonCol(c) { return c === 'w' ? DUST : R.COL[c] || DUST; }
+  /** 비 지우기 연출 (v0.3): 빗방울 0.6초 → 지운 칸이 가장자리부터 0.5초 번지며 사라짐 + 분필 가루 12개 + 「쓱」 → 끊긴 칸 가장자리 0.6초 깜빡임 */
+  function eraseStart(erased) {
+    if (!erased.length) return;
+    var list = erased.slice().sort(function (a, b) { return a.i - b.i; }), runs = [], cur = null;
+    list.forEach(function (e) { if (!cur || e.i !== cur[cur.length - 1].i + 1) { cur = []; runs.push(cur); } cur.push(e); });
+    var segs = [], ends = [];
+    runs.forEach(function (r) {
+      var n = r.length, half = Math.max(1, Math.floor((n - 1) / 2));
+      r.forEach(function (e, k) { var rank = Math.min(k, n - 1 - k); segs.push({ ax: e.ax, ay: e.ay, bx: e.bx, by: e.by, color: e.color, d: 0.6 + 0.5 * Math.min(1, rank / half) }); });
+      ends.push({ x: r[0].ax, y: r[0].ay }, { x: r[n - 1].bx, y: r[n - 1].by });
+    });
+    S.eraseFx.push({ t: 0, segs: segs, ends: ends, dust: false });
+  }
+  function eraseStep(dt) {
+    for (var i = S.eraseFx.length - 1; i >= 0; i--) {
+      var fx = S.eraseFx[i], was = fx.t; fx.t += dt;
+      if (was < 0.6 && fx.t >= 0.6) {
+        A.erase();
+        for (var k = 0; k < 12 && S.parts.length < PART_MAX; k++) { var g = fx.segs[Math.floor(Math.random() * fx.segs.length)]; S.parts.push({ x: (g.ax + g.bx) / 2 + (Math.random() - 0.5) * 8, y: (g.ay + g.by) / 2 + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 40, vy: -14 - Math.random() * 24, life: 0.8, max: 0.8, size: 2.4 + Math.random() * 2.4, col: DUST, g: 80, sq: true }); }
+      }
+      if (fx.t > 1.75) S.eraseFx.splice(i, 1);
+    }
+  }
+  function drawErase() {
+    S.eraseFx.forEach(function (fx) {
+      c.lineCap = 'round';
+      fx.segs.forEach(function (g) {
+        var a = fx.t < g.d ? 1 : 1 - Math.min(1, (fx.t - g.d) / 0.15);
+        if (a <= 0) return;
+        c.globalAlpha = a; c.strokeStyle = R.COL[g.color] || '#FFFFFF'; c.lineWidth = 14 * (0.6 + 0.4 * a);
+        c.beginPath(); c.moveTo(g.ax, g.ay); c.lineTo(g.bx, g.by); c.stroke();
+      });
+      c.globalAlpha = 1;
+      if (fx.t >= 1.1 && fx.t < 1.7 && Math.floor((fx.t - 1.1) / 0.1) % 2 === 0) {   // 끊긴 칸 가장자리 깜빡
+        fx.ends.forEach(function (p) { c.beginPath(); c.arc(p.x, p.y, 8, 0, Math.PI * 2); c.strokeStyle = U.bad; c.lineWidth = 3; c.stroke(); });
+      }
+    });
+  }
   function events() {
     var st = S.st, ev = st.events;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
-      if (e.type === 'kill') { burst(e.x, e.y, 9, U.pencil, 70, 0.5, 2.4, 120); A.kill(); }
+      if (e.type === 'kill') {
+        S.combo.n = S.time - S.combo.t < 0.9 ? S.combo.n + 1 : 0; S.combo.t = S.time;   // 연속 처치 → 한 칸씩 높게
+        burst(e.x, e.y, 9, crayonCol(e.color), 70, 0.5, 2.6, 120); A.kill(S.combo.n);
+        pop(e.x, e.y - 14, S.combo.n > 0 ? '+1 ×' + (S.combo.n + 1) : '+1', U.pencil, 16);
+      }
       else if (e.type === 'hit') { burst(C.home.x, C.home.y, 12, '#3D7FC2', 80, 0.6, 3, 160); shake(); S.hitT = 0.4; A.hit(); pop(C.home.x - 6, C.home.y - 46, '-1 ♥', U.bad); }
       else if (e.type === 'shot') { if (S.time - S.shotSnd > 0.07) { S.shotSnd = S.time; A.shot(e.kind); } }
       else if (e.type === 'boom') { S.parts.push({ ring: true, x: e.x, y: e.y, r: e.r, life: 0.3, max: 0.3 }); A.boom(); }
       else if (e.type === 'mix') { S.parts.push({ ring: true, x: e.x, y: e.y, r: 20, life: 0.45, max: 0.45, col: C.crayon.p.color }); burst(e.x, e.y, 10, C.crayon.p.color, 60, 0.5, 3); pop(e.x, e.y - 18, '퐁! 보라', C.crayon.p.color); A.mix(); }
       else if (e.type === 'rain') {
         S.rainFx.push({ list: e.list, t: 0 });
-        e.erased.forEach(function (q) { for (var k = 0; k < 2; k++) S.parts.push({ x: q.x + (Math.random() - 0.5) * 10, y: q.y + (Math.random() - 0.5) * 8, vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 20, life: 0.9, max: 0.9, size: 2 + Math.random() * 2.5, col: Math.random() < 0.5 ? U.eraser : '#B9B2A6', g: 90, sq: true }); });
+        eraseStart(e.erased);
         A.rain();
         if (e.back > 0.5) { var pc = Math.round(100 * e.back / st.chalkMax); toast('비가 분필 ' + pc + '% 를 지웠어요 → 분필로 돌려받음', 2.2); pop(e.list[0].x, e.list[0].y, '+' + pc + '% 분필', U.pencil); }
       }
       else if (e.type === 'forecast') A.forecast();
       else if (e.type === 'wave') {
         A.wave();
+        if (S.isDaily && S.official) { var dd = store.getDaily(S.dailyDate); if (dd.off && dd.off.live) { dd.off.wave = e.wave; store.setDaily(dd); } }
         if (e.unlock) toast(e.unlock === 'r' ? '빨강 크레용! 위를 지나는 낙서가 따끔 🔥' : '파랑 크레용! 위를 지나는 낙서가 느릿 〰 · 빨강과 겹치면 보라', 2.8);
         else if (S.onboard && e.wave === 2) toast('★ 별 스티커를 길 옆에 붙여요 (아래 「별」)', 2.6);
       }
       else if (e.type === 'go') A.go();
       else if (e.type === 'turret') { A.place(); burst(e.x, e.y, 6, U.gold, 40, 0.4, 2.5); }
       else if (e.type === 'undo') A.undo();
-      else if (e.type === 'stroke' && e.how === 'home') { toast('버기 집까지 이어졌어요!', 1.4); }
+      else if (e.type === 'stroke') {
+        if (e.fixed) { sparkle(e.x, e.y, 3); A.ding(); }   // 비가 끊은 길을 다시 이음: 반짝 별 3개 + 「딩」
+        if (e.how === 'home') { S.tint = { t: 0, color: e.color }; if (!e.fixed) A.homeLink(); toast('버기 집까지 이어졌어요!', 1.4); }
+      }
+      else if (e.type === 'hop') {
+        if (S.parts.length < PART_MAX) S.parts.push({ arc: true, x: e.x, y: e.y, tx: e.tx, ty: e.ty, life: 0.35, max: 0.35 });
+        if (S.time - S.hopSnd > 0.15) { S.hopSnd = S.time; A.hop(); }
+        if (!S.hopTold) { S.hopTold = true; toast('지그재그 낙서는 가까운 길로 폴짝 건너뛰어요!', 2.2); }
+      }
+      else if (e.type === 'saveStar') { A.saveStar(); toast('분필을 아꼈어요 → 별 스티커 +1 ★', 2.2); pop(C.home.x - 60, F.y + 40, '+1 ★', U.gold); }
+      else if (e.type === 'wetboom') { e.list.forEach(function (q, k) { if (k % 2 === 0 && S.parts.length < PART_MAX) S.parts.push({ ring: true, x: q.x, y: q.y, r: C.wetBoomR, life: 0.4, max: 0.4, col: '#9FB3C8' }); }); A.boom(); }
       else if (e.type === 'over') finishRecord();
       else if (e.type === 'pick') { S.pickUi = { t: 0, chosen: -1, ct: 0 }; S.finger = null; S.ghost = null; G.input.cancel(); A.cardIn(); }
       else if (e.type === 'picked') { var pc = C.picks[e.axis].filter(function (q) { return q.id === e.id; })[0]; S.pickFlash = { id: e.id, t: 2.2 }; toast('✔ ' + pc.name + ' — ' + pc.desc, 2.4); }
@@ -108,7 +192,7 @@
       if (!playing() || !inField(x, y)) return null;
       var st = S.st;
       if (S.mode === 'draw') {
-        if (K.strokeBegin(st, tx, ty, S.color)) { S.finger = { x: x, y: y, tx: tx, ty: ty, touch: touch }; A.scratch(); return 'draw'; }
+        if (K.strokeBegin(st, tx, ty, S.color)) { S.finger = { x: x, y: y, tx: tx, ty: ty, touch: touch }; S.vib = 0; A.scratch(0); return 'draw'; }
         if (st.complete) toast('길이 집까지 이어졌어요 · 비가 끊으면 다시 그어요', 1.8);
         else if (st.chalk < 1) toast('분필이 다 닳았어요 — 다음 웨이브에 40% 채워져요', 1.8);
         else { toast('반짝이는 ● 분필 끝에서 이어 그어요', 1.6); S.hint = 1.2; }
@@ -119,8 +203,11 @@
     drawTo: function (tx, ty, x, y) {
       if (!S.st || !S.st.stroke) return null;
       S.finger = { x: x, y: y, tx: tx, ty: ty, touch: S.finger && S.finger.touch };
-      var r = K.strokeAdd(S.st, tx, ty);
-      A.scratch();
+      var before = S.st.stroke.segs.length, r = K.strokeAdd(S.st, tx, ty);
+      var S2 = S.st.stroke || null, len = (S2 ? S2.segs.length : before) * C.step;
+      A.scratch(Math.min(1, len / 360));   // 길어질수록 사각 소리 음이 올라감 (최대 +4반음)
+      S.vib += (S2 ? S2.segs.length : before) - before;
+      if (S.vib * C.step >= 20) { S.vib = 0; if (S.finger && S.finger.touch) { try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* 무시 */ } } }   // 20px 마다 8ms
       if (r === 'home') { S.finger = null; events(); }
       else if (S.st.chalk <= 0) toast('분필이 다 닳았어요', 1.2);
       return r;
@@ -137,6 +224,7 @@
     },
     hover: function (x, y, touch) {
       if (touch) return;
+      S.mouse = { x: x, y: y };
       if (S.mode === 'turret' && playing() && inField(x, y)) S.ghost = { x: x, y: y };
       else if (!G.input.active()) S.ghost = null;
     }
@@ -145,7 +233,7 @@
   function press(id) {
     var st = S.st;
     A.click();
-    if (id === 'home' || id === 'menuHome') { G.home.press(goHub); return; }
+    if (id === 'home' || id === 'menuHome') { G.home.press(function () { leaveTo(goHub); }); return; }
     if (id === 'daily') { start(true); return; }
     if (id === 'practice') { start(false); return; }
     if (id === 'mute') { A.toggleMute(); return; }
@@ -154,9 +242,9 @@
     if (id === 'pause') { S.menu = true; S.paused = true; G.input.cancel(); return; }
     if (id === 'resume') { S.menu = false; S.paused = false; return; }
     if (id === 'restart') { restart(); return; }
-    if (id === 'title') { S.screen = 'title'; S.st = null; S.menu = false; S.paused = false; S.result = null; return; }
+    if (id === 'title') { abandonOfficial(); S.screen = 'title'; S.st = null; S.menu = false; S.paused = false; S.result = null; return; }
     if (id === 'share') {
-      var rec = S.result.rec;
+      var rec = S.result.share || S.result.rec;   // 공유는 늘 오늘 첫 판(공식) 기준
       G.share.send(G.share.text(rec, S.dailyDate), function (how) { if (G.debug) G.debug.lastShare = how; toast(how === 'copied' ? '결과를 복사했어요' : how === 'shared' ? '공유했어요' : how === 'cancel' ? '' : '복사가 안 돼요', 1.8); });
       return;
     }
@@ -175,6 +263,7 @@
 
   function onKey(e) {
     var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.repeat) { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; }   // (v0.3) 길게 눌러도 한 번만 (그리기 단계 건너뜀 막기)
     var k = e.key;
     if (/^Key[A-Z]$/.test(e.code || '')) k = e.code.charAt(3).toLowerCase();   // 한/영 한글 상태여도 Z·T·M·P 동작 (물리 키 기준)
     else if (/^Digit[0-9]$/.test(e.code || '')) k = e.code.charAt(5);
@@ -227,7 +316,7 @@
     R.text('비 예고(빗금 원)는 다음 웨이브에 분필을 지워요', 180, 468, 14, U.pencil, 'center', 700);
     var date = today(), d = store.getDaily(date);
     btn('daily', 40, 494, 280, 54, '☔ 오늘의 비 예보', { on: true, size: 20, weight: 900 });
-    R.text(date.replace(/-/g, '.') + (d.done ? ' · 오늘 최고 ' + d.best + '점 · ' + d.tries + '판' : ' · 모두 같은 비가 와요'), 180, 560, 13, U.pencil, 'center', 700);
+    R.text(date.replace(/-/g, '.') + (d.done ? ' · 첫 판 ' + d.best + '점 · 이제 연습' : ' · 첫 판만 기록돼요'), 180, 560, 13, U.pencil, 'center', 700);
     btn('practice', 40, 574, 132, 46, '✏️ 연습 판', { size: 16 });
     btn('mute', 182, 574, 62, 46, A.isMuted() ? '🔇' : '🔊', { size: 18 });
     btn('shake', 254, 574, 66, 46, S.shake === 'on' ? '흔들 약' : '흔들끔', { size: 13 });
@@ -325,7 +414,21 @@
     // 비 예고 (1턴 전부터, 실제와 같은 원)
     var fc = K.forecast(st);
     fc.list.forEach(function (o) { R.rainZone(o, fc.wave, t, fc.wave === st.wave); });
+    // 비 얼룩 (#9FB3C8 25%, 다음 웨이브 끝까지)
+    if (st.stains.length) {
+      c.lineCap = 'round'; c.strokeStyle = 'rgba(159,179,200,0.25)'; c.lineWidth = 20; c.beginPath();
+      st.stains.forEach(function (o) { c.moveTo(o.ax, o.ay); c.lineTo(o.bx, o.by); }); c.stroke();
+      if (st.mods.wetDps > 0) { c.fillStyle = 'rgba(159,179,200,0.18)'; st.stains.forEach(function (o, i) { if (i % 3 === 0) { c.beginPath(); c.arc(o.x, o.y, C.wetR, 0, Math.PI * 2); c.fill(); } }); }
+    }
     R.path(st.path.pts, st.path.seg, t);
+    // 길이 집에 닿는 순간: 길 전체가 0.4초 크레용 색으로 물듦
+    if (S.tint) {
+      var ta = Math.sin(Math.PI * Math.min(1, S.tint.t / 0.4)), P = st.path, tc = S.tint.color === 'w' ? U.gold : R.COL[S.tint.color];
+      c.save(); c.globalAlpha = 0.75 * ta; c.strokeStyle = tc; c.lineWidth = 14 + 6 * ta; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath();
+      for (var pi = 0; pi < P.seg.length; pi++) { if (!P.seg[pi].alive) continue; c.moveTo(P.pts[pi].x, P.pts[pi].y); c.lineTo(P.pts[pi + 1].x, P.pts[pi + 1].y); }
+      c.stroke(); c.restore();
+    }
+    drawErase();
     if (st.stroke) {
       var sg = st.stroke.segs, sp = st.stroke.pts;
       R.path(sp, sg, t);
@@ -333,7 +436,7 @@
     st.mixes.forEach(function (m) { R.mixBadge(m.x, m.y, t); });
     R.house(st.hp, S.hitT);
     // 버기 분필 대장 (집 앞) + 소품
-    var bx = 320, by = 398, raining = S.rainFx.length > 0 || (fc.wave === st.wave && st.phase === 'go' && !st.rained);
+    var bx = 320, by = 398, raining = S.rainFx.length > 0 || S.eraseFx.length > 0 || (fc.wave === st.wave && st.phase === 'go' && !st.rained);
     R.buggi(bx, by, 50);
     if (raining) R.umbrellaProp(bx, by, 50, t); else R.chalkProp(bx, by, 50, t);
     // 분필 끝 ●
@@ -347,7 +450,7 @@
     for (i = 0; i < st.turrets.length; i++) R.turret(st.turrets[i], t);
     for (i = 0; i < st.mobs.length; i++) R.mob(st.mobs[i], t);
     for (i = 0; i < st.shots.length; i++) R.shot(st.shots[i]);
-    S.rainFx.forEach(function (fx) { fx.list.forEach(function (o) { R.rainFall(o, fx.t / 1.4); }); });
+    S.rainFx.forEach(function (fx) { fx.list.forEach(function (o) { R.rainFall(o, fx.t / 0.6); }); });
     // 포탑 놓기 미리보기
     if (S.ghost && S.mode === 'turret' && !st.over) {
       var why = K.turretCheck(st, S.ghost.x, S.ghost.y), ok = why === 'ok' && st.tokens > 0;
@@ -358,6 +461,18 @@
     if ((S.mode === 'turret' || ringK) && !st.over) st.turrets.forEach(function (tu) { c.beginPath(); c.arc(tu.x, tu.y, C.turrets[tu.type].range * st.mods.range, 0, Math.PI * 2); c.strokeStyle = ringK ? 'rgba(224,72,62,' + (0.6 * ringK) + ')' : 'rgba(58,53,48,0.12)'; c.lineWidth = ringK ? 2 : 1; c.stroke(); });
     // 고른 강화 딱지 (판 오른쪽 위)
     st.picks.forEach(function (id, i) { var ax = axisOf(id), x = F.x + F.w - 24 - i * 26, y = F.y + 6; R.rr(c, x, y, 22, 22, 6); c.fillStyle = U.cream; c.fill(); c.lineWidth = 1.6; c.strokeStyle = PICK_COL[ax]; c.stroke(); drawIcon(cardOf(id).icon, x + 2, y + 2, 18); });
+    // 데일리 딱지: 공식 첫 판(live) / 연습 (판 왼쪽 위)
+    if (S.isDaily && !st.over) {
+      var lab = S.official ? '● 첫 판 기록 중' : '연습 · 기록은 첫 판', lw = R.measure(lab, 11, 900) + 14;
+      R.rr(c, F.x + 6, F.y + 6, lw, 20, 10); c.fillStyle = S.official ? 'rgba(224,72,62,0.92)' : 'rgba(58,53,48,0.55)'; c.fill();
+      R.text(lab, F.x + 6 + lw / 2, F.y + 16.5, 11, '#FFFFFF', 'center', 900);
+    }
+    // 긴 길 서두름 딱지 (v0.3): 길이 길면 낙서가 빨라짐을 보여 줌
+    if (st.hurry > 1.02 && !st.over) {
+      var hl = '💨 긴 길 · 낙서 ×' + st.hurry.toFixed(1), hw = R.measure(hl, 11, 900) + 14, hy = F.y + (S.isDaily ? 30 : 6);
+      R.rr(c, F.x + 6, hy, hw, 20, 10); c.fillStyle = 'rgba(91,107,128,0.85)'; c.fill();
+      R.text(hl, F.x + 6 + hw / 2, hy + 10.5, 11, '#FFFFFF', 'center', 900);
+    }
     // 펜 끝 (손가락보다 위)
     if (S.finger && st.stroke) {
       var f = S.finger;
@@ -371,16 +486,24 @@
       if (p.life <= 0) { S.parts.splice(i, 1); continue; }
       var a = p.life / p.max;
       if (p.ring) { c.beginPath(); c.arc(p.x, p.y, p.r * (1.2 - a * 0.5), 0, Math.PI * 2); c.strokeStyle = p.col || 'rgba(244,143,177,0.9)'; c.globalAlpha = a; c.lineWidth = 3; c.stroke(); c.globalAlpha = 1; continue; }
+      if (p.arc) {   // 폴짝: 점선 포물선
+        var mx = (p.x + p.tx) / 2, my = (p.y + p.ty) / 2 - 26;
+        c.globalAlpha = a; c.setLineDash([3, 4]); c.strokeStyle = U.pencil; c.lineWidth = 1.6; c.beginPath(); c.moveTo(p.x, p.y); c.quadraticCurveTo(mx, my, p.tx, p.ty); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; continue;
+      }
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.g * dt;
       c.globalAlpha = Math.min(1, a * 1.5); c.fillStyle = p.col;
-      if (p.sq) c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.7); else { c.beginPath(); c.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); c.fill(); }
+      if (p.star) { c.save(); c.translate(p.x, p.y); c.rotate(S.time * 4); R.starPath(c, p.size, p.size * 0.45); c.fill(); c.lineWidth = 1; c.strokeStyle = U.pencil; c.stroke(); c.restore(); }
+      else if (p.sq) c.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.7); else { c.beginPath(); c.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); c.fill(); }
       c.globalAlpha = 1;
     }
     for (i = S.pops.length - 1; i >= 0; i--) {
       var q = S.pops[i]; q.t += dt;
       if (q.t > 1) { S.pops.splice(i, 1); continue; }
       c.globalAlpha = 1 - Math.max(0, q.t - 0.6) / 0.4;
-      R.text(q.msg, q.x, q.y - q.t * 18, 14, q.col, 'center', 900, 4);
+      if (q.size) {   // 처치 글자: 16px, 0.15초 동안 1.2배로 튀었다가 1배
+        var sc = q.t < 0.15 ? 1 + 0.2 * Math.sin(Math.PI * q.t / 0.15) : 1;
+        c.save(); c.translate(q.x, q.y - q.t * 14); c.scale(sc, sc); R.text(q.msg, 0, 0, q.size, q.col, 'center', 900, 4); c.restore();
+      } else R.text(q.msg, q.x, q.y - q.t * 18, 14, q.col, 'center', 900, 4);
       c.globalAlpha = 1;
     }
   }
@@ -399,23 +522,37 @@
     var st = S.st, res = S.result, rec = res.rec, k = Math.min(1, res.t / 0.25);
     c.fillStyle = 'rgba(58,53,48,' + (0.4 * k) + ')'; c.fillRect(0, 0, C.W, C.H);
     c.save(); c.translate(180, 330); c.scale(0.9 + 0.1 * k, 0.9 + 0.1 * k); c.translate(-180, -330);
-    R.rr(c, 24, 120, 312, 400, 20); c.fillStyle = U.paper; c.fill(); c.lineWidth = 2.6; c.strokeStyle = U.pencil; c.stroke();
-    R.text(st.win ? '집을 지켰다!' : '버기 집이 젖었어요', 180, 156, 26, st.win ? U.good : U.bad, 'center', 900);
-    R.text(S.isDaily ? '오늘의 비 예보 ' + S.dailyDate.replace(/-/g, '.') : '연습 판', 180, 184, 13, U.pencil, 'center', 700);
-    R.buggi(76, 262, 60); if (st.win) R.chalkProp(76, 262, 60, S.time); else R.umbrellaProp(76, 262, 60, S.time);
-    R.text(String(st.score), 214, 226, 44, U.pencil, 'center', 900);
-    R.text('점' + (res.newBest ? ' · 최고 기록!' : ' · 최고 ' + S.best), 214, 260, 13, U.pencil, 'center', 800);
-    R.text('처치 ' + st.kills + ' + 남은 ♥ ' + st.hp + ' × ' + C.hpBonus, 180, 300, 14, U.pencil, 'center', 700);
-    R.text('남은 분필 ' + rec.chalk + '% · ' + (st.win ? '웨이브 6 모두' : '웨이브 ' + st.wave + '에서'), 180, 322, 14, U.pencil, 'center', 700);
-    var g = G.share.grid(rec).split('\n');
-    R.text(g[0], 180, 358, 22, U.pencil, 'center', 400);
-    R.text(g[1], 180, 388, 22, U.pencil, 'center', 400);
+    R.rr(c, 20, 104, 320, 420, 20); c.fillStyle = U.paper; c.fill(); c.lineWidth = 2.6; c.strokeStyle = U.pencil; c.stroke();
+    // 제목: 이김 = 초록, 짐 = 갈색 「웨이브 N까지 지켰어요」(N = 끝까지 지킨 웨이브)
+    var kept = st.wave - 1;
+    R.text(st.win ? '집을 지켰다!' : kept > 0 ? '웨이브 ' + kept + '까지 지켰어요' : '첫 웨이브에서 젖었어요', 180, 140, 24, st.win ? U.good : '#8A5A2B', 'center', 900);
+    R.text(S.isDaily ? '오늘의 비 예보 ' + S.dailyDate.replace(/-/g, '.') + (res.official ? ' · 첫 판' : ' · 연습') : '연습 판', 180, 166, 13, U.pencil, 'center', 700);
+    R.buggi(62, 240, 56); if (st.win) R.chalkProp(62, 240, 56, S.time); else R.umbrellaProp(62, 240, 56, S.time);
+    R.text(String(st.score), 200, 236, 88, U.pencil, 'center', 900);
+    R.text('점' + (res.newBest ? ' · 최고 기록!' : ' · 최고 ' + S.best), 200, 292, 13, U.pencil, 'center', 800);
+    R.text('처치 ' + st.kills + ' + ♥ ' + st.hp + '×' + C.hpBonus + ' + 분필 절약 +' + st.chalkBonus, 180, 322, 14, U.pencil, 'center', 800);
+    // 이모지 한 줄 (웨이브별 🟩 지킴 / 🟥 젖음 / ⬜ 못 감)
+    R.text(G.share.grid(rec), 180, 358, 22, U.pencil, 'center', 400);
+    R.text('💧×' + (rec.wet | 0) + ' · 남은 분필 ' + rec.chalk + '%', 180, 390, 14, U.pencil, 'center', 800);
     c.restore();
-    if (S.isDaily) btn('share', 60, 414, 240, 46, '📋 결과 복사', { on: true, size: 17, weight: 900 });
-    btn('title', 60, 466, 116, 40, '첫 화면', { size: 14 });
-    btn('restart', 184, 466, 116, 40, '↻ 다시', { size: 14 });
+    // 「오늘의 첫 판」 도장 (빨강, −8°, 0.25초 쾅)
+    if (res.official) {
+      var sk = Math.min(1, Math.max(0, (res.t - 0.3) / 0.25));
+      if (sk > 0) {
+        var ss = 1.8 - 0.8 * (1 - Math.pow(1 - sk, 3));
+        c.save(); c.translate(76, 290); c.rotate(-8 * Math.PI / 180); c.scale(ss, ss); c.globalAlpha = sk;
+        R.rr(c, -48, -17, 96, 34, 8); c.lineWidth = 3; c.strokeStyle = U.bad; c.stroke();
+        R.rr(c, -44, -13, 88, 26, 6); c.lineWidth = 1.2; c.stroke();
+        R.text('오늘의 첫 판', 0, 1, 15, U.bad, 'center', 900);
+        c.restore(); c.globalAlpha = 1;
+        if (!res.stamped && sk >= 1) { res.stamped = true; A.place(); shake(); }
+      }
+    }
+    if (S.isDaily) btn('share', 60, 414, 240, 46, res.official ? '📋 결과 복사' : '📋 첫 판 결과 복사', { on: true, size: 17, weight: 900 });
+    btn('title', 60, 468, 116, 42, '첫 화면', { size: 14 });
+    btn('restart', 184, 468, 116, 42, '↻ 다시', { size: 14 });
     homeBtn(12, 12);
-    R.text('「↻ 다시」를 누르면 한 판 더', 180, 548, 14, '#FFFFFF', 'center', 900, U.pencil);
+    R.text(S.isDaily ? '다음 판부터는 연습 · 기록은 첫 판' : '「↻ 다시」를 누르면 한 판 더', 180, 552, 14, '#FFFFFF', 'center', 900, U.pencil);
   }
   // ───── 3택1 강화 (웨이브 2·4 끝) ─────
   var PICK_COL = { atk: '#E0483E', path: '#3D7FC2', rain: '#F48FB1' };
@@ -432,7 +569,8 @@
     box: '<path d="M7 18l17-8 17 8v18l-17 8-17-8z"/><path d="M7 18l17 8 17-8M24 26v18"/><path d="M15 10l-2-5M24 8V3M33 10l2-5"/>',
     umbrella: '<path d="M5 24a19 17 0 0 1 38 0c-3-2-6-2-9.5 0-3-2-6.5-2-9.5 0-3-2-6.5-2-9.5 0-3.5-2-6.5-2-9.5 0z"/><path d="M24 24v14a4 4 0 0 1-8 0"/><path d="M24 4v3"/>',
     bucket: '<path d="M10 20h28l-3 22H13z"/><path d="M10 20a14 8 0 0 1 28 0"/><path d="M20 6l-2 5M28 4l-2 5M36 7l-2 5"/>',
-    puddle: '<ellipse cx="24" cy="36" rx="18" ry="6"/><path d="M14 36c3-2 6 2 10 0s7 2 10 0"/><path d="M16 8v8M24 4v10M32 8v8"/><path d="M10 22c4-3 8 3 12 0s8 3 12 0"/>'
+    puddle: '<ellipse cx="24" cy="36" rx="18" ry="6"/><path d="M14 36c3-2 6 2 10 0s7 2 10 0"/><path d="M16 8v8M24 4v10M32 8v8"/><path d="M10 22c4-3 8 3 12 0s8 3 12 0"/>',
+    wet: '<path d="M17 6c-5 8-9 12-9 17a9 9 0 0 0 18 0c0-5-4-9-9-17z"/><path d="M34 22l2-6M40 28l6-2M34 34l5 5M28 14l-1-6"/><path d="M12 42h30"/>'
   };
   var iconImg = {};
   function drawIcon(name, x, y, size) {
@@ -443,51 +581,73 @@
     }
     if (im.complete && im.naturalWidth) c.drawImage(im, x, y, size, size);
   }
-  function wrap(s, maxW, size) {
+  /** 줄 나누기 (띄어쓰기 기준, 한 낱말이 너무 길면 글자로). 최대 max 줄 (넘치면 마지막 줄 …) */
+  function wrap(s, maxW, size, max) {
     var words = s.split(' '), lines = [], cur = '';
-    words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (R.measure(t, size, 700) > maxW && cur) { lines.push(cur); cur = w; } else cur = t; });
-    if (cur) lines.push(cur); return lines;
+    words.forEach(function (w) {
+      var t = cur ? cur + ' ' + w : w;
+      if (R.measure(t, size, 700) <= maxW) { cur = t; return; }
+      if (cur) lines.push(cur);
+      cur = w;
+      while (R.measure(cur, size, 700) > maxW && cur.length > 1) { var k = cur.length - 1; while (k > 1 && R.measure(cur.slice(0, k), size, 700) > maxW) k--; lines.push(cur.slice(0, k)); cur = cur.slice(k); }
+    });
+    if (cur) lines.push(cur);
+    if (max && lines.length > max) { lines = lines.slice(0, max); lines[max - 1] = lines[max - 1].replace(/.$/, '…'); }
+    return lines;
   }
-  /** 카드 자리: 세로 화면 30vw (논리 폭 360 의 30% = 108 × 141, 원본 168×220 비율) */
-  var CW = 108, CH = 141, CG = 10, CY = 236;
+  /** 카드 (v0.3): 112×168, 간격 8px (논리 폭 360 안: 양옆 4px). 바탕 공격 #FDE3E0 · 길 #E1ECF8 · 비 #FCE4EE */
+  var CW = 112, CH = 168, CG = 8, CY = 232;
+  var PICK_BG = { atk: '#FDE3E0', path: '#E1ECF8', rain: '#FCE4EE' };
   function cardX(i) { return (C.W - (CW * 3 + CG * 2)) / 2 + i * (CW + CG); }
   function pickCard(i) {
     var st = S.st, P = S.pickUi;
     if (!st || st.phase !== 'pick' || !P || P.chosen >= 0 || P.t < 0.3) return;
     P.chosen = i; P.ct = 0; A.pick();
   }
+  /** 고른 카드가 날아갈 자리 = 판 오른쪽 위 강화 딱지 칸 */
+  function badgeXY(i) { return { x: F.x + F.w - 24 - i * 26 + 11, y: F.y + 6 + 11 }; }
   function drawPick(dt) {
     var st = S.st, P = S.pickUi, cards = st.pick.cards;
     P.t += dt; if (P.chosen >= 0) P.ct += dt;
+    P.sc = P.sc || [1, 1, 1];
     c.fillStyle = 'rgba(58,53,48,0.5)'; c.fillRect(0, 0, C.W, C.H);
-    R.text('웨이브 ' + st.pick.after + ' 지켰다! 하나 골라요', 180, 196, 18, '#FFFFFF', 'center', 900, U.pencil);
-    R.text('다음 웨이브부터 판 끝까지', 180, 220, 13, '#FFFFFF', 'center', 800, U.pencil);
+    R.text('웨이브 ' + st.pick.after + ' 지켰다! 하나 골라요', 180, 192, 18, '#FFFFFF', 'center', 900, U.pencil);
+    R.text('다음 웨이브부터 판 끝까지', 180, 216, 13, '#FFFFFF', 'center', 800, U.pencil);
+    var m = S.mouse;
     for (var i = 0; i < 3; i++) {
       var q = cards[i], k = Math.max(0, Math.min(1, (P.t - i * 0.08) / 0.3)), e = 1 - Math.pow(1 - k, 3);
       if (k <= 0) continue;
       var x = cardX(i), y = CY + (1 - e) * 60, col = PICK_COL[q.axis], dim = P.chosen >= 0 && P.chosen !== i;
-      c.save(); c.globalAlpha = e * (dim ? 0.55 : 1);
-      c.translate(x + CW / 2, y + CH / 2); c.rotate((i - 1) * 2 * Math.PI / 180); c.translate(-CW / 2, -CH / 2);
-      R.rr(c, 0, 3, CW, CH, 10); c.fillStyle = 'rgba(58,53,48,0.3)'; c.fill();
-      R.rr(c, 0, 0, CW, CH, 10); c.fillStyle = '#FFF6E5'; c.fill();
-      c.save(); R.rr(c, 0, 0, CW, CH, 10); c.clip(); c.fillStyle = col; c.fillRect(0, 0, CW, 24); c.restore();
-      R.rr(c, 0, 0, CW, CH, 10); c.lineWidth = 3; c.strokeStyle = '#3A3530'; c.stroke();
-      c.beginPath(); c.moveTo(0, 24); c.lineTo(CW, 24); c.lineWidth = 2; c.stroke();
-      R.text(PICK_AX[q.axis], CW / 2, 13, 12, '#FFFFFF', 'center', 900, '#3A3530');
-      drawIcon(q.icon, CW / 2 - 24, 30, 48);
-      R.text(q.name, CW / 2, 90, 13, U.pencil, 'center', 900);
-      wrap(q.desc, CW - 12, 11).forEach(function (ln, j) { R.text(ln, CW / 2, 108 + j * 14, 11, U.pencil, 'center', 700); });
-      // 고르면 크레용 동그라미 (0.35초 동안 그려짐)
-      if (P.chosen === i) {
+      // 호버/누름 1.06배 (120ms 로 따라감)
+      var hov = P.chosen < 0 && m && m.x >= x && m.x <= x + CW && m.y >= CY && m.y <= CY + CH, want = (P.chosen === i || hov) ? 1.06 : 1;
+      P.sc[i] += Math.max(-dt / 0.12 * 0.06, Math.min(dt / 0.12 * 0.06, want - P.sc[i]));
+      var sc = P.sc[i], cx = x + CW / 2, cy = y + CH / 2, fly = 0;
+      if (P.chosen === i && P.ct > 0.35) {   // 동그라미 뒤 위 칸(강화 딱지)으로 날아감
+        fly = Math.min(1, (P.ct - 0.35) / 0.3); var fe = fly * fly * (3 - 2 * fly), b = badgeXY(st.picks.length);
+        cx += (b.x - cx) * fe; cy += (b.y - cy) * fe; sc *= 1 - 0.8 * fe;
+      }
+      c.save(); c.globalAlpha = e * (dim ? 0.5 * Math.max(0, 1 - P.ct / 0.4) + 0.05 : 1);
+      c.translate(cx, cy); c.rotate((i - 1) * 2 * Math.PI / 180 * (1 - fly)); c.scale(sc, sc); c.translate(-CW / 2, -CH / 2);
+      R.rr(c, 0, 3, CW, CH, 12); c.fillStyle = 'rgba(58,53,48,0.3)'; c.fill();
+      R.rr(c, 0, 0, CW, CH, 12); c.fillStyle = PICK_BG[q.axis]; c.fill();
+      c.save(); R.rr(c, 0, 0, CW, CH, 12); c.clip(); c.fillStyle = col; c.fillRect(0, 0, CW, 22); c.restore();
+      R.rr(c, 0, 0, CW, CH, 12); c.lineWidth = 2.6; c.strokeStyle = '#3A3530'; c.stroke();
+      c.beginPath(); c.moveTo(0, 22); c.lineTo(CW, 22); c.lineWidth = 2; c.stroke();
+      R.text(PICK_AX[q.axis] + (q.again ? ' · 한 번 더' : ''), CW / 2, 12, 11, '#FFFFFF', 'center', 900, '#3A3530');
+      drawIcon(q.icon, CW / 2 - 19, 28, 38);
+      R.text(q.num || '', CW / 2, 84, 20, col === '#F48FB1' ? '#C2185B' : col, 'center', 900, 4);
+      R.text(q.name, CW / 2, 107, 15, U.pencil, 'center', 900);
+      wrap(q.desc, CW - 12, 12, 3).forEach(function (ln, j) { R.text(ln, CW / 2, 127 + j * 15, 12, U.pencil, 'center', 700); });
+      if (P.chosen === i && fly < 1) {   // 고르면 크레용 동그라미 (0.35초 동안 그려짐)
         var pr = Math.min(1, P.ct / 0.35);
-        c.beginPath(); c.ellipse(CW / 2, CH / 2, CW / 2 + 8, CH / 2 + 8, -0.08, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2.1 * pr);
+        c.beginPath(); c.ellipse(CW / 2, CH / 2, CW / 2 + 7, CH / 2 + 7, -0.08, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2.1 * pr);
         c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = col; c.stroke(); c.lineCap = 'butt';
       }
       c.restore();
       if (P.chosen < 0) S.buttons.push({ id: 'pick' + i, x: x, y: CY, w: CW, h: CH });
     }
-    R.text('1 · 2 · 3 키로도 골라요', 180, CY + CH + 26, 12, '#FFFFFF', 'center', 800, U.pencil);
-    if (P.chosen >= 0 && P.ct >= 0.5) { var ix = P.chosen; S.pickUi = null; K.choose(st, ix); events(); }
+    R.text('1 · 2 · 3 키로도 골라요', 180, CY + CH + 24, 12, '#FFFFFF', 'center', 800, U.pencil);
+    if (P.chosen >= 0 && P.ct >= 0.68) { var ix = P.chosen; S.pickUi = null; K.choose(st, ix); events(); }
   }
 
   function drawToast(dt) {
@@ -512,7 +672,9 @@
         for (var i = 0; i < n; i++) K.step(st, dt / n);
         events();
         if (S.result) S.result.t += dt;
-        for (var j = S.rainFx.length - 1; j >= 0; j--) { S.rainFx[j].t += dt; if (S.rainFx[j].t > 1.4) S.rainFx.splice(j, 1); }
+        for (var j = S.rainFx.length - 1; j >= 0; j--) { S.rainFx[j].t += dt; if (S.rainFx[j].t > 0.6) S.rainFx.splice(j, 1); }
+        eraseStep(dt);
+        if (S.tint) { S.tint.t += dt; if (S.tint.t > 0.4) S.tint = null; }
         if (S.hint > 0) S.hint -= dt;
         if (S.hitT > 0) S.hitT -= dt;
         if (S.pickFlash) { S.pickFlash.t -= dt; if (S.pickFlash.t <= 0) S.pickFlash = null; }
@@ -556,6 +718,8 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) autoPause(); });
     window.addEventListener('blur', autoPause);
     window.addEventListener('keydown', onKey);
+    window.addEventListener('pagehide', abandonOfficial);   // 공식 판 중 창 닫기·게임랜드로 = 0점 공식 판
+    settleStale();
     requestAnimationFrame(loop);
     if (/^#daily$/.test(window.location.hash || '')) {
       try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) { /* 무시 */ }

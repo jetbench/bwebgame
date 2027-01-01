@@ -436,12 +436,14 @@
     document.body.appendChild(box);
     var cells = box.querySelectorAll('.row7 span.on, .row7 span.keep'), k = 0;
     (function next() { if (k >= cells.length || !box.isConnected) return; cells[k].classList.add('pop'); tok(); k++; setTimeout(next, 120); })();
-    function close() { box.remove(); }
+    // v0.2.8: ✕·바깥 톡으로 닫아도 Esc 리스너를 떼어 냄 (창을 여러 번 열고 닫아도 리스너 1개)
+    function onEsc(e) { if (e.key === 'Escape') close(); }
+    function close() { box.remove(); document.removeEventListener('keydown', onEsc); }
     box.querySelector('.x').addEventListener('click', close);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
     box.querySelector('.txt').addEventListener('click', function () { copy(weekText(w)); });
     box.querySelector('.png').addEventListener('click', function () { savePng(w); });
-    document.addEventListener('keydown', function esc1(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc1); } });
+    document.addEventListener('keydown', onEsc);
     if (DEV) window.BUGGI_TODAY.week = { data: w, text: weekText(w) };
   }
   /** 1080×1350 PNG (로그인 없음). file:// 처럼 그림이 캔버스를 더럽히면 그림 없이 다시 그림 */
