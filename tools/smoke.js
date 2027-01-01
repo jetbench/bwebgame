@@ -33,7 +33,8 @@ var PAGES = [
   ['05-block-jigsaw', 'games/05-block-jigsaw/index.html'],
   ['06-buggi-quest', 'games/06-buggi-quest/index.html'],
   ['07-buggi-chalk', 'games/07-buggi-chalk/index.html'],
-  ['08-city-drift', 'games/08-city-drift/index.html']
+  ['08-city-drift', 'games/08-city-drift/index.html'],
+  ['09-daily-english', 'games/09-daily-english/index.html']
 ];
 (async function () {
   var pw = loadPw();
