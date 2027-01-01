@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only dark">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0B1224">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
+<title>버기 시티 드리프트 · Buggi City Drift</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #0B1224;
+    overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #FFF6E5; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="버기 시티 드리프트 게임 화면. 세계 지도에서 도시를 고르고, 코너에서 드리프트로 부스터를 모아 달리는 레이싱 게임입니다. 키보드: 방향키 조향, Space 드리프트, Shift 부스터. 터치: 화면을 좌우로 끌어 조향, 끝까지 끌면 자동 드리프트."></canvas>
+<noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+<!-- 일반 script, 전역 window.G. 빌드/모듈/fetch 없음 (file:// 실행 가능). 소리는 사이트 공용 엔진 ../../shared/audio.js -->
+<script src="js/config.js"></script>
+<script src="js/cities.js"></script>
+<script src="js/track.js"></script>
+<script src="js/core.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/share.js"></script>
+<script src="js/storage.js"></script>
+<script src="../../shared/audio.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/home.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
