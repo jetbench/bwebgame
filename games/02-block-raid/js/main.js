@@ -5,7 +5,8 @@
   var C = G.CONFIG, P = C.palette, K = G.core, R, N = C.size, CELL = C.cell;
   var store = G.storage;
 
-  G.settings = { shake: store.getShake() };
+  G.settings = { shake: store.getShake(), reduce: false };
+  try { G.settings.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { /* 무시 */ }   // (v0.5) 움직임 줄이기: 번쩍임·비네트 약하게
 
   var S = G.S = {
     screen: 'title', screenT: 0, time: 0,
@@ -14,7 +15,8 @@
     stages: store.getStages(), sel: 0, hardMode: false, ruleCard: null, clearInfo: null, lastPlaced: [],
     drag: null, press: null, buttons: [],
     view: { hp: 0, shield: 0, mon: 0 },
-    anim: { clear: [], place: {}, junk: {}, slide: {}, pulse: {}, rowFlash: null, monHit: 0, monAtk: 0, buggiHurt: 0, buggiHop: 0, monDie: 0, legend: [0, 0, 0, 0] },
+    anim: { clear: [], place: {}, junk: {}, slide: {}, pulse: {}, rowFlash: null, monHit: 0, monAtk: 0, buggiHurt: 0, buggiHop: 0, monDie: 0, monFlash: 0, reso: 0, legend: [0, 0, 0, 0] },
+    hitstop: 0, omen: null, confirm: null, hitLog: null,   // (v0.5) 히트스톱(연출만 멈춤) · 보스 전조 · 게임 안 확인 창 · 명중 표시 시각 기록
     timers: [], banner: null, settingsOpen: false, showHint: false,
     overInfo: null, lastStars: 0, friendJoined: false, monDead: false, charmTip: null, menuArm: 0,
     tut: null   // 튜토리얼 { step 0~2, replay, t(단계 시간), trail, bad, end } (v0.2)
@@ -25,7 +27,8 @@
   function banner(textStr, sub, color, dur) { S.banner = { text: textStr, sub: sub, color: color, t: dur || 1.3, max: dur || 1.3 }; }
   function syncView() { var r = S.run; S.view.hp = r.hp; S.view.shield = r.shield; S.view.mon = r.monster.hp; S.tgt = { hp: r.hp, shield: r.shield, mon: r.monster.hp }; }
   function resetAnim() {
-    S.anim.clear = []; S.anim.place = {}; S.anim.junk = {}; S.anim.slide = {}; S.anim.pulse = {}; S.anim.rowFlash = null; S.lastPlaced = []; S.ruleCard = null; S.anim.legend = [0, 0, 0, 0]; S.anim.monHit = S.anim.monAtk = S.anim.buggiHurt = S.anim.buggiHop = S.anim.monDie = 0;
+    S.anim.clear = []; S.anim.place = {}; S.anim.junk = {}; S.anim.slide = {}; S.anim.pulse = {}; S.anim.rowFlash = null; S.lastPlaced = []; S.ruleCard = null; S.anim.legend = [0, 0, 0, 0]; S.anim.monHit = S.anim.monAtk = S.anim.buggiHurt = S.anim.buggiHop = S.anim.monDie = S.anim.monFlash = S.anim.reso = 0;
+    S.hitstop = 0; S.omen = null;
     S.timers = []; S.monDead = false; S.drag = null; G.fx.clear();
   }
   function setScreen(s) { S.screen = s; S.screenT = 0; }
@@ -45,8 +48,11 @@
   function floorIntro() {
     var def = K.monsterDef(S.run), sd = K.stageDef(S.run), st = S.run.stage;
     var sub = def.boss ? '보스! ' + (BOSS_SUB[def.id] || '') : def.mid ? '중간 보스' : S.run.floor === 1 && st > 1 ? sd.rules[0][1] : '예고 말풍선을 보고 대비!';
-    banner(sd.name + ' ' + S.run.floor + '층 · ' + def.name, sub, def.boss ? '#ffb3ba' : P.paper, 1.6);
-    if (def.boss) { G.audio.boss(); G.fx.shake(1); }
+    if (def.boss && !S.tut) {
+      // (v0.5) 보스 입장 전 1.5초 전조: 음악 끊고 심장박동 2번 + 가장자리 붉은 비네트 (흔들림 없음). 그 뒤 이름 띠
+      S.omen = { t: 0, dur: C.omen.sec, beats: 0 }; S.banner = null;
+      later(C.omen.sec, function () { if (!S.run) return; banner(sd.name + ' ' + S.run.floor + '층 · ' + def.name, sub, '#ffb3ba', 1.6); G.audio.boss(); });
+    } else banner(sd.name + ' ' + S.run.floor + '층 · ' + def.name, sub, def.boss ? '#ffb3ba' : P.paper, 1.6);
     // 스테이지 첫 층: 새 규칙 카드 (처음 한 번 — 1스테이지는 튜토리얼이 대신)
     if (S.run.floor === 1 && st > 1 && !S.stages.seen[st - 1] && !S.tut) { S.ruleCard = { stage: st, t: 0 }; S.banner = null; }
   }
@@ -80,6 +86,11 @@
     stage = stage || S.curStage || 1;
     if (!isOpen(stage)) stage = 1;
     startRun(K.newRun({ hpLevel: S.upg.hp, slotLevel: S.upg.slot, stage: stage, hard: !!hard, unlocked: K.unlockedCharms(clearedCount()) }));
+  }
+  /** (v0.5) 이어하던 판이 있으면 새 판 전에 게임 안 확인 창 (브라우저 confirm 안 씀) */
+  function confirmNew(fn) {
+    if (S.saved && !S.run) { S.confirm = { fn: fn, t: 0, stage: S.saved.stage || 1, floor: S.saved.floor }; G.audio.pick(); return; }
+    fn();
   }
   function goMap(sel) { resetAnim(); S.run = null; S.tut = null; S.saved = store.getRun(); S.sel = sel || 0; G.audio.music(0); setScreen('map'); }
 
@@ -137,6 +148,26 @@
 
     if (ev.lines) {
       G.audio.clear(ev.lines, ev.combo);
+      // (v0.5) 타격감: 판정·숫자는 같은 프레임에 (예전엔 빛 구슬이 닿는 0.38초 뒤). 빛 궤적은 그대로 날아감
+      var crit = ev.lines >= 2 || ev.combo >= 5 || ev.dmg >= 20;
+      if (ev.dmg > 0 || ev.monsterBlocked) {
+        A.monFlash = C.hitFx.flashSec; A.monHit = 0.25;
+        S.hitstop = Math.max(S.hitstop, crit ? C.hitFx.stopCrit : C.hitFx.stop);
+        G.audio.hit(crit);
+        G.fx.shake(ev.lines >= 2 ? 1 : 0.6);
+        G.fx.burst(mx, my, P.fire, 14, 160, 6);
+        G.fx.pop(mx, my - 20, '-' + ev.dmg, crit ? P.lantern : P.fire, crit ? 32 : 28);
+        if (ev.monsterBlocked) G.fx.pop(mx - 40, my + 30, '막힘 ' + ev.monsterBlocked, P.shield, 14);
+        S.tgt.mon = run.monster.hp;
+        S.hitLog = { at: performance.now(), frame: G.debug ? G.debug.frames : 0, dmg: ev.dmg, crit: crit, stop: S.hitstop };
+      }
+      if (ev.combo >= 3) G.fx.pop(300, C.boardY - 8, '콤보 ' + ev.combo + '!', ev.combo >= 8 ? P.lantern : P.paper, 14 + Math.min(8, ev.combo));
+      if (ev.combo === C.hitFx.perfect) {   // 8콤보 퍼펙트: 소리 + 스테이지 강조색 파티클 12개
+        var acc = K.stageDef(run).theme.accent;
+        G.audio.perfect();
+        G.fx.burst(180, C.boardY + 160, acc, 12, 220, 7);
+        G.fx.pop(180, C.boardY + 116, '퍼펙트!', acc, 30, 0.05);
+      }
       ev.cleared.forEach(function (q, n) {
         A.clear.push({ i: q.i, c: q.c, t: 0 });
         var p = R.cellCenter(q.i);
@@ -152,21 +183,12 @@
         var p = R.cellCenter(q.i), delay = n * 0.025;
         if (q.c === 2) G.fx.orb(p[0], p[1], 104, 136, P.shield, delay, function () { if (first.sh) { first.sh = false; G.audio.shield(); } });
         else if (q.c === 3) G.fx.orb(p[0], p[1], bx, byy, P.leaf, delay, function () { if (first.hl) { first.hl = false; G.audio.heal(); } });
-        else G.fx.orb(p[0], p[1], mx, my, q.c === 1 ? P.fire : P.paper, delay, function () {
-          if (!first.atk) return; first.atk = false;
-          A.monHit = 0.25; G.audio.hit(ev.dmg >= 20);
-          G.fx.shake(ev.lines >= 2 ? 1 : 0.6);
-          G.fx.burst(mx, my, P.fire, 14, 160, 6);
-          G.fx.pop(mx, my - 20, '-' + ev.dmg, P.fire, 28);
-          if (ev.monsterBlocked) G.fx.pop(mx - 40, my + 30, '막힘 ' + ev.monsterBlocked, P.shield, 14, 0.1);
-          S.tgt.mon = run.monster.hp;
-        });
+        else G.fx.orb(p[0], p[1], mx, my, q.c === 1 ? P.fire : P.paper, delay);   // 빛 궤적만 (판정은 위에서 즉시)
       });
-      later(0.45, function () {
-        if (ev.shield) G.fx.pop(104, 112, '+' + ev.shield + ' 방패', P.shield, 18);
-        if (ev.heal) G.fx.pop(52, 104, '+' + ev.heal + ' HP', P.leaf, 18, 0.08);
-        S.tgt.shield = tgtSh; S.tgt.hp = tgtHp; A.buggiHop = 0.3;
-      });
+      if (ev.shield) G.fx.pop(104, 112, '+' + ev.shield + ' 방패', P.shield, 18);
+      if (ev.heal) G.fx.pop(52, 104, '+' + ev.heal + ' HP', P.leaf, 18, 0.04);
+      S.tgt.shield = tgtSh; S.tgt.hp = tgtHp;
+      if (ev.shield || ev.heal) A.buggiHop = 0.3;
     } else if (ev.comboLost) G.fx.pop(60, 62, '콤보 끝', '#aab4dd', 13);
 
     if (ev.acts && ev.acts.length) {
@@ -344,13 +366,15 @@
       if (S.run) save();   // 처음 화면에서는 저장을 건드리지 않음 (S.run 없음 → save() 가 지워 버리지 않게)
       startTutorial(true); return;
     }
-    if (id === 'new') { if (clearedCount() > 0 && store.isTutDone()) { goMap(); return; } newGame(1); return; }
+    if (id === 'new') { if (clearedCount() > 0 && store.isTutDone()) { goMap(); return; } confirmNew(function () { newGame(1); }); return; }
+    if (id === 'confirmYes') { var cf = S.confirm; S.confirm = null; if (cf) { store.clearRun(); S.saved = null; cf.fn(); } return; }
+    if (id === 'confirmNo') { S.confirm = null; G.audio.pick(); return; }
     if (id === 'continue') { if (S.saved) startRun(S.saved); return; }
     if (id === 'retry') { newGame(S.run ? S.run.stage : S.curStage, S.run ? S.run.hard : false); return; }
     if (id === 'map') { if (S.run && S.screen === 'play') save(); goMap(S.run ? S.run.stage : 0); return; }
     if (id === 'title') { resetAnim(); S.run = null; S.saved = store.getRun(); G.audio.music(0); setScreen('title'); return; }
     if (id.indexOf('stage:') === 0) { var sk = +id.slice(6); if (isOpen(sk)) { S.sel = S.sel === sk ? 0 : sk; G.audio.pick(); } else G.audio.bad(); return; }
-    if (id === 'go') { if (S.sel && isOpen(S.sel)) newGame(S.sel, S.hardMode); return; }
+    if (id === 'go') { if (S.sel && isOpen(S.sel)) { var gs = S.sel, gh = S.hardMode; confirmNew(function () { newGame(gs, gh); }); } return; }
     if (id === 'hardToggle') { if (clearedCount() >= K.STAGE_N) { S.hardMode = !S.hardMode; G.audio.pick(); } return; }
     if (id === 'nextStage') { var nx = S.clearInfo ? S.clearInfo.stage + 1 : 1; if (nx <= K.STAGE_N && isOpen(nx)) newGame(nx, S.clearInfo && S.clearInfo.hard); else goMap(); return; }
     if (id === 'ruleOk') { closeRuleCard(); return; }
@@ -370,6 +394,12 @@
       setScreen('play'); save();
       floorIntro();
       if (out.replaced) G.fx.pop(120, 214, K.CHARMS[out.replaced].name + ' → ' + K.CHARMS[out.got].name, P.paper, 12, 0.3);
+      if (out.pick === 'heal') { G.audio.heal(); G.fx.pop(62, 110, '+' + out.heal + ' HP', P.leaf, 24); G.fx.burst(62, 140, P.leaf, 16, 140, 5); }
+      if (out.resoNew) {   // (v0.5) 공명! 0.5초 연출 + 소리 (금색 테두리는 부적 줄에 계속)
+        S.anim.reso = C.reso.fxSec; G.audio.reso();
+        G.fx.burst(60, 211, '#ffd84a', 18, 180, 5);
+        G.fx.pop(180, 236, '공명! 효과 +' + Math.round(C.reso.bonus * 100) + '%', '#ffd84a', 24);
+      }
       return;
     }
     if (id === 'skill') {
@@ -378,7 +408,10 @@
       G.audio.rescue();
       ev.junkCleared.forEach(function (i) { S.anim.clear.push({ i: i, c: 4, t: 0 }); var p = R.cellCenter(i); G.fx.burst(p[0], p[1], P.yellow, 4, 120, 5); });
       G.fx.pop(180, C.boardY + 150, '노란 버기 도와줘!', P.yellow, 22);
-      later(0.3, function () { S.anim.monHit = 0.25; G.audio.hit(true); G.fx.pop(268, 104, '-' + ev.dmg, P.fire, 26); S.tgt.mon = S.run.monster.hp; S.tgt.shield = S.run.shield; G.fx.shake(1); });
+      // (v0.5) 명중은 즉시 (예전 0.3초 뒤)
+      S.anim.monHit = 0.25; S.anim.monFlash = C.hitFx.flashSec; S.hitstop = Math.max(S.hitstop, C.hitFx.stopCrit);
+      G.audio.hit(true); G.fx.pop(268, 104, '-' + ev.dmg, P.fire, 30); S.tgt.mon = S.run.monster.hp; S.tgt.shield = S.run.shield; G.fx.shake(1);
+      S.hitLog = { at: performance.now(), frame: G.debug ? G.debug.frames : 0, dmg: ev.dmg, crit: true, stop: S.hitstop };
       if (ev.killed) onKilled(ev);
       save();
       return;
@@ -392,6 +425,7 @@
     S.charmTip = null;
     if (S.settingsOpen) { var b0 = hitButton(p[0], p[1]); if (b0) S.press = b0; return; }
     if (S.ruleCard) { S.press = 'ruleOk'; return; }   // 규칙 카드: 아무 데나 눌러 닫기
+    if (S.confirm) { var bc = hitButton(p[0], p[1]); if (bc === 'confirmYes' || bc === 'confirmNo') S.press = bc; return; }   // 확인 창: 두 버튼만
     var ti = trayHit(p[0], p[1]);
     if (ti >= 0) {
       S.drag = { ti: ti, touch: e.pointerType !== 'mouse', age: 0, id: e.pointerId };
@@ -430,16 +464,27 @@
   // ───── 루프 ─────
   var last = 0;
   function loop(now) {
-    var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    var rdt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
-    S.time += dt; S.screenT += dt;
-    if (S.menuArm > 0) S.menuArm -= dt;
-    if (S.charmTip) { S.charmTip.t -= dt; if (S.charmTip.t <= 0) S.charmTip = null; }
+    // (v0.5) 히트스톱: 연출(파티클·애니메이션·몬스터 흔들림)만 잠깐 멈춤. 입력·판 시간·타이머는 그대로 (턴제)
+    var dt = rdt;
+    if (S.hitstop > 0) { S.hitstop = Math.max(0, S.hitstop - rdt); dt = 0; }
+    if (S.anim.monFlash > 0) S.anim.monFlash = Math.max(0, S.anim.monFlash - rdt);
+    if (S.anim.reso > 0) S.anim.reso = Math.max(0, S.anim.reso - rdt);
+    if (S.confirm) S.confirm.t += rdt;
+    if (S.omen) {
+      var om = S.omen; om.t += rdt;
+      if (om.beats < C.omen.beats.length && om.t >= C.omen.beats[om.beats]) { om.beats++; G.audio.heartbeat(); }
+      if (om.t >= om.dur) S.omen = null;
+    }
+    S.time += dt; S.screenT += rdt;
+    if (S.menuArm > 0) S.menuArm -= rdt;
+    if (S.charmTip) { S.charmTip.t -= rdt; if (S.charmTip.t <= 0) S.charmTip = null; }
     // 일시정지(설정 창이 열려 있음) 동안은 판 시간·몬스터 타이머가 흐르지 않는다
     var frozen = (S.settingsOpen && (S.screen === 'play' || S.screen === 'reward'));
-    if (S.screen === 'play' && S.run && !document.hidden && !frozen && !S.ruleCard) S.run.time += dt;
+    if (S.screen === 'play' && S.run && !document.hidden && !frozen && !S.ruleCard) S.run.time += rdt;
     if (!frozen) for (var i = S.timers.length - 1; i >= 0; i--) {
-      var tm = S.timers[i]; tm.t -= dt;
+      var tm = S.timers[i]; tm.t -= rdt;
       if (tm.t <= 0) { S.timers.splice(i, 1); try { tm.fn(); } catch (er) { if (window.console) console.error(er); } }
     }
     var A = S.anim;
@@ -450,16 +495,16 @@
     if (A.rowFlash) { A.rowFlash.t += dt; if (A.rowFlash.t > 0.6) A.rowFlash = null; }
     if (S.ruleCard) S.ruleCard.t += dt;
     if (S.clearInfo) S.clearInfo.t += dt;
-    G.audio.musicPause(frozen || document.hidden || !!S.ruleCard);
+    G.audio.musicPause(frozen || document.hidden || !!S.ruleCard || !!S.omen);
     for (var q in A.junk) { if (A.junk[q] < -0.5) continue; A.junk[q] += dt; if (A.junk[q] > 0.35) { delete A.junk[q]; G.fx.burst(R.cellCenter(+q)[0], R.cellCenter(+q)[1] + 14, '#c7cbe0', 3, 60, 3); } }
     ['monHit', 'monAtk', 'buggiHurt', 'buggiHop', 'monDie'].forEach(function (n) { if (A[n] > 0) A[n] = Math.max(0, A[n] - dt); });
     if (S.drag) S.drag.age += dt;
     for (var lg = 1; lg <= 3; lg++) if (A.legend[lg] > 0) A.legend[lg] = Math.max(0, A.legend[lg] - dt);
     if (S.tut && !frozen) {
-      S.tut.t += dt; if (S.tut.bad > 0) S.tut.bad = Math.max(0, S.tut.bad - dt);
-      var tr = S.tut.trail; if (tr) { tr.t += dt; if (tr.t > TUT.trailSec + 0.5) S.tut.trail = null; }
+      S.tut.t += rdt; if (S.tut.bad > 0) S.tut.bad = Math.max(0, S.tut.bad - rdt);
+      var tr = S.tut.trail; if (tr) { tr.t += rdt; if (tr.t > TUT.trailSec + 0.5) S.tut.trail = null; }
     }
-    if (S.banner) { S.banner.t -= dt; if (S.banner.t <= 0) S.banner = null; }
+    if (S.banner) { S.banner.t -= rdt; if (S.banner.t <= 0) S.banner = null; }
     if (S.run && S.tgt) {
       var f = Math.min(1, dt * 8);
       S.view.hp += (S.tgt.hp - S.view.hp) * f; S.view.shield += (S.tgt.shield - S.view.shield) * f; S.view.mon += (S.tgt.mon - S.view.mon) * Math.min(1, dt * 5);
@@ -490,6 +535,7 @@
     window.addEventListener('blur', autoPause);
     window.addEventListener('pagehide', save);
     window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && S.confirm) { S.confirm = null; return; }
       if (e.key === 'Escape') { if (S.ruleCard && !S.settingsOpen) { closeRuleCard(); return; } S.settingsOpen = !S.settingsOpen; }
       if ((e.key === 'Enter' || e.key === ' ') && S.ruleCard && !S.settingsOpen) closeRuleCard();
       if (e.key === 'm' || e.key === 'M') G.audio.toggleMute();

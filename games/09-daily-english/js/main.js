@@ -10,7 +10,7 @@
   var S = {
     screen: 'home', today: '', scene: null, set: [], idx: 0, mode: 'today', rv: null,
     listening: false, interim: '', result: null, msg: '', msgKind: '',
-    micBlocked: false, selfChosen: false, listened: {}, speakingWord: -1, partnerTalk: false,
+    micBlocked: ST.getMicBlocked(), selfChosen: false, listened: {}, speakingWord: -1, partnerTalk: false,
     calY: 0, calM: 0, rvTab: 'date', justStamped: '', recToken: 0
   };
   var nowOverride = null;
@@ -108,6 +108,7 @@
     var support = '';
     if (!G.rec.supported) support = '<div class="note"><b>이 브라우저는 음성 인식을 지원하지 않아요.</b> 원어민 발음을 듣고 소리 내어 따라 말한 뒤 「따라 말했어요」를 누르는 <b>스스로 체크</b>로도 출석할 수 있어요. (채점은 크롬·엣지·삼성 인터넷에서 돼요)</div>';
     else if (S.micBlocked) support = '<div class="note"><b>마이크 권한이 막혀 있어요.</b> 주소창 옆 자물쇠에서 마이크를 허용하면 채점돼요. 지금은 스스로 체크로 할 수 있어요.</div>';
+    if (ST.memoryOnly()) support = '<div class="note warn" role="alert"><b>이 브라우저는 출석을 저장하지 못해요.</b> (시크릿 창·저장 꺼짐) 창을 닫으면 오늘 기록이 사라져요.</div>' + support;
     if (!G.tts.supported) support += '<div class="note">이 브라우저는 영어 읽어 주기를 지원하지 않아요. 문장을 보고 따라 읽어 보세요.</div>';
     app.innerHTML = topBar('버기 매일 영어') +
       '<div class="hero"><img src="assets/buggi.svg" alt="버기" width="104" height="124"><div class="bubble">' + bubble + '</div></div>' +
@@ -180,7 +181,8 @@
       micBtn = '<div class="note">' + (S.selfChosen && G.rec.supported && !S.micBlocked ? '<b>스스로 체크 중이에요.</b> ' : '') +
         '① 🔊 듣고 ② 소리 내어 따라 말한 뒤 ③ 아래 버튼을 눌러요.</div>' +
         '<button class="mic self" data-act="self"' + (canSelf ? '' : ' disabled') + '>🙋 따라 말했어요<small>' + (canSelf ? '스스로 체크' : '먼저 🔊 듣기를 눌러요') + '</small></button>' +
-        (S.selfChosen && G.rec.supported && !S.micBlocked ? '<div style="text-align:center"><button class="link" data-act="usemic">🎤 마이크 채점으로 돌아가기</button></div>' : '');
+        (S.selfChosen && G.rec.supported && !S.micBlocked ? '<div style="text-align:center"><button class="link" data-act="usemic">🎤 마이크 채점으로 돌아가기</button></div>' : '') +
+        (G.rec.supported && S.micBlocked ? '<div style="text-align:center"><button class="link" data-act="usemic">🎤 마이크를 허용했다면 다시 시도</button></div>' : '');
     } else {
       micBtn = '<button class="mic' + (S.listening ? ' listen' : '') + '" data-act="mic">' + (S.listening ? '● 듣고 있어요…<small>말이 끝나면 자동으로 채점 · 누르면 멈춤</small>' : '🎤 따라 말하기<small>' + (res ? '다시 도전 (무제한)' : '누르고 영어로 대답해요') + '</small>') + '</button>';
     }
@@ -219,7 +221,7 @@
   function listen(rate) {
     var sent = curSentence();
     G.sfx.unlock();
-    S.listened[sent.id] = true; S.partnerTalk = false;
+    S.listened[sent.id] = true; partnerOff();
     var starts = [], pos = 0;
     sent.en.split(/\s+/).forEach(function (w) { var i = sent.en.indexOf(w, pos); starts.push(i); pos = i + w.length; });
     G.tts.speak(sent.en, {
@@ -232,6 +234,8 @@
     });
     if (selfMode()) { var b = $('[data-act="self"]'); if (b && b.disabled) render(); }
   }
+  /** 버기 대사 읽기 표시 끄기 (다른 말이 시작되면 이전 말의 onEnd 는 안 옴 — speech.js) */
+  function partnerOff() { S.partnerTalk = false; var r = $('.replay'); if (r) r.classList.remove('on'); }
   function hiWord(k) {
     S.speakingWord = k;
     var ws = app.querySelectorAll('.w');
@@ -241,7 +245,7 @@
     var sent = curSentence(), w = sent.en.split(/\s+/)[i];
     if (!w) return;
     w = w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, '');
-    hiWord(i);
+    partnerOff(); hiWord(i);
     if (!G.tts.speak(w, { rate: 0.8, onEnd: function () { hiWord(-1); } })) { hiWord(-1); toast('이 브라우저는 읽어 주기를 지원하지 않아요'); }
   }
 
@@ -259,7 +263,7 @@
         if (tok !== S.recToken) return;
         S.listening = false;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
-          S.micBlocked = true; S.msg = '마이크 권한이 막혀 있어요. 스스로 체크로 바꿨어요 (설정에서 허용하면 채점돼요).'; S.msgKind = 'err';
+          S.micBlocked = true; ST.setMicBlocked(true); S.msg = '마이크 권한이 막혀 있어요. 스스로 체크로 바꿨어요 (설정에서 허용하면 채점돼요).'; S.msgKind = 'err';
         } else if (code === 'no-speech') { S.msg = '소리가 안 들렸어요. 마이크 가까이에서 또박또박 말해 봐요!'; S.msgKind = 'warn'; }
         else if (code === 'audio-capture') { S.msg = '마이크를 찾을 수 없어요. 마이크 연결을 확인하거나 스스로 체크로 해요.'; S.msgKind = 'err'; }
         else if (code === 'network') { S.msg = '음성 인식 서버에 연결하지 못했어요(인터넷 확인). 스스로 체크로도 할 수 있어요.'; S.msgKind = 'err'; }
@@ -491,7 +495,7 @@
       case 'mic': startMic(); break;
       case 'self': selfCheck(); break;
       case 'useself': stopAll(); S.selfChosen = true; S.msg = ''; S.msgKind = ''; render(); break;
-      case 'usemic': S.selfChosen = false; render(); break;
+      case 'usemic': S.selfChosen = false; if (S.micBlocked) { S.micBlocked = false; ST.setMicBlocked(false); } render(); break;
       case 'pm': S.calM--; if (S.calM < 1) { S.calM = 12; S.calY--; } render(); break;
       case 'nm': S.calM++; if (S.calM > 12) { S.calM = 1; S.calY++; } render(); break;
       case 'tab': S.rvTab = b.getAttribute('data-t'); render(); break;

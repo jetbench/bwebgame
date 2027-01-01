@@ -43,19 +43,20 @@
   var CH = C.charm;
   function pctUp(m) { return '+' + Math.round((m - 1) * 100) + '%'; }
   var CHARMS = {
-    fire: { name: '불꽃 부적', desc: '빨강 공격 ' + pctUp(CH.fireMult), icon: 'fire', pair: 'fire' },
-    wall: { name: '두 겹 방패', desc: CH.wallLines + '줄 이상 동시에 지우면 방패 +' + CH.wallShield, icon: 'shield', pair: 'any' },
-    sprout: { name: '새싹 부적', desc: '콤보 ' + CH.sproutCombo + '부터 지울 때마다 HP +' + CH.sproutHeal, icon: 'leaf', pair: 'any' },
-    broom: { name: '먼지털이', desc: '회색 방해 블록 1칸 지우면 공격 +' + CH.broomPer, icon: 'broom', pair: 'junk' },
-    lantern: { name: '등불 부적', desc: '콤보 배수 ' + CH.lanternStep + '배 빠르게', icon: 'lantern', pair: 'any' },
-    thorn: { name: '가시 방패', desc: '방패 ' + pctUp(CH.thornShield) + ', 막으면 ' + CH.thornMult + '배 되갚기', icon: 'thorn', pair: 'shield' },
-    frost: { name: '서리 장갑', desc: '얼음이 한 번에 깨지고 1개당 공격 +' + CH.frostDmg, icon: 'frost', pair: 'any', from: 1 },
-    ember: { name: '불씨 주머니', desc: '폭탄 5×5, 용암 식히기 공격 ×' + CH.emberLava, icon: 'ember', pair: 'fire', from: 2 },
-    shell: { name: '조개 나팔', desc: '방울 1개당 방패 +' + CH.shellShield + ' · HP +' + CH.shellHeal, icon: 'shell', pair: 'shield', from: 3 },
-    feather: { name: '깃털 부적', desc: '연쇄·물결로 지운 줄마다 공격 +' + CH.featherDmg, icon: 'feather', pair: 'any', from: 4 },
-    starlamp: { name: '별빛 등잔', desc: '어둠 시야 +' + CH.starR + '칸, 모든 공격 ' + pctUp(1 + CH.starDmg), icon: 'starlamp', pair: 'any', from: 5 }
+    fire: { fam: 'red', name: '불꽃 부적', desc: '빨강 공격 ' + pctUp(CH.fireMult), icon: 'fire', pair: 'fire' },
+    wall: { fam: 'blue', name: '두 겹 방패', desc: CH.wallLines + '줄 이상 동시에 지우면 방패 +' + CH.wallShield, icon: 'shield', pair: 'any' },
+    sprout: { fam: 'green', name: '새싹 부적', desc: '콤보 ' + CH.sproutCombo + '부터 지울 때마다 HP +' + CH.sproutHeal, icon: 'leaf', pair: 'any' },
+    broom: { fam: 'red', name: '먼지털이', desc: '회색 방해 블록 1칸 지우면 공격 +' + CH.broomPer, icon: 'broom', pair: 'junk' },
+    lantern: { fam: 'green', name: '등불 부적', desc: '콤보 배수 ' + CH.lanternStep + '배 빠르게', icon: 'lantern', pair: 'any' },
+    thorn: { fam: 'blue', name: '가시 방패', desc: '방패 ' + pctUp(CH.thornShield) + ', 막으면 ' + CH.thornMult + '배 되갚기', icon: 'thorn', pair: 'shield' },
+    frost: { fam: 'red', name: '서리 장갑', desc: '얼음이 한 번에 깨지고 1개당 공격 +' + CH.frostDmg, icon: 'frost', pair: 'any', from: 1 },
+    ember: { fam: 'red', name: '불씨 주머니', desc: '폭탄 5×5, 용암 식히기 공격 ×' + CH.emberLava, icon: 'ember', pair: 'fire', from: 2 },
+    shell: { fam: 'blue', name: '조개 나팔', desc: '방울 1개당 방패 +' + CH.shellShield + ' · HP +' + CH.shellHeal, icon: 'shell', pair: 'shield', from: 3 },
+    feather: { fam: 'green', name: '깃털 부적', desc: '연쇄·물결로 지운 줄마다 공격 +' + CH.featherDmg, icon: 'feather', pair: 'any', from: 4 },
+    starlamp: { fam: 'green', name: '별빛 등잔', desc: '어둠 시야 +' + CH.starR + '칸, 모든 공격 ' + pctUp(1 + CH.starDmg), icon: 'starlamp', pair: 'any', from: 5 }
   };
   var CHARM_IDS = Object.keys(CHARMS);
+  var FAMS = { red: '빨강', blue: '파랑', green: '초록' };   // (v0.5) 공명 줄 색 (부적 fam)
   var BASE_CHARMS = CHARM_IDS.filter(function (id) { return !CHARMS[id].from; });
 
   // 몬스터 (모두 오리지널: 종이공예 괴물). 행동 패턴을 순서대로 돈다. t = 몇 턴 뒤. form = 그림 모양.
@@ -74,7 +75,7 @@
       { id: 'frostink', form: 'ink', name: '꽁꽁 잉크방울', hp: 58, tracks: [[{ k: 'atk', t: 3, v: 7 }, { k: 'freeze', t: 2, v: 3 }, { k: 'atk', t: 2, v: 6 }, { k: 'junk', t: 2, v: 2 }]] },
       { id: 'icecrab', form: 'crab', name: '얼음 가위게', hp: 92, tracks: [[{ k: 'atk', t: 3, v: 10 }, { k: 'freeze', t: 2, v: 3 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 8 }]] },
       { id: 'icicle', form: 'knight', name: '고드름 기사', hp: 140, mid: true, tracks: [[{ k: 'freeze', t: 2, v: 4 }, { k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 2, v: 11 }]] },
-      { id: 'frostbear', form: 'bear', name: '서리 종이곰', hp: 240, boss: true,
+      { id: 'frostbear', form: 'bear', name: '서리 종이곰', hp: 190, boss: true,
         tracks: [[{ k: 'atk', t: 3, v: 14 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 3, v: 15 }], [{ k: 'freeze', t: 3, v: 3 }, { k: 'junk', t: 3, v: 2 }]],
         phases: [{ at: 0.5, msg: '눈보라! 더 많이 얼려요', tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 3, v: 17 }], [{ k: 'freeze', t: 3, v: 4 }]] }] }
     ],
@@ -83,7 +84,7 @@
       { id: 'magma', form: 'ink', name: '부글 용암방울', hp: 70, tracks: [[{ k: 'atk', t: 3, v: 8 }, { k: 'lava', t: 2, v: 2 }, { k: 'atk', t: 2, v: 6 }]] },
       { id: 'ashcrab', form: 'crab', name: '화산재 가위게', hp: 110, tracks: [[{ k: 'atk', t: 3, v: 11 }, { k: 'guard', t: 2, v: 10 }, { k: 'lava', t: 2, v: 2 }, { k: 'atk', t: 2, v: 8 }]] },
       { id: 'obsidian', form: 'knight', name: '흑요석 기사', hp: 185, mid: true, tracks: [[{ k: 'lava', t: 2, v: 2 }, { k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 2, v: 11 }]] },
-      { id: 'lavatoad', form: 'toad', name: '용암 종이두꺼비', hp: 400, boss: true,
+      { id: 'lavatoad', form: 'toad', name: '용암 종이두꺼비', hp: 440, boss: true,
         tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 3, v: 20 }], [{ k: 'lava', t: 2, v: 2 }, { k: 'junk', t: 3, v: 3 }]],
         phases: [{ at: 0.5, msg: '분화! 용암이 빨리 번져요', rule: { lavaEvery: 2 }, tracks: [[{ k: 'atk', t: 3, v: 16 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'lava', t: 2, v: 3 }]] }] }
     ],
@@ -92,7 +93,7 @@
       { id: 'squidink', form: 'ink', name: '먹물 잉크방울', hp: 66, tracks: [[{ k: 'atk', t: 3, v: 8 }, { k: 'junk', t: 2, v: 3 }, { k: 'bubble', t: 2, v: 3 }, { k: 'atk', t: 2, v: 7 }]] },
       { id: 'shellcrab', form: 'crab', name: '소라 가위게', hp: 100, tracks: [[{ k: 'atk', t: 3, v: 11 }, { k: 'bubble', t: 2, v: 4 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 9 }]] },
       { id: 'coral', form: 'knight', name: '산호 기사', hp: 150, mid: true, tracks: [[{ k: 'junk', t: 2, v: 3 }, { k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 2, v: 12 }]] },
-      { id: 'octo', form: 'octo', name: '소용돌이 종이문어', hp: 400, boss: true,
+      { id: 'octo', form: 'octo', name: '소용돌이 종이문어', hp: 420, boss: true,
         tracks: [[{ k: 'atk', t: 3, v: 16 }, { k: 'guard', t: 2, v: 16 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 3 }, { k: 'bubble', t: 3, v: 4 }]],
         phases: [{ at: 0.5, msg: '소용돌이! 물결이 매 턴 밀려요', rule: { waveEvery: 1 }, tracks: [[{ k: 'atk', t: 3, v: 16 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 3, v: 22 }], [{ k: 'junk', t: 2, v: 3 }]] }] }
     ],
@@ -110,7 +111,7 @@
       { id: 'voidink', form: 'ink', name: '밤안개 방울', hp: 74, tracks: [[{ k: 'atk', t: 3, v: 8 }, { k: 'freeze', t: 2, v: 3 }, { k: 'atk', t: 2, v: 7 }]] },
       { id: 'bonecrab', form: 'crab', name: '뼈종이 가위게', hp: 100, tracks: [[{ k: 'atk', t: 3, v: 12 }, { k: 'lava', t: 2, v: 2 }, { k: 'guard', t: 2, v: 10 }, { k: 'atk', t: 2, v: 9 }]] },
       { id: 'darkknight', form: 'knight', name: '검은 압정 기사', hp: 125, mid: true, tracks: [[{ k: 'lock', t: 2, v: 2 }, { k: 'atk', t: 3, v: 15 }, { k: 'freeze', t: 2, v: 3 }, { k: 'atk', t: 2, v: 12 }]] },
-      { id: 'king', form: 'king', name: '그림자 종이왕', hp: 270, boss: true,
+      { id: 'king', form: 'king', name: '그림자 종이왕', hp: 240, boss: true,
         tracks: [[{ k: 'atk', t: 3, v: 15 }, { k: 'guard', t: 2, v: 14 }, { k: 'atk', t: 3, v: 20 }], [{ k: 'junk', t: 2, v: 3 }, { k: 'junk', t: 3, v: 3 }]],
         phases: [
           { at: 0.66, msg: '2단계: 얼음과 봉인!', tracks: [[{ k: 'atk', t: 3, v: 16 }, { k: 'guard', t: 2, v: 12 }, { k: 'atk', t: 3, v: 20 }], [{ k: 'freeze', t: 2, v: 3 }, { k: 'lock', t: 4, v: 1 }]] },
@@ -120,6 +121,7 @@
   ];
   var MONSTERS = STAGE_MONSTERS[0];   // (옛 이름) 1스테이지 몬스터
   var STAGE_N = STAGE_MONSTERS.length, FLOORS = 5;
+  var RESO_HEAL = 3;   // (v0.5) 3층 특별 선택에서 「HP 회복」 카드 번호
 
   // ───── 난수 (mulberry32, 상태를 run.s 에 저장) ─────
   function rnd(run) {
@@ -212,7 +214,8 @@
   function scaleV(run, it) { return it.k === 'atk' && run.hard ? Math.round(it.v * C.hard.atk) : it.v; }
   function makeMonster(run) {
     var m = STAGE_MONSTERS[run.stage - 1][run.floor - 1];
-    var hp = run.hard ? Math.round(m.hp * C.hard.hp) : m.hp;
+    var hp = Math.round(m.hp * (C.floorHpMult ? C.floorHpMult[run.floor - 1] || 1 : 1));
+    if (run.hard) hp = Math.round(hp * C.hard.hp);
     return { id: m.id, hp: hp, maxHp: hp, block: 0, ph: 0, tracks: m.tracks.map(function (p) { return { i: 0, t: p[0].t }; }) };
   }
   function monsterDef(run) { return STAGE_MONSTERS[(run.stage || 1) - 1][run.floor - 1]; }
@@ -281,6 +284,25 @@
   }
 
   function has(run, id) { return run.charms.indexOf(id) >= 0; }
+  /** (v0.5) 공명: 이 부적과 같은 줄 색(fam) 부적을 하나 더 가졌는지 */
+  function reso(run, id) {
+    if (!has(run, id)) return false;
+    var f = CHARMS[id].fam;
+    for (var i = 0; i < run.charms.length; i++) if (run.charms[i] !== id && CHARMS[run.charms[i]] && CHARMS[run.charms[i]].fam === f) return true;
+    return false;
+  }
+  /** 공명 배수: 효과(더해지는 몫)에 곱함. 공명 없으면 1 */
+  function rb(run, id) { return reso(run, id) ? 1 + C.reso.bonus : 1; }
+  /** 배수형 효과 m(예: ×2.5)의 더해지는 몫만 키움: 1 + (m-1)×rb */
+  function rm(run, id, m) { return 1 + (m - 1) * rb(run, id); }
+  /** 공명 중인 부적 목록 */
+  function resoList(run) { return run.charms.filter(function (id) { return reso(run, id); }); }
+  /** 이 부적을 더하면(칸이 가득이면 가장 오래된 것과 바꿔서) 공명이 생기나 */
+  function wouldReso(run, id) {
+    var cs = run.charms.slice(); if (cs.length >= run.slots) cs.shift();
+    var f = CHARMS[id] && CHARMS[id].fam;
+    return cs.some(function (c) { return c !== id && CHARMS[c] && CHARMS[c].fam === f; });
+  }
 
   function hitPlayer(run, v, ev) {
     var blocked = Math.min(run.shield, v);
@@ -289,7 +311,7 @@
     run.hp = Math.max(0, run.hp - dmg);
     ev.playerHit = (ev.playerHit || 0) + dmg;
     ev.blocked = (ev.blocked || 0) + blocked;
-    if (blocked > 0 && has(run, 'thorn')) { var rf = Math.round(blocked * CH.thornMult); ev.reflect = (ev.reflect || 0) + rf; damageMonster(run, rf, ev); }
+    if (blocked > 0 && has(run, 'thorn')) { var rf = Math.round(blocked * CH.thornMult * rb(run, 'thorn')); ev.reflect = (ev.reflect || 0) + rf; damageMonster(run, rf, ev); }
     if (run.hp > 0 && run.hp <= run.maxHp * 0.35) run.stats.crisis++;
   }
 
@@ -488,21 +510,21 @@
       }
       run.stats.clears += lines;
       total += lines;
-      var step = C.comboStep * (has(run, 'lantern') ? CH.lanternStep : 1);
+      var step = C.comboStep * (has(run, 'lantern') ? rm(run, 'lantern', CH.lanternStep) : 1);
       var combo = Math.max(1, run.combo);
       var mult = (1 + C.lineBonus * (lines - 1)) * (1 + step * (combo - 1)) * (1 + C.cascadeBonus * (pass + (env ? 1 : 0)));
-      var fireX = C.dmgFireExtra * (has(run, 'fire') ? CH.fireMult : 1), cnt = r.cnt;
-      var lavaD = sd.lava ? sd.lava.dmg * (has(run, 'ember') ? CH.emberLava : 1) : 0;
+      var fireX = C.dmgFireExtra * (has(run, 'fire') ? rm(run, 'fire', CH.fireMult) : 1), cnt = r.cnt;
+      var lavaD = sd.lava ? sd.lava.dmg * (has(run, 'ember') ? rm(run, 'ember', CH.emberLava) : 1) : 0;
       var keyD = sd.key ? sd.key.dmg : 0;
       var cells = r.cleared.length + r.cracked.length;
-      var dmg = (cells * C.dmgPerCell + cnt[FIRE] * fireX + (has(run, 'broom') ? cnt[JUNK] * CH.broomPer : 0) + cnt[LAVA] * lavaD + cnt[LOCK] * keyD) * mult;
-      if (has(run, 'frost')) dmg += CH.frostDmg * r.iceBroken;
-      if (has(run, 'feather') && (pass > 0 || env)) dmg += CH.featherDmg * lines;
-      if (has(run, 'starlamp')) dmg *= 1 + CH.starDmg;
+      var dmg = (cells * C.dmgPerCell + cnt[FIRE] * fireX + (has(run, 'broom') ? cnt[JUNK] * CH.broomPer * rb(run, 'broom') : 0) + cnt[LAVA] * lavaD + cnt[LOCK] * keyD) * mult;
+      if (has(run, 'frost')) dmg += CH.frostDmg * rb(run, 'frost') * r.iceBroken;
+      if (has(run, 'feather') && (pass > 0 || env)) dmg += CH.featherDmg * rb(run, 'feather') * lines;
+      if (has(run, 'starlamp')) dmg *= 1 + CH.starDmg * rb(run, 'starlamp');
       var bubSh = sd.bubble ? sd.bubble.shield : 2;
-      var sh = cnt[SHIELD] * C.shieldPerCell * (has(run, 'thorn') ? CH.thornShield : 1) * mult + (has(run, 'wall') && lines >= CH.wallLines ? CH.wallShield : 0)
-        + cnt[BUBBLE] * (bubSh + (has(run, 'shell') ? CH.shellShield : 0));
-      var heal = cnt[LEAF] * C.healPerCell * mult + (has(run, 'sprout') && run.combo >= CH.sproutCombo && pass === 0 && !env ? CH.sproutHeal : 0) + (has(run, 'shell') ? cnt[BUBBLE] * CH.shellHeal : 0);
+      var sh = cnt[SHIELD] * C.shieldPerCell * (has(run, 'thorn') ? rm(run, 'thorn', CH.thornShield) : 1) * mult + (has(run, 'wall') && lines >= CH.wallLines ? CH.wallShield * rb(run, 'wall') : 0)
+        + cnt[BUBBLE] * (bubSh + (has(run, 'shell') ? CH.shellShield * rb(run, 'shell') : 0));
+      var heal = cnt[LEAF] * C.healPerCell * mult + (has(run, 'sprout') && run.combo >= CH.sproutCombo && pass === 0 && !env ? CH.sproutHeal * rb(run, 'sprout') : 0) + (has(run, 'shell') ? cnt[BUBBLE] * CH.shellHeal * rb(run, 'shell') : 0);
       var dmgR = Math.round(dmg), shR = Math.round(sh), healR = Math.round(heal);
       ev.dmg = (ev.dmg || 0) + dmgR;
       ev.mult = Math.round(mult * 100) / 100; ev.combo = run.combo;
@@ -645,20 +667,38 @@
     run.phase = 'reward';
     var pool = run.pool.filter(function (id) { return !has(run, id); });
     var pick = [];
+    run.rewardKind = null; run.resoIdx = -1;
+    if (run.floor === C.reso.floor) {
+      // (v0.5) 3층 공명 3택1: 보유 부적과 공명하는 부적 1장을 먼저 (없으면 그냥 3장) + HP 회복 (chooseReward idx RESO_HEAL)
+      run.rewardKind = 'reso';
+      var rp = pool.filter(function (id) { return wouldReso(run, id); });
+      if (rp.length) { var g = rp[rint(run, rp.length)]; pick.push(g); pool.splice(pool.indexOf(g), 1); }
+    }
     while (pick.length < 3 && pool.length) pick.push(pool.splice(rint(run, pool.length), 1)[0]);
+    if (run.rewardKind === 'reso' && pick.length > 1) {   // 공명 카드 자리를 섞음
+      var j = rint(run, pick.length), tmp = pick[0]; pick[0] = pick[j]; pick[j] = tmp;
+    }
+    if (run.rewardKind === 'reso') for (var q = 0; q < pick.length; q++) if (wouldReso(run, pick[q])) { run.resoIdx = q; break; }
     run.reward = pick;
   }
 
   /** 부적 고르기 (idx = -1 이면 건너뛰기). 칸이 가득이면 가장 오래된 부적과 바꾼다. */
   function chooseReward(run, idx) {
     if (run.phase !== 'reward') return null;
-    var out = {};
-    if (idx >= 0 && run.reward[idx]) {
+    var out = {}, wasReso = resoList(run).length;
+    if (run.rewardKind === 'reso' && idx === RESO_HEAL) {   // (v0.5) 3층 특별 선택: HP 회복
+      var hb = run.hp;
+      run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * C.reso.healPct));
+      out.heal = run.hp - hb; out.pick = 'heal';
+    } else if (idx >= 0 && run.reward[idx]) {
       if (run.charms.length >= run.slots) out.replaced = run.charms.shift();
       run.charms.push(run.reward[idx]);
       out.got = run.reward[idx];
+      if (run.rewardKind === 'reso') out.pick = idx === run.resoIdx ? 'reso' : 'charm';
     }
-    run.reward = null;
+    out.resoNew = resoList(run).length > wasReso;   // 공명이 새로 생김 → 「공명!」 연출
+    out.kind = run.rewardKind || null;
+    run.reward = null; run.rewardKind = null; run.resoIdx = -1;
     run.floor++;
     run.hp = Math.min(run.maxHp, run.hp + C.healBetweenFloors);
     run.phase = 'play';
@@ -700,6 +740,7 @@
   G.core = {
     EMPTY: EMPTY, FIRE: FIRE, SHIELD: SHIELD, LEAF: LEAF, JUNK: JUNK, LAVA: LAVA, BUBBLE: BUBBLE, LOCK: LOCK, BOMB: BOMB, KEY: KEY, N: N,
     SHAPES: SHAPES, CHARMS: CHARMS, CHARM_IDS: CHARM_IDS, BASE_CHARMS: BASE_CHARMS, MONSTERS: MONSTERS, STAGE_MONSTERS: STAGE_MONSTERS, STAGE_N: STAGE_N, FLOORS: FLOORS,
+    FAMS: FAMS, RESO_HEAL: RESO_HEAL, reso: reso, resoList: resoList, wouldReso: wouldReso,
     newRun: newRun, place: place, chooseReward: chooseReward, useSkill: useSkill,
     fits: fits, anyFit: anyFit, canPlayTray: canPlayTray, previewLines: previewLines, fullLines: fullLines,
     intentOf: intentOf, monsterDef: monsterDef, stageDef: stageDef, tracksOf: tracksOf, has: has, rule: rule, envIn: envIn,

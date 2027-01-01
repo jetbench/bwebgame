@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.4',
+    version: 'v0.5',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -50,6 +50,12 @@
       starR: 1, starDmg: 0.15         // 별빛 등잔: 어둠 시야 +1칸, 모든 공격 +15%
     },
 
+    // (v0.5 스프린트 #21) 3층 공명 3택1: 3층을 깨면 보통 부적 가게 대신 「부적 3장(1장은 보유 부적과 공명 보장) 또는 HP 회복」.
+    // 공명 = 같은 줄 색(fam: red 빨강 공격 · blue 파랑 방어 · green 초록 콤보·회복) 부적 2개 이상 → 그 부적들 효과 +bonus.
+    reso: { floor: 3, bonus: 0.3, healPct: 0.3, fxSec: 0.5 },
+    botReso: { noviceHeal: 0.7, noviceGold: 0.6, expertHeal: 0.75, expertGold: 0.45 },   // 봇(tools/bot-sim.js)의 3층 선택 성향 (게임에는 안 씀)
+    floorHpMult: [1, 1.05, 1.15, 1.12, 1],   // (v0.5) 층별 몬스터 HP 배수: 4층 압박 +12%
+
     // 조각 색 확률 (불, 방패, 잎)
     colorWeights: [0.42, 0.30, 0.28],
 
@@ -64,6 +70,9 @@
       slot: { max: 1, cost: [25], name: '부적 칸 +1' }
     },
 
+    // (v0.5 스프린트 #21) 타격감: 명중 흰 번쩍임 80ms, 히트스톱 일반 50ms / 강공·치명(2줄 이상·콤보 5+·피해 20+) 90ms, 콤보 3부터 +1반음(최대 +7), 8콤보 퍼펙트
+    hitFx: { flashSec: 0.08, stop: 0.05, stopCrit: 0.09, comboFrom: 3, semiMax: 7, perfect: 8 },
+    omen: { sec: 1.5, beats: [0.15, 0.75], vignette: 0.3 },   // 5층 보스 입장 전조: 심장박동 2번(시각), 가장자리 붉은 비네트 불투명 30%
     shake: { off: 0, on: 1 },   // 흔들림 최대 px: 끔 / 켬(기본). 주인 피드백으로 예전 약하게(2px)의 절반, 1번 게임 켬(상한 약 1px)과 같은 세기
     shakeMs: 120,               // 부드럽게 줄어드는 시간(지수 감쇠 시간상수 = 이 값 × 0.4)
     shakeFreq: 9,               // Hz, 무작위 떨림 대신 사인 오프셋
@@ -110,12 +119,12 @@
         challenge: { stat: 'multi', n: 2, text: '2줄 이상 동시에 지우기 2번' },
         theme: { sky: ['#141A33', '#1a2248'], hill: '#2B3A6B', arena: '#1f2a55', board: '#1d2546', cellA: '#222c55', cellB: '#25305c', accent: '#FFB547', deco: 'stars', icon: 'meadow' } },
       { id: 'ice', name: '얼음 골짜기', sub: '두 번 지워야 깨지는 얼음',
-        ice: { start: [1, 2, 3, 3, 4] },   // 층마다 처음 얼어 있는 칸
+        ice: { start: [0, 1, 1, 2, 2] },   // 층마다 처음 얼어 있는 칸 (v0.5: [1,2,3,3,4] 과다 → 줄임)
         rules: [['ice', '얼음 칸은 두 번 지워야 깨져요'], ['freeze', '몬스터가 블록을 꽁꽁 얼려요']],
-        challenge: { stat: 'ice', n: 26, text: '얼음 26개 깨기' },
+        challenge: { stat: 'ice', n: 20, text: '얼음 20개 깨기' },   // (v0.5: 시작 얼음이 줄어 26 → 20, 잘하는 봇 별3 약 40%)
         theme: { sky: ['#0f2038', '#1f4266'], hill: '#3a6a94', arena: '#1a3656', board: '#17304d', cellA: '#1d3a5c', cellB: '#214266', accent: '#bfe8ff', deco: 'snow', icon: 'ice' } },
       { id: 'volcano', name: '불꽃 화산', sub: '번지는 용암, 펑 터지는 폭탄',
-        lava: { every: 3, start: [1, 1, 2, 2, 2], max: 9, dmg: 3 },   // 3수마다 한 칸 번짐, 지우면 칸당 공격 +3
+        lava: { every: 3, start: [2, 2, 3, 3, 3], max: 9, dmg: 3 },   // (v0.5: 시작 용암 [1,1,2,2,2] → 늘림, 화산이 너무 쉬웠음)   // 3수마다 한 칸 번짐, 지우면 칸당 공격 +3
         bomb: { chance: 0.3 },             // 새 조각 3개마다 폭탄 블록 하나 나올 확률
         rules: [['lava', '용암이 3수마다 번져요. 줄로 식혀요!'], ['bomb', '폭탄 블록을 지우면 둘레 3×3 펑!']],
         challenge: { stat: 'bombs', n: 5, text: '폭탄 5번 터뜨리기' },
@@ -134,7 +143,7 @@
         challenge: { stat: 'keys', n: 10, text: '열쇠 10번 쓰기' },
         theme: { sky: ['#2b2f6e', '#6a78c0'], hill: '#8d98d8', arena: '#3a4290', board: '#2f3680', cellA: '#363e8e', cellB: '#3c4598', accent: '#fff2b0', deco: 'cloud', icon: 'sky' } },
       { id: 'dark', name: '어둠의 성', sub: '불빛 주변만 보여요',
-        dark: { r: 1 },                    // 빨강 블록·방금 놓은 조각·끌고 있는 조각 둘레 r 칸만 보임
+        dark: { r: 2 },                    // (v0.5: 1 → 2, 너무 좁았음) 빨강 블록·방금 놓은 조각·끌고 있는 조각 둘레 r 칸만 보임
         ice: { start: [1, 1, 2, 2, 2] }, lava: { every: 4, start: [0, 1, 1, 1, 1], max: 6, dmg: 3 },
         bomb: { chance: 0.2 }, lock: { start: [0, 0, 0, 1, 1] }, key: { chance: 0.5, open: 2, dmg: 6 },
         rules: [['dark', '빨강 블록과 손가락 둘레만 보여요'], ['boss3', '마지막 보스는 세 번 모습이 바뀌어요']],

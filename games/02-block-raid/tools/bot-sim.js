@@ -9,7 +9,8 @@
  *  (v0.3.1 회의 #13) --charm <id|none> : 부적 하나 고정 — 첫 보상에 그 부적을 반드시 넣고 집은 뒤, 다른 부적은 안 집음(그 부적 하나로 끝까지).
  *     none = 부적 없이. --charm-first 를 더하면 첫 보상만 그 부적, 그 뒤 보상은 봇이 평소대로. --charm-table : 부적 6종 + 없음 각각 처음 봇(novice)·잘하는 봇(expert) 5층 정복률 표.
  *  (v0.4 스테이지) --stage N : N 스테이지만 (기본 1 = 옛 5층 탑 그대로). 앞 스테이지를 다 깬 사람처럼 열린 부적이 가게에 나옴.
- *     --stages : 6스테이지 표 — 스테이지별 클리어율(처음/잘함), 평균 수·예상 시간, 층별 도달·낙폭, 별 2·3 비율. --hard 를 더하면 하드 모드. */
+ *     --stages : 6스테이지 표 — 스테이지별 클리어율(처음/잘함), 평균 수·예상 시간, 층별 도달·낙폭, 별 2·3 비율. --hard 를 더하면 하드 모드.
+ *  (v0.5) 3층 특별 선택(공명 3택1): 봇 성향은 config botReso. 보고에 선택률·고른 것별 5층 승률·공명 판·2~4층 사망. --reso-force reso|charm|heal : 그 선택으로 고정. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
 var ROOT = path.join(__dirname, '..', 'js');
@@ -45,6 +46,7 @@ var chi = args.indexOf('--charm'), FORCE = chi >= 0 ? args[chi + 1] : null;   //
 var FIRST = args.indexOf('--charm-first') >= 0;
 var sti = args.indexOf('--stage'), STAGE = sti >= 0 ? parseInt(args[sti + 1], 10) : 1;
 var HARD = args.indexOf('--hard') >= 0;
+var rfi = args.indexOf('--reso-force'), RFORCE = rfi >= 0 ? args[rfi + 1] : null;   // (v0.5) 3층 특별 선택 고정: reso | charm | heal
 var hpi = args.indexOf('--hp'), HPLV = hpi >= 0 ? parseInt(args[hpi + 1], 10) : 0;   // 시작 HP 강화 단계 (성장 반영 표: --hp 5)   // 고정 방식 바꾸기: 첫 보상만 그 부적, 그 뒤는 봇이 평소대로 고름
 if (FORCE && FORCE !== 'none' && !K.CHARMS[FORCE]) { console.error('없는 부적: ' + FORCE + ' (' + K.CHARM_IDS.join(', ') + ', none)'); process.exit(2); }
 
@@ -93,10 +95,12 @@ function nextAtk(run) {
   return best;
 }
 
+var PREF = ['fire', 'lantern', 'starlamp', 'feather', 'wall', 'frost', 'ember', 'thorn', 'shell', 'sprout', 'broom'];   // 잘하는 봇이 좋아하는 부적 순서
 var bots = {
   random: {
     move: function (run, R) { var ms = moves(run); return ms[Math.floor(R() * ms.length)]; },
     charm: function (run, R) { return Math.floor(R() * run.reward.length); },
+    reso: function (run, R) { var n = run.reward.length + 1, k = Math.floor(R() * n); return k === run.reward.length ? K.RESO_HEAL : k; },
     skill: function () { return false; }
   },
   novice: {
@@ -112,6 +116,12 @@ var bots = {
       return best;
     },
     charm: function () { return 0; },                          // 첫 번째 부적
+    // (v0.5) 3층 특별 선택: HP 가 반 아래면 회복, 아니면 금색(공명) 카드에 끌림, 아니면 첫 카드
+    reso: function (run, R) {
+      if (run.hp < run.maxHp * C.botReso.noviceHeal) return K.RESO_HEAL;
+      if (run.resoIdx >= 0 && R() < C.botReso.noviceGold) return run.resoIdx;
+      var k = run.resoIdx === 0 && run.reward.length > 1 ? 1 : 0; return k;
+    },
     skill: function (run) { return run.skill === 1; }           // 생기면 바로 씀
   },
   expert: {
@@ -128,10 +138,17 @@ var bots = {
       return best;
     },
     charm: function (run) {
-      var pref = ['fire', 'lantern', 'starlamp', 'feather', 'wall', 'frost', 'ember', 'thorn', 'shell', 'sprout', 'broom'];
+      var pref = PREF;
       var bi = 0, bp = 99;
       run.reward.forEach(function (id, i) { var p = pref.indexOf(id); if (p < bp) { bp = p; bi = i; } });
       return bi;
+    },
+    // (v0.5) 3층 특별 선택: HP 가 expertHeal 아래면 회복. 아니면 금색(공명) 카드를 expertGold 확률로, 아니면 가장 좋아하는 부적
+    reso: function (run, R) {
+      if (run.hp < run.maxHp * C.botReso.expertHeal) return K.RESO_HEAL;
+      var best = this.charm(run);
+      if (run.resoIdx >= 0 && R() < C.botReso.expertGold) return run.resoIdx;
+      return best;
     },
     skill: function (run) {
       if (run.skill !== 1) return false;
@@ -145,16 +162,25 @@ function play(botName, seed) {
   var bot = bots[botName], R = mkRand(seed * 2654435761 + 7);
   var run = K.newRun({ seed: seed, stage: STAGE, hard: HARD, hpLevel: HPLV, unlocked: K.unlockedCharms(STAGE - 1) });
   // (v0.4) 어둠의 성: 처음 하는 사람은 안 보이는 칸 때문에 실수가 늘어남
-  if (bot.miss != null && K.stageDef(run).dark) { bot = Object.create(bot); bot.miss = Math.min(0.9, bot.miss + 0.1); }
-  var res = { floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [], stars: null };
+  //  (v0.5) 실수 증가 = 0.2 / (시야 r + 1): r 1 → +0.1 (v0.4 그대로), r 2 → +0.067 (시야가 넓으면 덜 헤맴)
+  if (bot.miss != null && K.stageDef(run).dark) { bot = Object.create(bot); bot.miss = Math.min(0.9, bot.miss + 0.2 / (K.stageDef(run).dark.r + 1)); }
+  var res = { pick: null, resoEver: false, floor: 1, win: false, firstClearTurn: null, floor1Clear: false, cause: '', turns: 0, floorTurns: [], stars: null };
   var ft = 0, guard = 0;
   while (guard++ < 2000) {
     if (run.phase === 'reward') {
       var pickI;
-      if (!FORCE) pickI = bot.charm(run, R);
+      if (run.rewardKind === 'reso' && !FORCE) {
+        if (RFORCE === 'heal') pickI = K.RESO_HEAL;
+        else if (RFORCE === 'reso') pickI = run.resoIdx >= 0 ? run.resoIdx : 0;
+        else if (RFORCE === 'charm') pickI = run.resoIdx === 0 ? 1 : 0;
+        else pickI = bot.reso(run, R);
+        res.pick = pickI === K.RESO_HEAL ? 'heal' : pickI === run.resoIdx ? 'reso' : 'charm';
+      } else if (!FORCE) pickI = bot.charm(run, R);
       else if (FORCE === 'none' || run.charms.length) pickI = FIRST && FORCE !== 'none' ? bot.charm(run, R) : -1;
       else { if (run.reward.indexOf(FORCE) < 0) run.reward[0] = FORCE; pickI = run.reward.indexOf(FORCE); }
-      K.chooseReward(run, pickI); res.floorTurns.push(ft); ft = 0; continue;
+      K.chooseReward(run, pickI); res.floorTurns.push(ft); ft = 0;
+      if (K.resoList(run).length) { res.resoEver = true; if (run.floor === 4) res.reso4 = true; }   // reso4 = 3층 선택을 마치고 4층에 들어갈 때 공명 중
+      continue;
     }
     if (run.phase !== 'play') break;
     if (bot.skill(run)) { K.useSkill(run); continue; }
@@ -174,6 +200,7 @@ function play(botName, seed) {
 
 function summarize(name) {
   var chal = [], star2 = 0, star3 = 0, fT = [0, 0, 0, 0, 0], fN = [0, 0, 0, 0, 0];
+  var pk = { reso: [0, 0], charm: [0, 0], heal: [0, 0] }, resoRuns = 0, reso4 = 0, deaths24 = 0;
   var n = GAMES, f1 = 0, wins = 0, floors = 0, firsts = [], reach = [0, 0, 0, 0, 0, 0], causes = {}, f1turns = [], turns = 0;
   for (var g = 0; g < n; g++) {
     var r = play(name, SEED0 + g);
@@ -186,11 +213,17 @@ function summarize(name) {
     r.floorTurns.forEach(function (v, i) { fT[i] += v; fN[i]++; });
     if (r.cause) { var key = '층' + r.floor + ' ' + r.cause.replace(/\d+$/, '').trim(); causes[key] = (causes[key] || 0) + 1; }
     turns += r.turns;
+    if (r.pick) { pk[r.pick][0]++; if (r.win) pk[r.pick][1]++; }
+    if (r.resoEver) resoRuns++;
+    if (r.reso4) reso4++;
+    if (!r.win && r.floor >= 2 && r.floor <= 4) deaths24++;
   }
+  var picks = {}, pn = pk.reso[0] + pk.charm[0] + pk.heal[0];
+  Object.keys(pk).forEach(function (k) { picks[k] = { pct: pn ? +(pk[k][0] / pn * 100).toFixed(1) : 0, win: pk[k][0] ? +(pk[k][1] / pk[k][0] * 100).toFixed(1) : null }; });
   function avg(a) { return a.length ? +(a.reduce(function (x, y) { return x + y; }, 0) / a.length).toFixed(1) : null; }
   function med(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
   return {
-    bot: name, games: n,
+    bot: name, games: n, resoPicks: picks, resoRunPct: +(resoRuns / n * 100).toFixed(1), reso4Pct: +(reso4 / n * 100).toFixed(1), death24Pct: +(deaths24 / n * 100).toFixed(1),
     floor1ClearPct: +(f1 / n * 100).toFixed(1),
     winPct: +(wins / n * 100).toFixed(1),
     avgFloor: +(floors / n).toFixed(2),
@@ -248,5 +281,6 @@ if (args.indexOf('--stages') >= 0) {
 var out = { game: 'buggi-block-raid', version: C.version, games: GAMES, seed0: SEED0, stage: STAGE, floor1: { hp: K.STAGE_MONSTERS[STAGE - 1][0].hp, tracks: K.STAGE_MONSTERS[STAGE - 1][0].tracks }, bots: ['random', 'novice', 'expert', 'novice50'].map(summarize) };
 out.bots.forEach(function (b) {
   console.log(b.bot.padEnd(7) + ' 첫 층 ' + String(b.floor1ClearPct).padStart(5) + '%  5층 클리어 ' + String(b.winPct).padStart(5) + '%  평균 층 ' + b.avgFloor + '  층별 도달 ' + b.reachPct.join('/') + '  첫 줄 ' + b.firstClearTurnMedian + '수(중앙)  첫 층 ' + b.floor1TurnsAvg + '수  ' + b.topCauses.join(', '));
+  console.log('        3층 선택 공명 ' + b.resoPicks.reso.pct + '%(5층 ' + b.resoPicks.reso.win + '%) · 다른 부적 ' + b.resoPicks.charm.pct + '%(' + b.resoPicks.charm.win + '%) · HP 회복 ' + b.resoPicks.heal.pct + '%(' + b.resoPicks.heal.win + '%) | 공명 판(언제든) ' + b.resoRunPct + '% · 4층 시작 때 공명 ' + b.reso4Pct + '% | 2~4층 사망 ' + b.death24Pct + '%');
 });
 if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(out, null, 2)); console.log('저장', JSON_OUT); }

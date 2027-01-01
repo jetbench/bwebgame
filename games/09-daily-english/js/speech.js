@@ -6,6 +6,7 @@
 
   /* ---------- 듣기 ---------- */
   var synth = window.speechSynthesis || null, voice = null;
+  var endTimer = 0, endPrev = null;   // (스프린트 #21) 이전 말의 길이 어림 타이머 — 다음 말 시작·stop 때 취소 (예전엔 남아서 새 말의 단어 강조를 꺼 버림)
   function pickVoice() {
     if (!synth) return null;
     var vs = [];
@@ -34,6 +35,8 @@
       opt = opt || {};
       if (!this.supported) { if (opt.onEnd) opt.onEnd(false); return false; }
       try {
+        if (endTimer) { clearTimeout(endTimer); endTimer = 0; }
+        if (endPrev) { endPrev.silence(); endPrev = null; }   // 끊긴 이전 말: 늦게 오는 onend/onerror·타이머가 새 말의 단어 강조를 끄지 않게 조용히 닫음
         synth.cancel();
         var u = new SpeechSynthesisUtterance(text);
         if (!voice) pickVoice();
@@ -41,17 +44,23 @@
         u.lang = voice ? voice.lang : 'en-US';
         u.rate = opt.rate || 0.95; u.pitch = opt.pitch || 1;
         var done = false;
-        function end(ok) { if (done) return; done = true; if (opt.onEnd) opt.onEnd(ok); }
+        function end(ok) { if (done) return; done = true; if (endPrev === end) { endPrev = null; if (endTimer) { clearTimeout(endTimer); endTimer = 0; } } if (opt.onEnd) opt.onEnd(ok); }
+        end.silence = function () { done = true; };
+        endPrev = end;
         u.onboundary = function (e) { if (opt.onWord && (e.name === 'word' || e.name == null)) opt.onWord(e.charIndex); };
         u.onend = function () { end(true); };
         u.onerror = function () { end(false); };
         synth.speak(u);
         // 일부 브라우저는 onend 를 안 줌 → 길이로 어림잡아 끝냄
-        setTimeout(function () { end(true); }, 1200 + text.length * 130 / (u.rate || 1));
+        endTimer = setTimeout(function () { endTimer = 0; end(true); }, 1200 + text.length * 130 / (u.rate || 1));
         return true;
       } catch (e) { if (opt.onEnd) opt.onEnd(false); return false; }
     },
-    stop: function () { try { if (synth) synth.cancel(); } catch (e) { /* 무시 */ } }
+    stop: function () {
+      if (endTimer) { clearTimeout(endTimer); endTimer = 0; }
+      if (endPrev) { endPrev.silence(); endPrev = null; }   // stop 은 부른 쪽이 화면을 직접 정리함 (onEnd 안 부름)
+      try { if (synth) synth.cancel(); } catch (e) { /* 무시 */ }
+    }
   };
 
   /* ---------- 따라 말하기 ---------- */
