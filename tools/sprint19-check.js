@@ -53,7 +53,7 @@ function prepRun() {   // 스샷용으로 넉넉한 판: 물결 길 + 별 6장 +
 async function chalkCards(browser, vw, vh) {
   var o = await open(browser, CHALK, vw, vh), page = o.page;
   var ver = await page.evaluate(function () { return G.CONFIG.version; });
-  if (vw === 375) check('v0.3 표기', ver === 'v0.3', ver);
+  if (vw === 375) check('v0.3 표기', /^v0\.3(\.\d+)?$/.test(ver), ver);   // 스프린트 #20: v0.3.1 패치 허용
   await page.evaluate(function () {
     G.debug.start(false);
     var st = G.S.st; st.wave = 3; st.phase = 'pick'; st.pick = { after: 2, cards: G.core.pickCards(st, 2) };

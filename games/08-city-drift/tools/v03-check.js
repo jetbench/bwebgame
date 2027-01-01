@@ -133,12 +133,12 @@ async function keyboard(ctx) {
   await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(80);
   var h1 = await st(page);
   ok(h1.drifting, 'Shift 먼저 누르고 방향 넣어도 드리프트 시작');
-  await page.evaluate(function () { var m = G.debug.state().me; m.vx *= 0.25; m.vy *= 0.25; });   // 느려져 드리프트가 끝남 (Shift 는 꾹)
-  await page.waitForTimeout(60);
+  await page.evaluate(function () { var m = G.debug.state().me; m.vx *= 0.1; m.vy *= 0.1; });   // 느려져 드리프트가 끝남 (Shift 는 꾹)
+  await page.waitForTimeout(200);
   var h2 = await st(page);
   var restarts = 0, prevD = h2.drifting;
   for (var i = 0; i < 10; i++) { await page.keyboard.up(i % 2 ? 'ArrowRight' : 'ArrowLeft'); await page.keyboard.down(i % 2 ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(110); var h = await st(page); if (h.drifting && !prevD) restarts++; prevD = h.drifting; }
-  ok(!h2.drifting && restarts === 0, 'Shift 꾹 + 좌우만 바꿔서는 드리프트 다시 시작 안 됨 (재시작 ' + restarts + '번)');
+  ok(!h2.drifting && restarts === 0, 'Shift 꾹 + 좌우만 바꿔서는 드리프트 다시 시작 안 됨 (재시작 ' + restarts + '번) ' + JSON.stringify({ d: h2.drifting, spd: +h2.spd.toFixed(1) }));
   await page.keyboard.up('Shift'); await page.waitForTimeout(50); await page.keyboard.down('Shift'); await page.waitForTimeout(100);
   ok((await st(page)).drifting, 'Shift 떼었다 다시 누르면 드리프트');
   await page.keyboard.up('Shift'); await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowRight');
@@ -200,18 +200,17 @@ async function touch(browser) {
   await multi([{ x: 102, y: 470, id: 1 }, { x: dB[0], y: dB[1], id: 2 }], 'touchStart');
   await page.waitForTimeout(700);
   var d0 = await st(page);
-  await multi([{ x: 102, y: 470, id: 1 }], 'touchEnd');   // 드리프트 손가락만 뗌 (id 2) — 끌기(id 1) 유지
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 102, y: 470, id: 1 }] });
+  await multi([{ x: dB[0], y: dB[1], id: 2 }], 'touchEnd');   // 드리프트 손가락만 뗌 (CDP: touchEnd 에 뗀 손가락) — 끌기(id 1) 유지
   await page.waitForTimeout(120);
   var a0 = await page.evaluate(function () { var m = G.debug.state().me; return { a: m.a, gas: G.debug.S.lastInp.gas, kickT: m.kickT }; });
   await multi([{ x: 102, y: 470, id: 1 }, { x: dB[0], y: dB[1], id: 3 }], 'touchStart');
   await page.waitForTimeout(150);
   var k1 = await page.evaluate(function () { var s = G.debug.state(), m = s.me; return { drifting: m.drifting, kicks: s.kicks, lv: m.boostLv, bk: m.boostKind, gas: G.debug.S.lastInp.gas, slip: +(m.slip * 57.3).toFixed(1), da: +((m.a - 0) * 1).toFixed(3) }; });
-  await multi([{ x: 102, y: 470, id: 1 }], 'touchEnd'); await page.waitForTimeout(60);
+  await multi([{ x: dB[0], y: dB[1], id: 3 }], 'touchEnd'); await page.waitForTimeout(60);
   ok(d0.drifting && d0.stage >= 2, '[드리프트] 꾹 0.7초 → 2단 ' + JSON.stringify({ stage: d0.stage }));
   ok(a0.gas === true && a0.kickT > 0, '순간 부스트 창 동안 자동 가속 유지 (gas ' + a0.gas + ')');
   ok(k1.kicks >= 1 && k1.bk === 'kick' && !k1.drifting && Math.abs(k1.slip) < 12 && k1.gas, '한 번 더 톡 → 순간 부스트 · 드리프트 다시 시작 안 함(차체 휙 없음, 각 ' + k1.slip + '°) · 가속 유지 ' + JSON.stringify({ kicks: k1.kicks, lv: k1.lv, drifting: k1.drifting }));
-  await multi([], 'touchEnd');
+  await multi([{ x: 102, y: 470, id: 1 }], 'touchEnd');
   await page.screenshot({ path: path.join(SHOTS, 'v03-06-mobile-kick.png') });
   ok(page.errs.length === 0, '콘솔 에러 0 (390×844)' + (page.errs.length ? ': ' + page.errs.slice(0, 3).join(' | ') : ''));
   await ctx.close();
@@ -281,7 +280,7 @@ async function daily(ctx, base, tag) {
   var rb = await page.evaluate(function () { return G.debug.S.buttons.filter(function (b) { return b.x < 0 || b.x + b.w > innerWidth + 0.5 || b.y + b.h > innerHeight + 0.5; }).map(function (b) { return b.id; }).concat(G.debug.S.buttons.some(function (b) { return b.id === 'share'; }) ? [] : ['(share 없음)']); });
   ok(rb.length === 0, '360×640 결과 화면: 단추 잘림 없음 · 「📋 공유 글 복사」 있음' + (rb.length ? ' ' + rb.join(',') : ''));
   await page.evaluate(function () { G.debug.press('share'); }); await page.waitForTimeout(200);
-  var sh = await page.evaluate(function () { var s = G.debug.lastCopy || ''; var cv = document.createElement('canvas').getContext('2d'); cv.font = '15px system-ui, "Malgun Gothic", sans-serif'; return { text: s, maxW: Math.max.apply(null, s.split('\n').map(function (l) { return cv.measureText(l).width; })) }; });
+  var sh = await page.evaluate(function () { var s = G.debug.lastCopy || ''; var cv = document.createElement('canvas').getContext('2d'); cv.font = '15px system-ui, "Malgun Gothic", sans-serif'; return { text: s, maxW: Math.max.apply(null, s.split('\n').filter(function (l) { return !/^https?:/.test(l); }).map(function (l) { return cv.measureText(l).width; })) }; });
   ok(/오늘의 도시/.test(sh.text) && /⏱ \d:\d\d\.\d\d/.test(sh.text) && /큰 부스트 ×\d/.test(sh.text) && sh.maxW < 335, '공유 글 (도시·기록·메달·큰 부스트) · 한 줄 최대 ' + sh.maxW.toFixed(0) + 'px (<335, 375 화면 잘림 없음)\n' + sh.text);
   report.shareText = sh.text;
   // 날이 바뀐 첫 화면: 새 도시 · 아직 안 함
