@@ -4,7 +4,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3.1',
+    version: 'v0.4',
     hubUrl: '../../index.html',
 
     // 화면 (논리 좌표)
@@ -40,7 +40,14 @@
       broomPer: 5,        // 먼지털이: 회색 1칸당 공격 + (v0.3: 4)
       lanternStep: 1.75,  // 등불: 콤보 배수 늘어나는 속도 × (v0.3: 2, 누적형이라 조금 늦춤)
       thornMult: 2,       // 가시 방패: 막은 피해 × 만큼 되갚기 (v0.3: 1)
-      thornShield: 1.2    // 가시 방패: 파랑 방패 얻는 양 × (v0.3.1 새로)
+      thornShield: 1.2,   // 가시 방패: 파랑 방패 얻는 양 × (v0.3.1 새로)
+      // v0.4 스테이지를 깨면 열리는 부적 (config.charmUnlock)
+      frostDmg: 4,        // 서리 장갑: 얼음이 한 번에 깨지고, 깬 얼음 1개당 공격 +
+      emberR: 2,          // 불씨 주머니: 폭탄 범위 (기본 1 = 3×3, 2 = 5×5)
+      emberLava: 2,       // 〃 용암 식히면 공격 × (칸당 3 → 6)
+      shellShield: 2, shellHeal: 1,  // 조개 나팔: 방울 1개당 방패 + 더, HP +
+      featherDmg: 10,     // 깃털 부적: 연쇄(떨어져 또 지움) 또는 물결로 지운 줄마다 공격 +
+      starR: 1, starDmg: 0.15         // 별빛 등잔: 어둠 시야 +1칸, 모든 공격 +15%
     },
 
     // 조각 색 확률 (불, 방패, 잎)
@@ -69,7 +76,8 @@
       shake: 'buggi2_shake',
       run: 'buggi2_run',
       onboard: 'buggi2_onboard',   // v0.1 손 힌트를 본 적 있음
-      tut: 'buggi2_tut2'           // v0.2 3수 튜토리얼을 봄 (v0.2.1: v0.1 힌트 키와 따로 → 기존 유저도 한 번 봄)
+      tut: 'buggi2_tut2',          // v0.2 3수 튜토리얼을 봄 (v0.2.1: v0.1 힌트 키와 따로 → 기존 유저도 한 번 봄)
+      stages: 'buggi2_stages'      // v0.4 스테이지 진행 {v:1, st:[별 0~3 ×6], hard:[하드 클리어 ×6], seen:[규칙 안내 봄 ×6]}
     },
     masterVolume: 0.5,
 
@@ -87,6 +95,64 @@
       ],
       done: '잘했어요! 계속해요', trailSec: 0.35, fingerSec: 0.4
     },
+    // ───── v0.4 스테이지 (주인 2027-01-01 「5레벨 깨면 스테이지 만들자」) ─────
+    // 1스테이지 = 5층(5층 보스). 스테이지마다 새 규칙 (숫자만 여기, 규칙 코드는 core.js). 몬스터·보스 패턴은 core.js STAGE_MONSTERS.
+    // 1 초원 = v0.3.1 그대로(회귀 기준). 색·배경·음악은 theme / music.
+    cascadeBonus: 0.5,      // 연쇄(바람·물결에 밀려 또 지움) 한 단계마다 +50%
+    stageStarMult: [1, 1.2, 1.4, 1.6, 1.8, 2],   // 층 클리어 별사탕 × (스테이지별)
+    firstClearBonus: [10, 14, 18, 22, 26, 40],   // 스테이지 첫 클리어 별사탕
+    hard: { hp: 1.35, atk: 1.2, starMult: 1.5 }, // 6스테이지를 깨면 열리는 하드 모드
+    starHp: 0.5,
+    lockMax: 6,             // 판 위 잠긴 칸 최대 (넘으면 잠그기 행동이 헛침)            // 별 2: 보스를 쓰러뜨릴 때 HP 가 이 비율 이상
+    stages: [
+      { id: 'meadow', name: '초원', sub: '처음 배우는 들판',
+        rules: [['line', '줄을 지우면 그 색으로 싸워요'], ['bubble0', '예고 말풍선을 보고 대비해요']],
+        challenge: { stat: 'multi', n: 2, text: '2줄 이상 동시에 지우기 2번' },
+        theme: { sky: ['#141A33', '#1a2248'], hill: '#2B3A6B', arena: '#1f2a55', board: '#1d2546', cellA: '#222c55', cellB: '#25305c', accent: '#FFB547', deco: 'stars', icon: 'meadow' } },
+      { id: 'ice', name: '얼음 골짜기', sub: '두 번 지워야 깨지는 얼음',
+        ice: { start: [1, 2, 3, 3, 4] },   // 층마다 처음 얼어 있는 칸
+        rules: [['ice', '얼음 칸은 두 번 지워야 깨져요'], ['freeze', '몬스터가 블록을 꽁꽁 얼려요']],
+        challenge: { stat: 'ice', n: 26, text: '얼음 26개 깨기' },
+        theme: { sky: ['#0f2038', '#1f4266'], hill: '#3a6a94', arena: '#1a3656', board: '#17304d', cellA: '#1d3a5c', cellB: '#214266', accent: '#bfe8ff', deco: 'snow', icon: 'ice' } },
+      { id: 'volcano', name: '불꽃 화산', sub: '번지는 용암, 펑 터지는 폭탄',
+        lava: { every: 3, start: [1, 1, 2, 2, 2], max: 9, dmg: 3 },   // 3수마다 한 칸 번짐, 지우면 칸당 공격 +3
+        bomb: { chance: 0.3 },             // 새 조각 3개마다 폭탄 블록 하나 나올 확률
+        rules: [['lava', '용암이 3수마다 번져요. 줄로 식혀요!'], ['bomb', '폭탄 블록을 지우면 둘레 3×3 펑!']],
+        challenge: { stat: 'bombs', n: 5, text: '폭탄 5번 터뜨리기' },
+        theme: { sky: ['#2a0f12', '#4d1d14'], hill: '#7a2a18', arena: '#3a1612', board: '#331512', cellA: '#3d1b16', cellB: '#44201a', accent: '#ff9b3d', deco: 'ember', icon: 'volcano' } },
+      { id: 'sea', name: '물결 바다', sub: '밀려오는 물결, 연쇄 방울',
+        wave: { every: 3 },                // 3수마다 화살표 줄이 오른쪽으로 한 칸 (끝은 왼쪽으로 돌아옴)
+        bubble: { start: [3, 4, 4, 5, 5], shield: 2 },   // 방울 1개 터지면 방패 +2
+        rules: [['wave', '물결이 화살표 줄을 한 칸씩 밀어요'], ['bubblec', '방울 하나를 지우면 붙은 방울이 다 터져 방패!']],
+        challenge: { stat: 'bubbles', n: 40, text: '방울 40개 터뜨리기' },
+        theme: { sky: ['#07213a', '#0c3e52'], hill: '#11607a', arena: '#0c3048', board: '#0b2a40', cellA: '#0f3450', cellB: '#123b59', accent: '#7fe3ff', deco: 'bubble', icon: 'sea' } },
+      { id: 'sky', name: '바람 하늘성', sub: '블록을 미는 바람, 잠긴 칸',
+        wind: { every: 5 },                // 5수마다 바람이 모든 블록을 한쪽 끝으로 밀어요 (↓ → ↑ ← 차례). 밀려서 찬 줄은 지워지고 또 밀림(연쇄)
+        lock: { start: [0, 1, 2, 2, 2] },  // 잠긴 칸: 놓을 수 없고 그 줄은 안 지워짐
+        key: { chance: 0.55, open: 2, dmg: 6 },   // 열쇠 블록을 지우면 가까운 잠금 2개 열림 + 칸당 공격 6
+        rules: [['wind', '5수마다 바람이 블록을 한쪽으로 밀어요 → 연쇄!'], ['lock', '잠긴 칸은 열쇠 블록을 지워 열어요']],
+        challenge: { stat: 'keys', n: 10, text: '열쇠 10번 쓰기' },
+        theme: { sky: ['#2b2f6e', '#6a78c0'], hill: '#8d98d8', arena: '#3a4290', board: '#2f3680', cellA: '#363e8e', cellB: '#3c4598', accent: '#fff2b0', deco: 'cloud', icon: 'sky' } },
+      { id: 'dark', name: '어둠의 성', sub: '불빛 주변만 보여요',
+        dark: { r: 1 },                    // 빨강 블록·방금 놓은 조각·끌고 있는 조각 둘레 r 칸만 보임
+        ice: { start: [1, 1, 2, 2, 2] }, lava: { every: 4, start: [0, 1, 1, 1, 1], max: 6, dmg: 3 },
+        bomb: { chance: 0.2 }, lock: { start: [0, 0, 0, 1, 1] }, key: { chance: 0.5, open: 2, dmg: 6 },
+        rules: [['dark', '빨강 블록과 손가락 둘레만 보여요'], ['boss3', '마지막 보스는 세 번 모습이 바뀌어요']],
+        challenge: { stat: 'turnsMax', n: 60, text: '60수 안에 정복' },
+        theme: { sky: ['#07060c', '#17102a'], hill: '#2a1d44', arena: '#130e22', board: '#110d1e', cellA: '#191329', cellB: '#1c162e', accent: '#c99bff', deco: 'fog', icon: 'dark' } }
+    ],
+    // 스테이지를 깨면 새 부적이 부적 가게에 나온다 (그 다음 스테이지부터)
+    charmUnlock: ['frost', 'ember', 'shell', 'feather', 'starlamp', null],
+    // 스테이지 음악 (Web Audio 합성 순환). bpm, 파형, 음 (반음: 0 = A3 220Hz), 베이스
+    music: [
+      { bpm: 96, wave: 'triangle', mel: [12, -1, 16, -1, 19, -1, 16, 14, 12, -1, 9, -1, 7, -1, -1, -1], bass: [0, -1, -1, -1, 5, -1, -1, -1, 7, -1, -1, -1, 5, -1, -1, -1], vol: 0.05 },
+      { bpm: 80, wave: 'sine', mel: [24, -1, 27, -1, 31, -1, 27, -1, 26, -1, 22, -1, 19, -1, -1, -1], bass: [0, -1, -1, -1, -1, -1, -1, -1, -4, -1, -1, -1, -1, -1, -1, -1], vol: 0.05, bell: true },
+      { bpm: 124, wave: 'sawtooth', mel: [12, 12, 15, -1, 12, 17, 15, -1, 12, 12, 15, -1, 18, 17, 15, 10], bass: [0, -1, 0, -1, 0, -1, 0, 3, 0, -1, 0, -1, -2, -1, -2, -1], vol: 0.03 },
+      { bpm: 88, wave: 'sine', mel: [19, -1, 21, 23, -1, 26, -1, 23, 21, -1, 19, -1, 16, -1, 14, -1], bass: [0, -1, -1, 7, -1, -1, 0, -1, 5, -1, -1, 12, -1, -1, 5, -1], vol: 0.05 },
+      { bpm: 108, wave: 'triangle', mel: [24, 28, 31, 28, 24, 28, 31, 36, 26, 29, 33, 29, 26, 29, 33, 38], bass: [0, -1, -1, -1, 7, -1, -1, -1, 2, -1, -1, -1, 9, -1, -1, -1], vol: 0.035 },
+      { bpm: 70, wave: 'square', mel: [12, -1, -1, 13, -1, -1, 12, -1, 8, -1, -1, 7, -1, -1, -1, -1], bass: [0, -1, -1, -1, -1, -1, -1, -1, 1, -1, -1, -1, -1, -1, -1, -1], vol: 0.025 }
+    ],
+
     // 줄 색 범례 칩 (v0.2): 공격·방어·회복. 지울 때 0.25초 1→1.18→1
     legend: { atk: '#FF6B5A', def: '#5AB8FF', heal: '#7BE08A', line: '#FFF4E0', popSec: 0.25 },
     hintColor: '#FFB547', warnLine: '#FF5A6E',

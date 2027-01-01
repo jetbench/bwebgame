@@ -1,0 +1,662 @@
+{
+  "game": "buggi-block-raid",
+  "version": "v0.4",
+  "games": 1000,
+  "seed0": 1,
+  "hard": false,
+  "hpLevel": 5,
+  "secPerMove": 3,
+  "secPerFloor": 6,
+  "stages": [
+    {
+      "stage": 1,
+      "name": "초원",
+      "random": {
+        "clearPct": 3.8,
+        "reachPct": [
+          100,
+          70.3,
+          42.6,
+          17.5,
+          8.4
+        ],
+        "dropPp": [
+          29.7,
+          27.7,
+          25.1,
+          9.1,
+          4.6
+        ],
+        "maxDropPp": 29.7,
+        "avgTurns": 35.3,
+        "floorTurnsAvg": [
+          14,
+          14.1,
+          16.9,
+          16.5,
+          17.1
+        ],
+        "clearMinutes": 4.4,
+        "challengeMedian": 4,
+        "star2Pct": 73.7,
+        "star3Pct": 97.4,
+        "topCauses": [
+          "층1 놓을 자리가 없어요 29.7%",
+          "층2 놓을 자리가 없어요 27.7%",
+          "층3 놓을 자리가 없어요 25.1%"
+        ]
+      },
+      "novice": {
+        "clearPct": 63,
+        "reachPct": [
+          100,
+          99.8,
+          97.8,
+          90.2,
+          85.7
+        ],
+        "dropPp": [
+          0.2,
+          2,
+          7.6,
+          4.5,
+          22.7
+        ],
+        "maxDropPp": 22.7,
+        "avgTurns": 66.8,
+        "floorTurnsAvg": [
+          8.4,
+          11.4,
+          15.8,
+          16.8,
+          18.6
+        ],
+        "clearMinutes": 4,
+        "challengeMedian": 2,
+        "star2Pct": 73.5,
+        "star3Pct": 63,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 21.7%",
+          "층3 놓을 자리가 없어요 7.6%",
+          "층4 놓을 자리가 없어요 4.5%"
+        ]
+      },
+      "expert": {
+        "clearPct": 94,
+        "reachPct": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "dropPp": [
+          0,
+          0,
+          0,
+          0,
+          6
+        ],
+        "maxDropPp": 6,
+        "avgTurns": 58.9,
+        "floorTurnsAvg": [
+          6.7,
+          8.6,
+          11.5,
+          13.4,
+          18.6
+        ],
+        "clearMinutes": 3.4,
+        "challengeMedian": 1,
+        "star2Pct": 80.1,
+        "star3Pct": 49.1,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 5.8%",
+          "층5 구김 종이용의 공격 0.2%"
+        ]
+      }
+    },
+    {
+      "stage": 2,
+      "name": "얼음 골짜기",
+      "random": {
+        "clearPct": 0.4,
+        "reachPct": [
+          100,
+          59.2,
+          29.5,
+          8,
+          2.1
+        ],
+        "dropPp": [
+          40.8,
+          29.7,
+          21.5,
+          5.9,
+          1.7
+        ],
+        "maxDropPp": 40.8,
+        "avgTurns": 30.4,
+        "floorTurnsAvg": [
+          14.7,
+          15.3,
+          17.6,
+          20.1,
+          18.8
+        ],
+        "clearMinutes": 4.8,
+        "challengeMedian": 23,
+        "star2Pct": 50,
+        "star3Pct": 25,
+        "topCauses": [
+          "층1 놓을 자리가 없어요 40.8%",
+          "층2 놓을 자리가 없어요 29.7%",
+          "층3 놓을 자리가 없어요 21.5%"
+        ]
+      },
+      "novice": {
+        "clearPct": 50.8,
+        "reachPct": [
+          100,
+          99.8,
+          97,
+          84.5,
+          80
+        ],
+        "dropPp": [
+          0.2,
+          2.8,
+          12.5,
+          4.5,
+          29.2
+        ],
+        "maxDropPp": 29.2,
+        "avgTurns": 74.5,
+        "floorTurnsAvg": [
+          10,
+          13,
+          16.7,
+          19.1,
+          23.4
+        ],
+        "clearMinutes": 4.6,
+        "challengeMedian": 25,
+        "star2Pct": 60.8,
+        "star3Pct": 46.5,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 25.7%",
+          "층3 놓을 자리가 없어요 12.5%",
+          "층4 놓을 자리가 없어요 4.5%"
+        ]
+      },
+      "expert": {
+        "clearPct": 99.8,
+        "reachPct": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "dropPp": [
+          0,
+          0,
+          0,
+          0,
+          0.2
+        ],
+        "maxDropPp": 0.2,
+        "avgTurns": 63.4,
+        "floorTurnsAvg": [
+          7.7,
+          9.8,
+          12.1,
+          13.7,
+          20
+        ],
+        "clearMinutes": 3.7,
+        "challengeMedian": 24,
+        "star2Pct": 88.3,
+        "star3Pct": 36.5,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 0.2%"
+        ]
+      }
+    },
+    {
+      "stage": 3,
+      "name": "불꽃 화산",
+      "random": {
+        "clearPct": 3.8,
+        "reachPct": [
+          100,
+          68.4,
+          48.7,
+          23.4,
+          12.3
+        ],
+        "dropPp": [
+          31.6,
+          19.7,
+          25.3,
+          11.1,
+          8.5
+        ],
+        "maxDropPp": 31.6,
+        "avgTurns": 36.9,
+        "floorTurnsAvg": [
+          13.1,
+          14.2,
+          16.5,
+          19,
+          21.1
+        ],
+        "clearMinutes": 4.7,
+        "challengeMedian": 5,
+        "star2Pct": 57.9,
+        "star3Pct": 52.6,
+        "topCauses": [
+          "층1 놓을 자리가 없어요 31.6%",
+          "층3 놓을 자리가 없어요 25.3%",
+          "층2 놓을 자리가 없어요 19.7%"
+        ]
+      },
+      "novice": {
+        "clearPct": 65.5,
+        "reachPct": [
+          100,
+          100,
+          99.1,
+          90.4,
+          87.3
+        ],
+        "dropPp": [
+          0,
+          0.9,
+          8.7,
+          3.1,
+          21.8
+        ],
+        "maxDropPp": 21.8,
+        "avgTurns": 75.2,
+        "floorTurnsAvg": [
+          9.5,
+          12.5,
+          15.9,
+          19.1,
+          22.6
+        ],
+        "clearMinutes": 4.5,
+        "challengeMedian": 5,
+        "star2Pct": 68.2,
+        "star3Pct": 56.5,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 14.5%",
+          "층3 놓을 자리가 없어요 8.7%",
+          "층5 용암 종이두꺼비의 공격 7.3%"
+        ]
+      },
+      "expert": {
+        "clearPct": 98.1,
+        "reachPct": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "dropPp": [
+          0,
+          0,
+          0,
+          0,
+          1.9
+        ],
+        "maxDropPp": 1.9,
+        "avgTurns": 65.5,
+        "floorTurnsAvg": [
+          7.6,
+          9.8,
+          12,
+          14.2,
+          21.9
+        ],
+        "clearMinutes": 3.8,
+        "challengeMedian": 5,
+        "star2Pct": 82.6,
+        "star3Pct": 55.9,
+        "topCauses": [
+          "층5 용암 종이두꺼비의 공격 1.4%",
+          "층5 놓을 자리가 없어요 0.5%"
+        ]
+      }
+    },
+    {
+      "stage": 4,
+      "name": "물결 바다",
+      "random": {
+        "clearPct": 0.9,
+        "reachPct": [
+          100,
+          59.3,
+          25.4,
+          8.4,
+          3
+        ],
+        "dropPp": [
+          40.7,
+          33.9,
+          17,
+          5.4,
+          2.1
+        ],
+        "maxDropPp": 40.7,
+        "avgTurns": 27.3,
+        "floorTurnsAvg": [
+          13.5,
+          14.3,
+          16.7,
+          17.7,
+          25
+        ],
+        "clearMinutes": 4.9,
+        "challengeMedian": 37,
+        "star2Pct": 88.9,
+        "star3Pct": 11.1,
+        "topCauses": [
+          "층1 놓을 자리가 없어요 40.7%",
+          "층2 놓을 자리가 없어요 33.9%",
+          "층3 놓을 자리가 없어요 17.0%"
+        ]
+      },
+      "novice": {
+        "clearPct": 34.8,
+        "reachPct": [
+          100,
+          98.1,
+          90.3,
+          74.1,
+          66
+        ],
+        "dropPp": [
+          1.9,
+          7.8,
+          16.2,
+          8.1,
+          31.2
+        ],
+        "maxDropPp": 31.2,
+        "avgTurns": 70.3,
+        "floorTurnsAvg": [
+          10.6,
+          13.2,
+          16.8,
+          18.7,
+          26.5
+        ],
+        "clearMinutes": 4.8,
+        "challengeMedian": 34,
+        "star2Pct": 90.8,
+        "star3Pct": 23.3,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 31.0%",
+          "층3 놓을 자리가 없어요 16.2%",
+          "층4 놓을 자리가 없어요 8.1%"
+        ]
+      },
+      "expert": {
+        "clearPct": 84.1,
+        "reachPct": [
+          100,
+          100,
+          99.7,
+          98.9,
+          98.4
+        ],
+        "dropPp": [
+          0,
+          0.3,
+          0.8,
+          0.5,
+          14.3
+        ],
+        "maxDropPp": 14.3,
+        "avgTurns": 74.6,
+        "floorTurnsAvg": [
+          8.4,
+          10.6,
+          13.4,
+          16.3,
+          26.2
+        ],
+        "clearMinutes": 4.2,
+        "challengeMedian": 36,
+        "star2Pct": 94.6,
+        "star3Pct": 28.2,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 14.1%",
+          "층3 놓을 자리가 없어요 0.8%",
+          "층4 놓을 자리가 없어요 0.5%"
+        ]
+      }
+    },
+    {
+      "stage": 5,
+      "name": "바람 하늘성",
+      "random": {
+        "clearPct": 3,
+        "reachPct": [
+          100,
+          78.5,
+          46.5,
+          17.7,
+          8.5
+        ],
+        "dropPp": [
+          21.5,
+          32,
+          28.8,
+          9.2,
+          5.5
+        ],
+        "maxDropPp": 32,
+        "avgTurns": 39.1,
+        "floorTurnsAvg": [
+          14.8,
+          15.7,
+          18.2,
+          18.6,
+          18.9
+        ],
+        "clearMinutes": 4.8,
+        "challengeMedian": 9,
+        "star2Pct": 23.3,
+        "star3Pct": 40,
+        "topCauses": [
+          "층2 놓을 자리가 없어요 32.0%",
+          "층3 놓을 자리가 없어요 28.8%",
+          "층1 놓을 자리가 없어요 21.5%"
+        ]
+      },
+      "novice": {
+        "clearPct": 63.1,
+        "reachPct": [
+          100,
+          99.7,
+          95.9,
+          86.3,
+          81.7
+        ],
+        "dropPp": [
+          0.3,
+          3.8,
+          9.6,
+          4.6,
+          18.6
+        ],
+        "maxDropPp": 18.6,
+        "avgTurns": 71.2,
+        "floorTurnsAvg": [
+          10.8,
+          13.6,
+          16.9,
+          16.4,
+          19.7
+        ],
+        "clearMinutes": 4.4,
+        "challengeMedian": 9,
+        "star2Pct": 42.2,
+        "star3Pct": 33.4,
+        "topCauses": [
+          "층3 놓을 자리가 없어요 9.6%",
+          "층5 번개 종이매의 공격 9.6%",
+          "층5 놓을 자리가 없어요 9.0%"
+        ]
+      },
+      "expert": {
+        "clearPct": 91.7,
+        "reachPct": [
+          100,
+          100,
+          99.7,
+          99,
+          97.9
+        ],
+        "dropPp": [
+          0,
+          0.3,
+          0.7,
+          1.1,
+          6.2
+        ],
+        "maxDropPp": 6.2,
+        "avgTurns": 66.8,
+        "floorTurnsAvg": [
+          9.2,
+          11.7,
+          14.3,
+          14.5,
+          17.6
+        ],
+        "clearMinutes": 3.9,
+        "challengeMedian": 8,
+        "star2Pct": 59.2,
+        "star3Pct": 27.8,
+        "topCauses": [
+          "층5 번개 종이매의 공격 4.8%",
+          "층5 놓을 자리가 없어요 1.4%",
+          "층4 놓을 자리가 없어요 1.1%"
+        ]
+      }
+    },
+    {
+      "stage": 6,
+      "name": "어둠의 성",
+      "random": {
+        "clearPct": 0.9,
+        "reachPct": [
+          100,
+          63.5,
+          30.7,
+          12.3,
+          4.8
+        ],
+        "dropPp": [
+          36.5,
+          32.8,
+          18.4,
+          7.5,
+          3.9
+        ],
+        "maxDropPp": 36.5,
+        "avgTurns": 30.6,
+        "floorTurnsAvg": [
+          13.7,
+          15.8,
+          15.6,
+          16,
+          18.2
+        ],
+        "clearMinutes": 4.5,
+        "challengeMedian": 78,
+        "star2Pct": 44.4,
+        "star3Pct": 0,
+        "topCauses": [
+          "층1 놓을 자리가 없어요 36.5%",
+          "층2 놓을 자리가 없어요 32.8%",
+          "층3 놓을 자리가 없어요 18.4%"
+        ]
+      },
+      "novice": {
+        "clearPct": 36.2,
+        "reachPct": [
+          100,
+          98,
+          90.7,
+          78.2,
+          70
+        ],
+        "dropPp": [
+          2,
+          7.3,
+          12.5,
+          8.2,
+          33.8
+        ],
+        "maxDropPp": 33.8,
+        "avgTurns": 67.4,
+        "floorTurnsAvg": [
+          11.3,
+          14.9,
+          16.2,
+          15.8,
+          20.7
+        ],
+        "clearMinutes": 4.4,
+        "challengeMedian": 79,
+        "star2Pct": 41.7,
+        "star3Pct": 0.8,
+        "topCauses": [
+          "층5 놓을 자리가 없어요 22.0%",
+          "층3 놓을 자리가 없어요 12.5%",
+          "층5 그림자 종이왕의 공격 11.8%"
+        ]
+      },
+      "expert": {
+        "clearPct": 93.7,
+        "reachPct": [
+          100,
+          100,
+          100,
+          100,
+          99.5
+        ],
+        "dropPp": [
+          0,
+          0,
+          0,
+          0.5,
+          5.8
+        ],
+        "maxDropPp": 5.8,
+        "avgTurns": 63.5,
+        "floorTurnsAvg": [
+          8.8,
+          11.1,
+          11.7,
+          12.1,
+          19.7
+        ],
+        "clearMinutes": 3.7,
+        "challengeMedian": 63,
+        "star2Pct": 64.2,
+        "star3Pct": 36.2,
+        "topCauses": [
+          "층5 그림자 종이왕의 공격 3.4%",
+          "층5 놓을 자리가 없어요 2.4%",
+          "층4 놓을 자리가 없어요 0.5%"
+        ]
+      }
+    }
+  ]
+}

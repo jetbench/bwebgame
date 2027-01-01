@@ -57,6 +57,22 @@
     clearRun: function () { rawDel(K.run); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
     setOnboarded: function () { return rawSet(K.onboard, '1'); },
+    /** (v0.4) 스테이지 진행 {st:[별 0~3], hard:[bool], seen:[규칙 안내 봄]}. 저장이 없으면 옛 기록으로 만든다:
+     *  buggi2_best_floor 6 = 옛 5층 보스 정복 → 1스테이지 별 1개 (2스테이지 열림). 1~5 = 아직 못 깸 */
+    getStages: function () {
+      var n = G.CONFIG.stages.length, out = { st: [], hard: [], seen: [] }, o = null;
+      for (var i = 0; i < n; i++) { out.st.push(0); out.hard.push(false); out.seen.push(false); }
+      try { o = JSON.parse(rawGet(K.stages) || 'null'); } catch (e) { o = null; }
+      if (o && Array.isArray(o.st)) {
+        for (var j = 0; j < n; j++) {
+          var v = Math.floor(Number(o.st[j])); out.st[j] = isFinite(v) ? Math.max(0, Math.min(3, v)) : 0;
+          out.hard[j] = !!(o.hard && o.hard[j]); out.seen[j] = !!(o.seen && o.seen[j]);
+        }
+      } else if (getInt(K.best, 100) >= 6) { out.st[0] = 1; out.seen[0] = true; rawSet(K.stages, JSON.stringify({ v: 1, st: out.st, hard: out.hard, seen: out.seen })); }
+      // 깬 스테이지 뒤로 빈 곳이 있으면 안 됨 (앞 스테이지를 깨야 다음이 열림)
+      return out;
+    },
+    setStages: function (o) { return rawSet(K.stages, JSON.stringify({ v: 1, st: o.st, hard: o.hard, seen: o.seen })); },
     isTutDone: function () { return rawGet(K.tut) === '1'; },
     setTutDone: function () { rawSet(K.onboard, '1'); return rawSet(K.tut, '1'); }
   };

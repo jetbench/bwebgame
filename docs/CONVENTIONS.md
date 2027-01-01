@@ -21,7 +21,7 @@ games/NN-이름/
 | 게임 | 접두사 | 키 (config.keys 한곳에서 정함) |
 |---|---|---|
 | 01 버기 스카이 레이드 | `buggisky_` (+ v0.2 새 키 `buggi1_`) | best, mute, shake, cleared, cards, onboard, complete, milestone · `buggi1_daily` ({date, best, tries, done} — v0.2.1 done = 끝난 판 수) |
-| 02 버기 블록 레이드 | `buggi2_` | best_floor, stars, upgrades, mute, shake, run, onboard(v0.1 손 힌트를 봤음), tut2(v0.2.1: 3수 튜토리얼을 봤음 — onboard 와 따로) |
+| 02 버기 블록 레이드 | `buggi2_` | best_floor(v0.4: 전체 층 번호 (스테이지-1)×5+층), stars, upgrades, mute, shake, run(v0.4: v2, 옛 v1 변환), onboard(v0.1 손 힌트를 봤음), tut2(v0.2.1: 3수 튜토리얼을 봤음 — onboard 와 따로), stages(v0.4 {st 별, hard, seen}) |
 | 03 버기 땅굴 탐험대 | `buggi3_` | coins, upgrades, dex, best_depth, best_pay, runs, mute, shake, onboard, run · daily(v0.2 오늘의 지층) · daily_run(v0.2.2 오늘의 지층 공식 판 이어하기) |
 | 04 버기 별길 항해 | `buggi4_` (`SV.KEYS`) | save, prev(v0.2), dex, crew, shake, mute(v0.2, '1' = 끔), best, seen |
 | 05 버기 블록 직소 | `buggi5_` | stars, best, dex, mute('1' = 끔), shake, onboard, run · daily(오늘의 그림 {date, done, stars, time, hint, pieces, diff, plays}) |
