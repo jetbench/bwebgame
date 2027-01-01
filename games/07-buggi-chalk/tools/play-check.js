@@ -102,7 +102,8 @@ async function run(browser, vw, vh, full) {
   ok(!(await page.evaluate(function () { return document.documentElement.scrollWidth > window.innerWidth + 1; })), '플레이 중 가로 넘침 없음');
 
   // 첫 처치 5초 안 (그리기 3초 + 진격)
-  var fk = await page.evaluate(function () { var keep = G.S.st; G.debug.start(false); var st = G.S.st; G.debug.ff(5); var r = st.firstKillAt; G.S.st = keep; G.S.isDaily = true; G.S.dailyDate = keep.daily; keep.t = 0; return r; });
+  // (v0.3: 공식 첫 판 중 새 판을 열면 0점 공식 판이 되므로, 잠깐 데일리 표시를 끄고 연습 판으로 잰 뒤 되돌림)
+  var fk = await page.evaluate(function () { var keep = G.S.st, off = G.S.official; G.S.isDaily = false; G.debug.start(false); var st = G.S.st; G.debug.ff(5); var r = st.firstKillAt; G.S.st = keep; G.S.isDaily = true; G.S.dailyDate = keep.daily; G.S.official = off; keep.t = 0; return r; });
   ok(fk > 0 && fk <= 5, '새 판 첫 처치 ' + fk.toFixed(2) + '초 (5초 안, 아무것도 안 해도)');
 
   // fps (실제 rAF 2초)

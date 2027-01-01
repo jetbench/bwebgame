@@ -28,13 +28,14 @@
       return 'on';
     },
     setShake: function (v) { return rawSet(K.shake, v === 'on' ? 'on' : 'off'); },
-    /** 오늘의 비 예보 기록 (그날 것만, 날이 바뀌면 빈 기록). done = 끝낸 판이 있음, best = 그날 최고 점수, tries = 시작한 판 수 */
+    /** 오늘의 비 예보 기록 (그날 것만, 날이 바뀌면 빈 기록). done = 공식 첫 판이 끝남, best = 그 첫 판 점수(v0.3: 첫 판 기준), tries = 시작한 판 수 */
     getDaily: function (date) {
       try {
         var o = JSON.parse(rawGet(K.daily) || 'null');
-        if (o && o.date === date) return { date: date, done: !!o.done, best: Math.max(0, o.best | 0), tries: Math.max(0, o.tries | 0), win: !!o.win, rec: o.rec || null };
+        // v0.3: off = 그날 첫 판(공식) {live, score, win, wave, quit} — live = 지금 하고 있는 공식 판 (중간에 나가면 0점 공식 판)
+        if (o && o.date === date) return { date: date, done: !!o.done, best: Math.max(0, o.best | 0), tries: Math.max(0, o.tries | 0), win: !!o.win, rec: o.rec || null, off: o.off && typeof o.off === 'object' ? o.off : null };
       } catch (e) { /* 빈 기록 */ }
-      return { date: date, done: false, best: 0, tries: 0, win: false, rec: null };
+      return { date: date, done: false, best: 0, tries: 0, win: false, rec: null, off: null };
     },
     setDaily: function (d) { try { return rawSet(K.daily, JSON.stringify(d)); } catch (e) { return false; } },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },

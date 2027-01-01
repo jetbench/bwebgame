@@ -229,7 +229,10 @@
     for (var k = -o.r * 2; k < o.r * 2; k += 10) { c.beginPath(); c.moveTo(o.x + k + off - o.r, o.y - o.r); c.lineTo(o.x + k + off + o.r, o.y + o.r); c.stroke(); }
     c.restore();
     c.beginPath(); c.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-    c.setLineDash([6, 5]); c.lineDashOffset = -t * 10; c.strokeStyle = U.shadow; c.lineWidth = soon ? 2.6 + Math.sin(t * 8) * 0.6 : 2; c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    // (v0.3) 테두리 숨쉬기: 1.2초 주기로 불투명 0.5 ↔ 0.9
+    c.globalAlpha = 0.7 + 0.2 * Math.sin(t * Math.PI * 2 / 1.2);
+    c.setLineDash([6, 5]); c.lineDashOffset = -t * 10; c.strokeStyle = U.shadow; c.lineWidth = soon ? 2.8 : 2.2; c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    c.globalAlpha = 1;
     // 구름 딱지 + 웨이브 번호
     cloud(o.x, o.y - o.r + 2, 0.9, true);
     text(String(wave), o.x + 1, o.y - o.r + 3, 11, '#FFFFFF', 'center', 900);
@@ -243,12 +246,17 @@
     c.restore();
   }
   function drops(x, y, k, n) { c.strokeStyle = '#3D7FC2'; c.lineWidth = 2; c.lineCap = 'round'; for (var i = 0; i < n; i++) { var dx = (i - (n - 1) / 2) * 6 * k; c.beginPath(); c.moveTo(x + dx, y); c.lineTo(x + dx - 2 * k, y + 5 * k); c.stroke(); } }
-  /** 진짜 비 (떨어지는 빗줄기) */
+  /** 진짜 비 (v0.3): 빗방울 약 24개가 0.6초 동안 떨어짐. p = 0~1 */
   function rainFall(o, p) {
     c.save(); c.beginPath(); c.arc(o.x, o.y, o.r, 0, Math.PI * 2); c.clip();
-    c.globalAlpha = 0.35 * (1 - p); c.fillStyle = U.shadow; c.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2); c.globalAlpha = 1;
-    c.strokeStyle = 'rgba(61,127,194,' + (0.8 * (1 - p)) + ')'; c.lineWidth = 2;
-    for (var i = 0; i < 26; i++) { var x = o.x - o.r + hash(i, 7) * o.r * 2, y0 = o.y - o.r + ((hash(i, 9) + p * 3) % 1) * o.r * 2; c.beginPath(); c.moveTo(x, y0); c.lineTo(x - 3, y0 + 9); c.stroke(); }
+    c.globalAlpha = 0.3 * (1 - p * 0.6); c.fillStyle = U.shadow; c.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(61,127,194,' + (0.9 * (1 - p * 0.5)) + ')'; c.lineWidth = 2; c.lineCap = 'round';
+    for (var i = 0; i < 24; i++) {
+      var st0 = hash(i, 11) * 0.5, q = (p - st0) / 0.5; if (q < 0 || q > 1) continue;   // 방울마다 시작이 다름
+      var x = o.x - o.r + hash(i, 7) * o.r * 2, y0 = o.y - o.r * 1.1 + q * o.r * 2.1;
+      c.beginPath(); c.moveTo(x, y0); c.lineTo(x - 2.5, y0 + 9); c.stroke();
+      if (q > 0.85) { c.beginPath(); c.arc(x - 2.5, y0 + 10, 2.5 * (q - 0.85) / 0.15 + 1, 0, Math.PI); c.stroke(); }   // 톡 튀김
+    }
     c.restore();
   }
 
