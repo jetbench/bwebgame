@@ -50,6 +50,7 @@
   }
   function play(fn) { return function () { if (ready()) try { fn.apply(null, arguments); } catch (e) { /* 무시 */ } }; }
 
+  function comboSemi(combo) { var H = C.hitFx; return (combo || 0) >= H.comboFrom ? Math.min(H.semiMax, combo - H.comboFrom + 1) : 0; }
   var SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568];
 
   // ───── (v0.4) 스테이지 음악: config.music 의 16칸 순환 (앞을 0.2초 미리 예약, 탭 숨김·일시정지·음소거면 멈춤) ─────
@@ -93,11 +94,13 @@
     pickUp: play(function () { tone('sine', 700, 900, 0.06, 0.08); }),
     place: play(function () { noise(0.06, 0.25, 1800, 2); tone('triangle', 220, 160, 0.08, 0.18); }),
     bad: play(function () { tone('square', 200, 180, 0.08, 0.05); }),
-    /** 줄 지우기: 콤보가 오를수록 음계가 올라감 */
+    /** (v0.5) 콤보 음 높이: 콤보 3부터 콤보마다 +1반음, 최대 +7 (3 → +1, 5 → +3, 8 → +6) */
+    comboSemi: comboSemi,
+    /** 줄 지우기: 콤보 3부터 반음씩 올라감 (comboSemi) */
     clear: play(function (lines, combo) {
-      var base = Math.min(combo || 1, 6) - 1;
+      var up = Math.pow(2, comboSemi(combo) / 12);
       for (var i = 0; i < Math.min(lines + 1, 4); i++) {
-        var f = SCALE[Math.min(base + i * 2, SCALE.length - 1)];
+        var f = SCALE[Math.min(i * 2, SCALE.length - 1)] * up;
         tone('triangle', f, f, 0.18, 0.18, i * 0.05);
         tone('sine', f * 2, f * 2, 0.08, 0.05, i * 0.05);
       }
@@ -128,6 +131,12 @@
     phase: play(function () { tone('sawtooth', 160, 70, 0.9, 0.18); tone('square', 320, 110, 0.7, 0.06, 0.1); noise(0.5, 0.2, 400, 0.6, 0.1); }),
     star: play(function (n) { var f = [1046.5, 1318.5, 1568][Math.min(2, n || 0)]; tone('triangle', f, f, 0.3, 0.2); tone('sine', f * 2, f * 2, 0.2, 0.06); }),
     stageClear: play(function () { [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach(function (f, i) { tone('triangle', f, f, 0.32, 0.18, i * 0.08); }); }),
+    /** (v0.5) 8콤보 퍼펙트: 높은 종 소리 화음 */
+    perfect: play(function () { [1568, 1975.5, 2349.3, 3136].forEach(function (f, i) { tone('triangle', f, f, 0.32, 0.14, i * 0.045); tone('sine', f * 2, f * 2, 0.18, 0.04, i * 0.045); }); }),
+    /** (v0.5) 보스 전조 심장박동 (쿵-쿵) */
+    heartbeat: play(function () { tone('sine', 70, 45, 0.16, 0.5); noise(0.08, 0.2, 180, 0.8); tone('sine', 62, 40, 0.14, 0.38, 0.19); }),
+    /** (v0.5) 공명! 두 음이 겹쳐 울림 */
+    reso: play(function () { [659.25, 987.77, 1318.5].forEach(function (f, i) { tone('sine', f, f, 0.5, 0.12, i * 0.06); tone('triangle', f * 1.005, f * 1.005, 0.45, 0.06, i * 0.06); }); }),
     win: play(function () { [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.2, i * 0.09); }); })
   };
 })();

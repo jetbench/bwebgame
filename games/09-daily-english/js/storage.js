@@ -10,11 +10,21 @@
   var K = { history: 'buggi9_history', stamps: 'buggi9_stamps', cards: 'buggi9_cards', mute: 'buggi9_mute', onboard: 'buggi9_onboard' };
   var mem = {}, ls = null;
   try { ls = window.localStorage; var t = 'buggi9__t'; ls.setItem(t, '1'); ls.removeItem(t); } catch (e) { ls = null; }
+  // (v0.1.1 스프린트 #21) 저장이 메모리로 떨어지면(시크릿·저장 막힘) 화면에 한 줄 경고 → memoryOnly()
+  var memOnly = !ls;
   function get(k) { try { if (ls) return ls.getItem(k); } catch (e) { /* 메모리 */ } return mem[k] == null ? null : mem[k]; }
-  function set(k, v) { mem[k] = v; try { if (ls) ls.setItem(k, v); } catch (e) { /* 메모리만 */ } }
+  function set(k, v) { mem[k] = v; try { if (ls) ls.setItem(k, v); } catch (e) { memOnly = true; /* 메모리만 (용량 초과 등) */ } }
+  // 세션 저장 (마이크 막힘 기억용: 같은 탭 세션 동안만)
+  var ss = null;
+  try { ss = window.sessionStorage; ss.setItem('buggi9__t', '1'); ss.removeItem('buggi9__t'); } catch (e) { ss = null; }
   function getJSON(k, d) { try { var v = JSON.parse(get(k)); return v == null ? d : v; } catch (e) { return d; } }
   G.store = {
     KEYS: K,
+    /** 출석을 기기에 저장하지 못함(메모리에만) → 화면에 경고 */
+    memoryOnly: function () { return memOnly; },
+    /** 같은 세션 동안 마이크 권한이 막혔는지 (sessionStorage, 안 되면 메모리) */
+    getMicBlocked: function () { try { if (ss) return ss.getItem('buggi9_micblocked') === '1'; } catch (e) { /* 메모리 */ } return mem.__mic === '1'; },
+    setMicBlocked: function (b) { mem.__mic = b ? '1' : '0'; try { if (ss) { if (b) ss.setItem('buggi9_micblocked', '1'); else ss.removeItem('buggi9_micblocked'); } } catch (e) { /* 메모리만 */ } },
     history: function () { var h = getJSON(K.history, {}); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; },
     saveHistory: function (h) {
       var ks = Object.keys(h).sort();

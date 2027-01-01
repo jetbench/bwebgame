@@ -202,9 +202,12 @@
     }
     if (angry) { c.lineWidth = 3; c.beginPath(); c.moveTo(x - gap - r, y - r - 3); c.lineTo(x - gap + r, y - r + 2); c.moveTo(x + gap + r, y - r - 3); c.lineTo(x + gap - r, y - r + 2); c.stroke(); }
   }
+  var flashK = 0;   // (v0.5) 명중 흰 번쩍임 세기 (0~1). drawMonster 동안만
   function blob(fn, fill, dark) {
     c.save(); c.translate(3, 4); fn(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); c.restore();
-    fn(); c.fillStyle = fill; c.fill(); c.lineWidth = 2.5; c.strokeStyle = P.ink; c.stroke();
+    fn(); c.fillStyle = fill; c.fill();
+    if (flashK > 0) { c.fillStyle = 'rgba(255,255,255,' + flashK + ')'; c.fill(); }
+    c.lineWidth = 2.5; c.strokeStyle = P.ink; c.stroke();
   }
   function drawMonster(id, x, y, t, hit, boss, form, stage) {
     var col = MCOL[id] || MCOL.bat, bob = Math.sin(t * 2.2) * 3;
@@ -359,6 +362,9 @@
     if (inGame && S.run) {
       var def = K.monsterDef(S.run);
       var sdf = K.stageDef(S.run);
+      // (v0.5) 층 이름 띠: 스테이지 강조색 20% (얼음·바다처럼 비슷한 판도 한눈에 구분)
+      c.font = '900 13px ' + FONT; var bw = Math.min(116, Math.max(100, c.measureText((S.run.hard ? '하드 ' : '') + sdf.name + ' ' + S.run.floor + '/5').width + 14));
+      c.globalAlpha = 0.2; rr(112 - bw / 2, 7, bw, 36, 9); c.fillStyle = sdf.theme.accent; c.fill(); c.globalAlpha = 1;
       text((S.run.hard ? '하드 ' : '') + sdf.name + ' ' + S.run.floor + '/5', 112, 18, 13, S.run.hard ? '#ff9aa3' : P.paper, 'center', 900);
       text(def.boss ? '보스 · ' + def.name : def.mid ? '중간 보스 · ' + def.name : def.name, 112, 34, 11, def.boss ? P.danger : '#aab4dd', 'center', 700);
     } else text('최고 ' + best, 122, 34, 11, '#aab4dd', 'left', 800);
@@ -501,7 +507,9 @@
     var mx = def.boss ? 262 : 268, my = def.boss ? 128 : 124;
     var lunge = A.monAtk > 0 ? -Math.sin((1 - A.monAtk / 0.35) * Math.PI) * 30 : 0;
     if (A.monDie > 0) { c.globalAlpha = Math.max(0, A.monDie / 0.8); my += (1 - A.monDie / 0.8) * 30; }
+    flashK = A.monFlash > 0 ? (G.settings.reduce ? 0.4 : 0.85) : 0;   // 80ms 흰색 (움직임 줄이기면 약하게)
     if (!(A.monDie <= 0 && S.monDead)) drawMonster(run.monster.id, mx + lunge, my, t, A.monHit, def.boss, def.form, run.stage);
+    flashK = 0;
     if (def.phases && !S.monDead) {   // 보스 단계 점 (●●○)
       for (var pk = 0; pk <= def.phases.length; pk++) { c.beginPath(); c.arc(300 - def.phases.length * 7 + pk * 14, 172, 4.5, 0, 7); c.fillStyle = pk <= run.monster.ph ? P.danger : 'rgba(255,255,255,.25)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = P.ink; c.stroke(); }
     }
@@ -562,6 +570,11 @@
       var x = 12 + k * 40, y = 200;
       var id = run.charms[k];
       paper(x, y, 34, 22, 7, id ? P.paper : 'rgba(43,58,107,.6)', !!id);
+      if (id && K.reso(run, id)) {   // (v0.5) 공명 중: 금색 테두리 (방금 생겼으면 0.5초 반짝)
+        var rk = S.anim.reso > 0 ? S.anim.reso / C.reso.fxSec : 0;
+        c.lineWidth = 2.5 + rk * 2; c.strokeStyle = GOLD; rr(x - 1, y - 1, 36, 24, 8); c.stroke();
+        if (rk > 0) { c.globalAlpha = rk * 0.5; c.fillStyle = GOLD; rr(x - 4, y - 4, 42, 30, 10); c.fill(); c.globalAlpha = 1; }
+      }
       if (id) iconCharm(id, x + 17, y + 11, 7);
       if (id) S.buttons.push({ id: 'charm:' + id, x: x, y: y, w: 34, h: 22 });
     }
@@ -706,8 +719,73 @@
     c.font = '900 12px ' + FONT; return { s: s, w: c.measureText(s).width };
   }
 
+  var GOLD = '#ffd84a';
+  var FAMCOL = { red: P.fire, blue: P.shield, green: P.leaf };
+  // (v0.5) 3층 특별 선택 카드용 한 줄 설명 (큰 아이콘 + 한 줄)
+  var SHORT = { fire: '빨강 공격 +' + Math.round((C.charm.fireMult - 1) * 100) + '%', wall: C.charm.wallLines + '줄이면 방패 +' + C.charm.wallShield, sprout: '콤보 때 HP +' + C.charm.sproutHeal,
+    broom: '회색 1칸 공격 +' + C.charm.broomPer, lantern: '콤보 배수 빨리', thorn: '막으면 되갚기', frost: '얼음 한 번에 깸', ember: '폭탄 5×5',
+    shell: '방울 방패·HP +', feather: '연쇄 줄 공격 +' + C.charm.featherDmg, starlamp: '시야 +1 · 공격 +' + Math.round(C.charm.starDmg * 100) + '%' };
+  function famDot(fam, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = FAMCOL[fam] || P.paper; c.fill(); c.lineWidth = 1.5; c.strokeStyle = P.ink; c.stroke(); }
+  function heartIcon(x, y, s, col) {
+    c.beginPath(); c.moveTo(x, y + s * 0.9); c.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.7, y - s * 1.2, x, y - s * 0.45);
+    c.bezierCurveTo(x + s * 0.7, y - s * 1.2, x + s * 1.5, y - s * 0.1, x, y + s * 0.9); c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = P.ink; c.stroke();
+  }
+  /** (v0.5) 3층 공명 3택1: 2×2 큰 카드 (부적 3 + HP 회복). 공명하는 카드 = 금색 테두리 + 「공명!」 */
+  function resoScreen(S) {
+    var run = S.run;
+    overlayBg();
+    paper(14, 86, 332, 480, 20, P.night);
+    text('3층 클리어! 특별 선택', 180, 116, 22, P.lantern, 'center', 900, 4);
+    text('하나만 골라요 · 금색 = 가진 부적과 공명(효과 +' + Math.round(C.reso.bonus * 100) + '%)', 180, 142, 11, P.paper, 'center', 800);
+    var y0 = 160;
+    if (S.friendJoined) { paper(30, 156, 300, 28, 9, P.yellow); text('노란 버기 구출! 도움 스킬 1회', 180, 170, 12, P.ink, 'center', 900); y0 = 192; }
+    // 지금 가진 부적 (작게, 색 점으로 공명 짝 보이기)
+    if (run.charms.length) {
+      text('가진 부적', 24, y0 + 8, 10, '#aab4dd', 'left', 800);
+      run.charms.forEach(function (id, k) { var x = 84 + k * 44; paper(x, y0 - 2, 38, 22, 7, P.paper); iconCharm(id, x + 14, y0 + 9, 7); famDot(K.CHARMS[id].fam, x + 31, y0 + 4, 4); });
+      y0 += 28;
+    }
+    var cards = run.reward.map(function (id, k) { return { id: id, k: k }; });
+    cards.push({ heal: true, k: K.RESO_HEAL });
+    var cw = 150, ch = 132, gx = [24, 186];
+    cards.forEach(function (cd, n) {
+      var x = gx[n % 2], y = y0 + 6 + Math.floor(n / 2) * (ch + 10);
+      var appear = Math.min(1, Math.max(0, (S.screenT - n * 0.06) / 0.18));
+      var gold = !cd.heal && K.wouldReso(run, cd.id);
+      c.globalAlpha = appear;
+      var yy = y + (1 - appear) * 16;
+      button(S, 'reward:' + cd.k, x, yy, cw, ch, '', { fill: gold ? '#fff4c8' : P.paper, r: 16, icon: function (cx, cy) {
+        if (cd.heal) {
+          c.fillStyle = '#d9f5de'; c.beginPath(); c.arc(cx, cy - 22, 32, 0, 7); c.fill();
+          heartIcon(cx, cy - 20, 20, P.leaf);
+          var amt = Math.min(run.maxHp - run.hp, Math.round(run.maxHp * C.reso.healPct));
+          text('HP ' + Math.round(C.reso.healPct * 100) + '% 회복', cx, cy + 28, 16, P.ink, 'center', 900);
+          text('+' + amt + ' HP (지금 ' + Math.ceil(run.hp) + '/' + run.maxHp + ')', cx, cy + 48, 11, '#2a7a40', 'center', 800);
+        } else {
+          var chm = K.CHARMS[cd.id];
+          c.fillStyle = gold ? '#ffe58a' : '#e4d6bd'; c.beginPath(); c.arc(cx, cy - 22, 32, 0, 7); c.fill();
+          iconCharm(cd.id, cx, cy - 22, 19);
+          famDot(chm.fam, cx + 26, cy - 46, 6);
+          text(chm.name, cx, cy + 28, 16, P.ink, 'center', 900);
+          text(SHORT[cd.id] || chm.desc, cx, cy + 48, 11, '#4a5262', 'center', 800);
+        }
+      } });
+      if (gold) {
+        var pulse = 0.6 + 0.4 * Math.sin(S.time * 5);
+        c.lineWidth = 4; c.strokeStyle = GOLD; rr(x - 1, yy - 1, cw + 2, ch + 2, 17); c.stroke();
+        c.globalAlpha = appear * pulse * 0.35; c.lineWidth = 8; rr(x - 4, yy - 4, cw + 8, ch + 8, 19); c.stroke(); c.globalAlpha = appear;
+        paper(x + cw - 62, yy - 10, 60, 22, 11, GOLD); text('공명!', x + cw - 32, yy + 1, 13, P.ink, 'center', 900);
+      }
+      c.globalAlpha = 1;
+    });
+    var full = run.charms.length >= run.slots;
+    if (full) text('부적 칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, 533, 10, '#ff9aa3', 'center', 700);
+    text('고르면 HP +' + C.healBetweenFloors + ' 더 회복하고 4층으로 (4층은 더 세요!)', 180, 551, 11, '#aab4dd', 'center', 700);
+  }
+
   function rewardScreen(S) {
     var run = S.run;
+    if (run.rewardKind === 'reso') { resoScreen(S); return; }
     overlayBg();
     paper(16, 92, 328, 470, 20, P.night);
     G.sprites.draw(c, 'buka', 70, 190, Math.sin(S.time * 2) * 0.05, 1, 1.1);
@@ -731,7 +809,9 @@
         text(ch.name, cx - 78, cy - 11, 17, P.ink, 'left', 900);
         text(ch.desc, cx - 78, cy + 12, 12, '#4a5262', 'left', 700);
         pairTag(ch.pair, cx + 132, cy - 12);
+        if (K.wouldReso(run, id)) { paper(cx + 86, cy + 4, 50, 18, 9, GOLD, false); text('공명!', cx + 111, cy + 13, 11, P.ink, 'center', 900); }
       } });
+      if (K.wouldReso(run, id)) { c.lineWidth = 3; c.strokeStyle = GOLD; rr(33, y + (1 - appear) * 20 - 1, 294, 70, 15); c.stroke(); }
       c.globalAlpha = 1;
     }
     var full = run.charms.length >= run.slots;
@@ -975,6 +1055,7 @@
         var a = Math.min(1, S.banner.t / 0.3, (S.banner.max - S.banner.t) / 0.2 + 0.0001);
         c.globalAlpha = Math.max(0, Math.min(1, a));
         paper(40, 364, 280, 56, 14, S.banner.color || P.paper);
+        c.save(); c.globalAlpha *= 0.2; rr(40, 364, 280, 56, 14); c.fillStyle = curTheme.accent; c.fill(); c.restore();   // (v0.5) 스테이지 강조색 20%
         text(S.banner.text, 180, 384, 20, P.ink, 'center', 900);
         if (S.banner.sub) text(S.banner.sub, 180, 406, 12, '#4a5262', 'center', 800);
         c.globalAlpha = 1;
@@ -990,8 +1071,34 @@
       }
     }
     c.restore();
+    if (S.omen) omenVignette(S);
+    if (S.confirm) confirmBox(S);
     if (S.settingsOpen) settings(S);
     G.fx.drawFlash(c, C.W, C.H);
+  }
+  /** (v0.5) 5층 보스 전조: 가장자리 붉은 비네트 (최대 불투명 30%, 심장박동에 맞춰 조금 진해짐). 흔들림 없음 */
+  function omenVignette(S) {
+    var o = S.omen, u = o.t / o.dur;
+    var env = Math.min(1, o.t / 0.2) * Math.min(1, (o.dur - o.t) / 0.3);
+    var beat = 0; C.omen.beats.forEach(function (b) { var d = o.t - b; if (d >= 0 && d < 0.4) beat = Math.max(beat, 1 - d / 0.4); });
+    var a = C.omen.vignette * env * (0.6 + 0.4 * beat) * (G.settings.reduce ? 0.5 : 1);
+    var x0 = -offX / scale, y0 = -offY / scale, w = cssW / scale, h = cssH / scale;
+    var g = c.createRadialGradient(C.W / 2, C.H / 2, Math.min(w, h) * 0.32, C.W / 2, C.H / 2, Math.max(w, h) * 0.62);
+    g.addColorStop(0, 'rgba(255,40,60,0)'); g.addColorStop(1, 'rgba(255,40,60,' + a.toFixed(3) + ')');
+    c.fillStyle = g; c.fillRect(x0, y0, w, h);
+    if (u < 0.95) text('보스가 다가와요…', 180, 388, 16, '#ffb3ba', 'center', 900, 4);
+  }
+  /** (v0.5) 게임 안 확인 창: 이어하던 판이 있는데 새로 시작 */
+  function confirmBox(S) {
+    var cf = S.confirm, a = Math.min(1, cf.t / 0.12);
+    c.globalAlpha = a; overlayBg();
+    paper(34, 214, 292, 212, 20, P.night);
+    text('새로 시작할까요?', 180, 252, 22, P.lantern, 'center', 900, 4);
+    text('이어하던 판(' + C.stages[cf.stage - 1].name + ' ' + cf.floor + '층)이', 180, 290, 14, P.paper, 'center', 800);
+    text('지워져요.', 180, 312, 14, P.paper, 'center', 800);
+    button(S, 'confirmNo', 50, 346, 124, 54, '취소', { size: 18, fill: P.paper });
+    button(S, 'confirmYes', 186, 346, 124, 54, '새로 시작', { size: 17, fill: '#ff9aa3' });
+    c.globalAlpha = 1;
   }
 
   G.render = {
