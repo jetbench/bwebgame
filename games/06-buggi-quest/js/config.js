@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.5',
+    version: 'v0.5.1',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,

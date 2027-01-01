@@ -135,7 +135,8 @@
   }
   /* v0.2.8 (스프린트 #22, 회의 #24): 2·6·9번 칸 추가 → 데일리 8칸(1·2·3·5·6·7·8·9) + 복사. 넓으면 4칸 × 2줄 + 복사, 640px 이하 4칸 짧은 제목, 420px 이하 2칸 × 4줄 */
   .today { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
-  .today button.cp.rowcp { grid-column: 5; grid-row: 2 / span 2; }
+  .today button.cp.rowcp { grid-column: 5; grid-row: 2 / span 3; }
+  /* v0.2.9 (스프린트 #23): 10번 칸 → 데일리 9칸. 넓으면 4칸 × 3줄 + 복사(3줄 높이), 420px 이하 2칸 × 5줄 (마지막 줄 1칸) */
   @media (max-width: 640px) { .today { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 420px) { .today { grid-template-columns: repeat(2, minmax(0, 1fr)); } .today a.dly { min-height: 46px; flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; } .today a.dly .s { align-self: center; } }
   @media (max-width: 340px) { .today { padding: 5px 5px 7px; gap: 5px 4px; } .today a.dly { padding: 4px 4px; flex-direction: column; align-items: flex-start; justify-content: center; } .today a.dly .s { align-self: flex-start; } .today .t { font-size: 13px; } .today .s { font-size: 11px; padding: 1px 5px; } .today button.wk { padding: 0 7px; font-size: 11px; } }
@@ -302,7 +303,11 @@
     try { st9 = JSON.parse(raw('buggi9_stamps') || '[]'); } catch (e) { st9 = []; }
     if (Array.isArray(st9) && st9.indexOf(d) >= 0) s9 = { done: true };
     else if (h9 && Array.isArray(h9[d]) && h9[d].some(function (x) { return x && (x.passed || x.self); })) s9 = { done: false, mid: true, n: h9[d].filter(function (x) { return x && (x.passed || x.self); }).length };
-    return { date: d, ny: ny, s1: s1, s2: s2, s3: s3, s5: s5, s6: s6, s7: s7, s8: s8, s9: s9 };
+    // v0.2.9 (스프린트 #23): 10번 오늘의 버기 그림 — buggi10_daily 가 오늘이고 done === true(공식 첫 판이 끝남)일 때만 ✓. 이어하기 = buggi10_run 이 오늘 공식 데일리 판
+    var c10 = read('buggi10_daily'), r10 = read('buggi10_run'), s10 = { done: false };
+    if (c10 && c10.date === d && c10.done === true) s10 = { done: true, ok: !!c10.ok, taps: Math.max(0, c10.taps | 0) };
+    else if (r10 && r10.meta && r10.meta.mode === 'daily' && r10.meta.date === d && r10.meta.official) s10 = { done: false, mid: true };
+    return { date: d, ny: ny, s1: s1, s2: s2, s3: s3, s5: s5, s6: s6, s7: s7, s8: s8, s9: s9, s10: s10 };
   }
   function mmss(t) { t = Math.round(t); return Math.floor(t / 60) + ':' + pad(t % 60); }
   function lapT(t) { var m = Math.floor(t / 60), x = t - m * 60; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(2); }   // 8번 기록 1:41.23
@@ -316,8 +321,9 @@
     var l2 = '🧱 ' + (st.s2.done ? (st.s2.win ? '👑 정복 ' + '⭐'.repeat(st.s2.stars) : st.s2.floor + '층') : '아직');
     var l6 = '⚔️ ' + (st.s6.done ? (st.s6.cleared ? '보스 처치' : '도전함') : '아직');
     var l9 = '💬 ' + (st.s9.done ? '출석 ✓' : '아직');
+    var l10 = '🍬 ' + (st.s10.done ? (st.s10.ok ? '완성 · 탭 ' + st.s10.taps : '도전함') : '아직');
     var md = (+st.date.slice(5, 7)) + '/' + (+st.date.slice(8));
-    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + [l1, l2, l3, l5, l6, l7, l8, l9].join('\n') + '\n' + URL_HUB;
+    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + [l1, l2, l3, l5, l6, l7, l8, l9, l10].join('\n') + '\n' + URL_HUB;
   }
 
   // ───── 새해 (1/1 하루 꾸밈 + 1/1~1/7 도장판) ─────
@@ -342,10 +348,12 @@
     if (r8 && typeof r8.date === 'string' && r8.done === true) add.push(r8.date);
     var r2 = read('buggi2_daily');   // 2번: 오늘의 던전 공식 첫 판이 끝난 날
     if (r2 && typeof r2.date === 'string' && r2.done === true) add.push(r2.date);
+    var r10 = read('buggi10_daily');   // 10번: 오늘의 버기 그림 공식 첫 판이 끝난 날
+    if (r10 && typeof r10.date === 'string' && r10.done === true) add.push(r10.date);
     var r6 = read('buggi6_daily');   // 6번: 오늘의 보스에 도전한 날
     if (r6 && typeof r6.date === 'string' && (r6.tries | 0) > 0) add.push(r6.date);
     try { var r9 = JSON.parse(raw('buggi9_stamps') || '[]'); if (Array.isArray(r9)) r9.forEach(function (x) { if (typeof x === 'string') add.push(x); }); } catch (e) { /* 무시 */ }   // 9번 출석 도장
-    if (st.s1.done || st.s2.done || st.s3.done || st.s5.done || st.s6.done || st.s7.done || st.s8.done || st.s9.done) add.push(st.date);
+    if (st.s1.done || st.s2.done || st.s3.done || st.s5.done || st.s6.done || st.s7.done || st.s8.done || st.s9.done || st.s10.done) add.push(st.date);
     var ch = false;
     add.forEach(function (d) { if (NYW.indexOf(d) >= 0 && d <= st.date && a.indexOf(d) < 0) { a.push(d); ch = true; } });
     if (ch) put('buggi_hub_stamp', JSON.stringify(a.sort()));
@@ -387,6 +395,7 @@
     var sub2 = st.s2.done ? (st.s2.win ? '✓ 정복 ⭐' + st.s2.stars : '✓ ' + st.s2.floor + '층') : st.s2.mid ? '▶ 이어하기' : '▶ 시작';
     var sub6 = st.s6.done ? (st.s6.cleared ? '✓ 처치' : '✓ 도전함') : '▶ 시작';
     var sub9 = st.s9.done ? '✓ 출석' : st.s9.mid ? '▶ ' + st.s9.n + '/3' : '▶ 시작';
+    var n10 = dailyName(10, '오늘의 버기 그림'), sub10 = st.s10.done ? (st.s10.ok ? '✓ 탭 ' + st.s10.taps : '✓ 도전함') : st.s10.mid ? '▶ 이어하기' : '▶ 시작';
     var L = [
       { no: 1, s: st.s1, href: 'games/01-sky-raid/index.html', emo: '🛩️', n: n1, sm: '비행', sub: sub1 },
       { no: 2, s: st.s2, href: 'games/02-block-raid/index.html', emo: '🧱', n: n2, sm: '던전', sub: sub2 },
@@ -395,7 +404,8 @@
       { no: 6, s: st.s6, href: 'games/06-buggi-quest/index.html', emo: '⚔️', n: n6, sm: '보스', sub: sub6 },
       { no: 7, s: st.s7, href: 'games/07-buggi-chalk/index.html', emo: '✏️', n: n7, sm: '비 예보', sub: sub7 },
       { no: 8, s: st.s8, href: 'games/08-city-drift/index.html', emo: '🏎️', n: n8, sm: '도시', sub: sub8 },
-      { no: 9, s: st.s9, href: 'games/09-daily-english/index.html', emo: '💬', n: n9, sm: '영어', sub: sub9 }
+      { no: 9, s: st.s9, href: 'games/09-daily-english/index.html', emo: '💬', n: n9, sm: '영어', sub: sub9 },
+      { no: 10, s: st.s10, href: 'games/10-color-flow/index.html', emo: '🍬', n: n10, sm: '컬러', sub: sub10 }
     ];
     return L.map(function (g) {
       var stt = g.s.done ? '했음 ' + g.sub : g.s.mid ? '이어하기' : '안 했음';
@@ -600,7 +610,7 @@
   render();
   // 게임에서 돌아오면(뒤로 가기 캐시 포함)·다른 탭에서 바뀌면·1분마다(켜 둔 채 자정 넘김) 다시 그리기
   window.addEventListener('pageshow', render);
-  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|5_daily|5_run(_daily)?|7_daily|8_daily|_hub_)/.test(e.key)) render(); });
+  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|2_daily|2_run|3_daily|3_daily_run|5_daily|5_run(_daily)?|6_daily|7_daily|8_daily|9_stamps|9_history|10_daily|10_run|_hub_)/.test(e.key)) render(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   setInterval(function () { if (JSON.stringify(state()) !== JSON.stringify(shown)) render(); }, 60000);
 })();
