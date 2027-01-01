@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3',
+    version: 'v0.3.1',
     hubUrl: '../../index.html',
     W: 360, H: 640,
 

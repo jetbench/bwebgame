@@ -26,6 +26,7 @@
     s = 'rgb(' + ((r + (b[0] - r) * ff) | 0) + ',' + ((g + (b[1] - g) * ff) | 0) + ',' + ((bl + (b[2] - bl) * ff) | 0) + ')';
     mixCache[key] = s; return s;
   }
+  function mixHex(a, b, k) { var p = rgb(a), q = rgb(b); function h(v) { v = Math.round(v); return (v < 16 ? '0' : '') + v.toString(16); } return '#' + h(p[0] + (q[0] - p[0]) * k) + h(p[1] + (q[1] - p[1]) * k) + h(p[2] + (q[2] - p[2]) * k); }
   function rgba(hex, a) { var v = rgb(hex); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; }
   function fogOf(d) { var f = (d - cam.far * 0.3) / (cam.far * 0.7); return f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f); }
 
@@ -175,21 +176,39 @@
       c.fillStyle = o.brake ? '#FF3B30' : '#D0202A'; c.beginPath(); c.arc(tp[0], tp[1], rr, 0, 6.283); c.fill();
       if (env.night || o.brake) { c.fillStyle = 'rgba(255,40,40,' + (o.brake ? 0.35 : 0.18) + ')'; c.beginPath(); c.arc(tp[0], tp[1], rr * 3.2, 0, 6.283); c.fill(); }
     }
-    if (o.boost > 0) {
-      var ex = m.exh, t = performance.now() / 60;
+    if (o.boost > 0) {   // v0.3 부스터 불꽃: 3겹 원뿔 (안 흰색 · 가운데 #FFC36B · 바깥 도시색), 길이 ±15% 60ms 흔들림, 켜는 순간 1.6배 80ms → 200ms 복귀
+      var FX = G.CONFIG.fx, ex = m.exh, now = performance.now(), ig = o.ign == null ? 9 : o.ign * 1000;
+      var ign = ig < FX.flameIgniteMs ? FX.flameIgnite : ig < FX.flameIgniteMs + FX.flameBackMs ? FX.flameIgnite - (FX.flameIgnite - 1) * (ig - FX.flameIgniteMs) / FX.flameBackMs : 1;
+      var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
       for (var b = 0; b < 2; b++) {
         var ey = b ? ex[1] : -ex[1];
-        var fp = proj(x + (ex[0] - 0.3) * ca - ey * sa, y + (ex[0] - 0.3) * sa + ey * ca, z0 + ex[2]);
+        var jit = 1 + FX.flameJit * (2 * hrand(b + 3, Math.floor(now / FX.flameJitMs)) - 1);
+        var len = 1.7 * (o.boostK || 1) * jit * ign;
+        var bx0 = x + (ex[0] - 0.1) * ca - ey * sa, by0 = y + (ex[0] - 0.1) * sa + ey * ca;
+        var fp = proj(bx0, by0, z0 + ex[2]);
         if (!fp) continue;
-        var fr = (0.3 + 0.08 * Math.sin(t * 3 + b)) * cam.F / fp[2];
-        var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
-        c.fillStyle = 'rgba(80,170,255,0.55)'; c.beginPath(); c.arc(fp[0], fp[1], fr * 1.6, 0, 6.283); c.fill();
-        c.fillStyle = 'rgba(255,220,120,0.9)'; c.beginPath(); c.arc(fp[0], fp[1], fr * 0.7, 0, 6.283); c.fill();
-        c.globalCompositeOperation = prev;
+        var rad = 0.26 * Math.min(1.5, Math.sqrt(o.boostK || 1)) * cam.F / fp[2];
+        [[1, 1, o.fcol || '#FFC36B', 0.6], [0.72, 0.66, FX.flameMid, 0.8], [0.45, 0.36, FX.flameIn, 0.95]].forEach(function (ly) {
+          var tp = proj(bx0 - ca * len * ly[0], by0 - sa * len * ly[0], z0 + ex[2] + 0.05);
+          if (tp) flameCone(fp[0], fp[1], tp[0], tp[1], rad * ly[1], ly[2], ly[3]);
+        });
       }
+      c.globalAlpha = 1; c.globalCompositeOperation = prev;
     }
     if (o.driver && m.seat) drawDriver(o, m, env, ca, sa, fog);
     if (alpha < 1) c.globalAlpha = 1;
+  }
+  /** 원뿔 불꽃 한 겹 (화면 좌표): 밑 원(bx,by,r) → 끝(tx,ty) */
+  function flameCone(bx, by, tx, ty, r, color, a) {
+    var dx = tx - bx, dy = ty - by, L = Math.hypot(dx, dy);
+    if (L < 0.5) L = 0.5;
+    var nx = -dy / L, ny = dx / L, th = Math.atan2(dy, dx);
+    c.globalAlpha = a; c.fillStyle = color; c.beginPath();
+    c.moveTo(bx + nx * r, by + ny * r);
+    c.quadraticCurveTo(bx + dx * 0.45 + nx * r * 0.95, by + dy * 0.45 + ny * r * 0.95, tx, ty);
+    c.quadraticCurveTo(bx + dx * 0.45 - nx * r * 0.95, by + dy * 0.45 - ny * r * 0.95, bx - nx * r, by - ny * r);
+    c.arc(bx, by, r, th - Math.PI / 2, th + Math.PI / 2, true);
+    c.closePath(); c.fill();
   }
   /** 운전사 버기 (뒤에서 본 모습: 초록 동그란 머리·몸, 더듬이 2개, 노란 삼각 스카프 — 얼굴은 앞쪽이라 안 보임). 스카프 꼬리가 속도만큼 뒤로 날림 */
   var BG = '#00E07A', BG2 = '#00BD7C', SC = '#FFF200', SC2 = '#E6D200';
@@ -248,10 +267,10 @@
   }
   /** 스키드 자국 더하기 (월드 좌표 선분, 조각 바구니에) */
   var SKID_MAX = 1400, skidAll = [];
-  function addSkid(x1, y1, x2, y2, a, idx) {
+  function addSkid(x1, y1, x2, y2, a, idx, kind) {
     if (!world) return;
     var ch = world.chunks[Math.floor(idx / CH) % world.chunks.length];
-    var s = { x1: x1, y1: y1, x2: x2, y2: y2, a: a, ch: ch };
+    var s = { x1: x1, y1: y1, x2: x2, y2: y2, a: a, ch: ch, k: kind || 0 };
     ch.skid.push(s); skidAll.push(s);
     if (skidAll.length > SKID_MAX) { var o = skidAll.shift(); var arr = o.ch.skid, ix = arr.indexOf(o); if (ix >= 0) arr.splice(ix, 1); }
   }
@@ -316,13 +335,22 @@
     // 출발선 (체크 무늬)
     if (ch.k === 0) drawStartLine(env, fog);
     // 스키드 자국
+    // v0.3: 자국 색 #3A3A44 (짧은 드리프트), 1.2초 넘게 이어진 드리프트는 가장자리에 도시색 30% (k = 1)
     if (ch.skid.length && d < 200) {
-      c.beginPath(); any = false;
-      for (var s = 0; s < ch.skid.length; s++) {
-        var sk = ch.skid[s], nx = -Math.sin(sk.a) * 0.16, ny = Math.cos(sk.a) * 0.16;
-        any = quad(sk.x1 - nx, sk.y1 - ny, 0.04, sk.x2 - nx, sk.y2 - ny, 0.04, sk.x2 + nx, sk.y2 + ny, 0.04, sk.x1 + nx, sk.y1 + ny, 0.04) || any;
-      }
-      if (any) { c.fillStyle = env.rain ? 'rgba(5,6,10,0.35)' : 'rgba(8,8,10,0.5)'; c.fill(); }
+      var DR = G.CONFIG.drift, mixCol = mixHex(DR.skidPlain, G.CONFIG.fx.cityCol[world.city.id] || '#FFC36B', DR.skidMix);
+      var skidPass = function (wantK, half, style) {
+        c.beginPath(); var anyS = false;
+        for (var s = 0; s < ch.skid.length; s++) {
+          var sk = ch.skid[s]; if (wantK >= 0 && sk.k !== wantK) continue;
+          var nx = -Math.sin(sk.a) * half, ny = Math.cos(sk.a) * half;
+          anyS = quad(sk.x1 - nx, sk.y1 - ny, 0.04, sk.x2 - nx, sk.y2 - ny, 0.04, sk.x2 + nx, sk.y2 + ny, 0.04, sk.x1 + nx, sk.y1 + ny, 0.04) || anyS;
+        }
+        if (anyS) { c.fillStyle = style; c.fill(); }
+      };
+      var fa = env.rain ? 0.6 : 0.85;
+      skidPass(0, 0.16, rgba(DR.skidPlain, fa));
+      skidPass(1, 0.19, rgba(mixCol, fa));
+      skidPass(1, 0.09, rgba(DR.skidPlain, fa));
     }
     // 밤: 가로등 빛웅덩이 · 비: 거울 반사
     if ((env.night || env.rain) && d < 240) {
@@ -504,7 +532,7 @@
     if (!pr) return;
     var r = Math.min(1.7, p.r) * cam.F / pr[2], a = p.life / p.max * Math.max(0, Math.min(1, (pr[2] - 7) / 9));
     if (r < 0.5 || a <= 0.01) return;
-    c.fillStyle = env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
+    c.fillStyle = p.grey ? 'rgba(150,152,160,' + (0.5 * a) + ')' : env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
     c.beginPath(); c.arc(pr[0], pr[1], r, 0, 6.283); c.fill();
   }
   function drawSpark(p) {
@@ -731,9 +759,19 @@
       }
       c.stroke();
     }
-    // 속도선 (빠를 때·부스터)
-    var k = Math.max(0, (spd - 30) / 25) + boost * 1.2;
-    if (k > 0.05) {
+    // 속도선 (v0.3): 부스트 중 = 가장자리 속도선 24개 (2px, 불투명 0.35) · 그 밖엔 빠를 때 가는 선
+    var FXc = G.CONFIG.fx;
+    if (boost > 0.05) {
+      var vx0 = cam.cx, vy0 = cam.hy + (cam.cy - cam.hy) * 0.55, Rb = G.track.rng(((env.t * 30) | 0) + 7), MX = Math.max(W, H);
+      c.strokeStyle = 'rgba(235,245,255,' + (FXc.lineA * Math.min(1, boost * 1.4)).toFixed(3) + ')'; c.lineWidth = FXc.lineW; c.beginPath();
+      for (var jb = 0; jb < FXc.lines; jb++) {
+        var angb = (jb + Rb() * 0.8) / FXc.lines * 6.283, rb0 = MX * (0.42 + Rb() * 0.12), rb1 = rb0 + 50 + 110 * Rb();
+        c.moveTo(vx0 + Math.cos(angb) * rb0, vy0 + Math.sin(angb) * rb0 * 0.8); c.lineTo(vx0 + Math.cos(angb) * rb1, vy0 + Math.sin(angb) * rb1 * 0.8);
+      }
+      c.stroke();
+    }
+    var k = Math.max(0, (spd - 30) / 25);
+    if (k > 0.05 && boost <= 0.05) {
       var vx = cam.cx, vy = cam.hy + (cam.cy - cam.hy) * 0.55, n = Math.min(44, (k * 26) | 0), R2 = G.track.rng(((env.t * 30) | 0) + 1);
       c.strokeStyle = boost > 0 ? 'rgba(160,220,255,' + Math.min(0.5, 0.18 + k * 0.15) + ')' : 'rgba(255,255,255,' + Math.min(0.35, k * 0.18) + ')';
       c.lineWidth = boost > 0 ? 2 : 1.3; c.beginPath();

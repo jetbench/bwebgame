@@ -27,7 +27,7 @@
     if (!S.isDaily || !S.official || !S.st || S.st.over) return;
     S.official = false;
     var d = store.getDaily(S.dailyDate);
-    if (!d.off || !d.off.live) return;
+    if (!d.off || !d.off.live || (d.off.id && d.off.id !== S.offId)) return;   // v0.3.1: 다른 탭의 공식 판은 건드리지 않음
     var st = S.st;
     d.off = { live: false, score: 0, win: false, wave: st.wave, quit: true };
     d.done = true; d.best = 0; d.win = false;
@@ -46,9 +46,11 @@
     if (daily) {
       seed = G.daily.seedFor(date);
       var d = store.getDaily(date);
+      // v0.3.1: 시작할 때 live 다시 확인 — 다른 탭에서 켜 둔 공식 판이 live 면 그 판은 0점 공식 판으로 굳힘 (두 탭으로 공식 판 미리보기 막기)
+      if (d.off && d.off.live) { d.off = { live: false, score: 0, win: false, wave: d.off.wave | 0 || 1, quit: true }; d.done = true; d.best = 0; d.win = false; d.rec = { score: 0, win: false, hp: 0, kills: 0, chalk: 0, saved: 0, wet: 0, waves: [], reached: d.off.wave, quit: true }; }
       // 첫 판만 공식: 오늘 기록이 없으면(첫 판) live 로 표시하고 시작 (v0.2 기록 done 만 있는 날 = 이미 한 판 → 연습)
       S.official = !d.off && !d.done;
-      if (S.official) d.off = { live: true, score: 0, win: false, wave: 1 };
+      if (S.official) { S.offId = ((Math.random() * 1e9) | 0).toString(36) + Date.now().toString(36); d.off = { live: true, score: 0, win: false, wave: 1, id: S.offId }; }
       d.tries++; store.setDaily(d);
     } else seed = (Math.random() * 4294967296) >>> 0 || 7;
     S.isDaily = !!daily; S.dailyDate = daily ? date : null;
@@ -68,10 +70,11 @@
     for (var w = 1; w <= C.waves; w++) weather.push(K.rainFor(st, w).length);
     // v0.3 기록: chalk = 남은 분필 %(받은 분필 중), saved = 분필 절약 점수, wet = 비에 지워진 횟수, waves[i].lost = 진 웨이브
     var rec = { score: st.score, win: st.win, hp: st.hp, kills: st.kills, chalk: K.savedPct(st), saved: st.chalkBonus, wet: st.wetCount, waves: st.waveLog.map(function (g) { return { hit: g.hit, lost: g.lost }; }), weather: weather, reached: st.wave };
-    var newBest = st.score > S.best, official = S.isDaily && S.official;
+    var newBest = st.score > S.best, official = S.isDaily && S.official, d = official ? store.getDaily(S.dailyDate) : null;
+    // v0.3.1: 끝날 때도 live 다시 확인 — 이 탭이 연 공식 판이 아직 live 일 때만 공식 기록 (다른 탭에서 굳혀졌으면 연습)
+    if (official && !(d.off && d.off.live && (!d.off.id || d.off.id === S.offId))) official = false;
     if (newBest) { S.best = st.score; store.setBest(st.score); }
     if (official) {   // 첫 판(공식)만 기록·도장·공유. 두 번째 판부터는 연습 → 오늘 기록 그대로
-      var d = store.getDaily(S.dailyDate);
       d.off = { live: false, score: st.score, win: st.win, wave: st.wave, saved: st.chalkBonus };
       d.done = true; d.win = st.win; d.best = st.score; d.rec = rec;
       store.setDaily(d);
@@ -148,7 +151,7 @@
       else if (e.type === 'forecast') A.forecast();
       else if (e.type === 'wave') {
         A.wave();
-        if (S.isDaily && S.official) { var dd = store.getDaily(S.dailyDate); if (dd.off && dd.off.live) { dd.off.wave = e.wave; store.setDaily(dd); } }
+        if (S.isDaily && S.official) { var dd = store.getDaily(S.dailyDate); if (dd.off && dd.off.live && (!dd.off.id || dd.off.id === S.offId)) { dd.off.wave = e.wave; store.setDaily(dd); } }
         if (e.unlock) toast(e.unlock === 'r' ? '빨강 크레용! 위를 지나는 낙서가 따끔 🔥' : '파랑 크레용! 위를 지나는 낙서가 느릿 〰 · 빨강과 겹치면 보라', 2.8);
         else if (S.onboard && e.wave === 2) toast('★ 별 스티커를 길 옆에 붙여요 (아래 「별」)', 2.6);
       }
@@ -184,8 +187,9 @@
       }
       // 결과 화면: 단추 밖 톡은 아무 일 없음 (v0.2 — 실수 톡으로 오늘 판 수가 오르지 않게, 「↻ 다시」 단추만)
       if (S.screen === 'play' && S.result) return true;
+      // v0.3.1: 일시정지 중 빈 곳 톡 = 아무 일 없음 (「▶ 계속하기」·Esc 로만 재개 — 실수 톡으로 풀리지 않게). 카드 단계도 같음
+      if (S.menu) return true;
       if (S.screen === 'play' && S.st && S.st.phase === 'pick') return true;
-      if (S.menu) { S.menu = false; S.paused = false; return true; }
       return false;
     },
     fieldDown: function (x, y, tx, ty, touch) {
@@ -270,8 +274,9 @@
     if (k === 'm' || k === 'M') { A.toggleMute(); return; }
     if (S.screen !== 'play') { if (k === 'Enter' || k === ' ') start(true); return; }
     if (S.result) { if (k === 'Enter') restart(); return; }
-    if (S.st && S.st.phase === 'pick' && !S.menu) { if (k === '1' || k === '2' || k === '3') pickCard(+k - 1); return; }
+    // v0.3.1: 카드 단계에서도 Esc/P 로 일시정지 열고 닫기 (전엔 카드 단계에선 Esc 가 안 먹어 닫기 불편)
     if (k === 'Escape' || k === 'p' || k === 'P') { if (S.menu) press('resume'); else press('pause'); return; }
+    if (S.st && S.st.phase === 'pick' && !S.menu) { if (k === '1' || k === '2' || k === '3') pickCard(+k - 1); return; }
     if (S.menu) return;
     if (k === ' ' || k === 'Enter') { press('go'); e.preventDefault(); }
     else if (k === 'z' || k === 'Z') press('undo');
@@ -650,6 +655,12 @@
     if (P.chosen >= 0 && P.ct >= 0.68) { var ix = P.chosen; S.pickUi = null; K.choose(st, ix); events(); }
   }
 
+  /** v0.3.1: 카드 단계에도 오른쪽 위 Ⅱ (일시정지 열기 — 닫기는 메뉴의 「▶ 계속하기」) */
+  function pickPauseBtn() {   // HUD Ⅱ 와 같은 자리·같은 그림
+    c.beginPath(); c.arc(30, 30, 21, 0, Math.PI * 2); c.fillStyle = U.cream; c.fill(); c.lineWidth = 2; c.strokeStyle = U.pencil; c.stroke();
+    c.fillStyle = U.pencil; c.fillRect(23, 21, 5, 18); c.fillRect(32, 21, 5, 18);
+    S.buttons.push({ id: 'pause', x: 8, y: 8, w: 44, h: 44 });
+  }
   function drawToast(dt) {
     if (!S.toast) return;
     S.toast.t -= dt; if (S.toast.t <= 0) { S.toast = null; return; }
@@ -697,7 +708,7 @@
       drawHud(); drawBar();
       if (S.result) { S.buttons = []; drawResult(); }   // 겹친 창 아래 단추는 눌리지 않게
       else if (S.menu) { S.buttons = []; drawMenu(); }
-      else if (st.phase === 'pick' && S.pickUi) { S.buttons = []; drawPick(S.paused ? 0 : dt); }
+      else if (st.phase === 'pick' && S.pickUi) { S.buttons = []; drawPick(S.paused ? 0 : dt); pickPauseBtn(); }
     }
     drawToast(dt);
   }

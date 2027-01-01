@@ -1,6 +1,6 @@
 /* 입력: 키보드(e.code → 한글 입력 상태에서도 그대로) + pointer(터치·마우스) 하나로.
- * 운전 (v0.2): ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Shift 드리프트(하나로 통일) · Ctrl 또는 X 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
- *   드리프트를 뗀 순간 ↑ 를 다시 톡 = 순간 부스트 (core.js).
+ * 운전 (v0.3): ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Shift 드리프트 · X · Z · Space 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
+ *   v0.3: Ctrl 은 어디에도 안 씀 (Ctrl 부스터 + W 가속 = Ctrl+W 탭 닫힘이었음). 드리프트를 뗀 순간 ↑ 를 다시 톡 = 순간 부스트 (core.js).
  * 터치: 오른쪽 아래 [드리프트]·[부스터] 단추(누르고 있기) + 단추 아닌 곳 좌우 끌기 = 조향 (main.js). 터치로 달리면 자동 가속. */
 (function () {
   'use strict';
@@ -10,7 +10,7 @@
   function onKey(e, down) {
     if (isTyping(e)) return;
     var k = e.code || e.key;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].indexOf(k) >= 0) e.preventDefault();
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].indexOf(k) >= 0) e.preventDefault();
     if (down) { if (!keys[k] && !e.repeat) pressed[k] = true; keys[k] = true; touchMode = false; G.audio.unlock(); if (!e.repeat && G.main) G.main.key(k); }
     else keys[k] = false;
   }
@@ -62,7 +62,7 @@
       var L = keys.ArrowLeft || keys.KeyA || held.left, Rt = keys.ArrowRight || keys.KeyD || held.right;
       var gas = keys.ArrowUp || keys.KeyW || (touchMode && !held.brake), brake = keys.ArrowDown || keys.KeyS || held.brake;
       var drift = keys.ShiftLeft || keys.ShiftRight || held.drift;
-      var boost = keys.ControlLeft || keys.ControlRight || keys.KeyX || pressed.KeyX || pressed.ControlLeft || pressed.ControlRight || held.boost;
+      var boost = keys.KeyX || keys.KeyZ || keys.Space || pressed.KeyX || pressed.KeyZ || pressed.Space || held.boost;
       return { steer: (Rt ? 1 : 0) - (L ? 1 : 0), gas: !!gas, brake: !!brake, drift: !!drift, boost: !!boost, reset: !!pressed.KeyR };
     },
     held: function (id) { for (var k in pointers) if (pointers[k].hold && pointers[k].btn === id) return true; return false; },

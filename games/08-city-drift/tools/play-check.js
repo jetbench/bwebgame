@@ -1,7 +1,8 @@
 /* 8번 실제 화면 확인 (Playwright, 준비는 tools/smoke.js 와 같음: PW_CORE, CHROME).
  * 1920×1080(키보드) · 375×667(터치): 콘솔 에러 0 · 가로 넘침 없음 · 첫 화면(세계 지도) · 잠금(서울 → 도쿄 → 뉴욕) ·
  * 첫 판(1바퀴, 튜토리얼) 끝까지 · 결과 「한 판 더」 1초 안 재시작 · 코인 한 번만 · 자동 운전 20초 평균 프레임 ·
- * v0.2 키보드 손맛: 방향 즉시 · Shift 드리프트 snap · 떼면 바로 펴짐 · 뗀 뒤 ↑ 톡 = 순간 부스트 · X/Ctrl 부스터 · 벽 튕김(속도 일부만 잃음).
+ * v0.2 키보드 손맛: 방향 즉시 · Shift 드리프트 snap · 떼면 바로 펴짐 · 뗀 뒤 ↑ 톡 = 순간 부스트 · X 부스터(v0.3: Ctrl 없음 · X/Z/Space) · 벽 튕김(속도 일부만 잃음).
+ * v0.3 새 항목(단계형 부스트·면허·데일리·버그 핫픽스)은 tools/v03-check.js.
  * 진짜 터치(CDP 두 손가락): 끌기 조향 + [드리프트] 꾹 → 드리프트, 떼고 한 번 더 톡 → 순간 부스트, [부스터] 톡, 아래로 쓸기 → 브레이크 · 탭 숨김 자동 일시정지 · 허브 8번 카드.
  * 스크린샷: docs/city-drift-shots/ (도시 선택 · 서울 밤 드리프트 · 부스터 · 레이스 결과 · 버기카 정지 확대 · 도쿄 · 뉴욕 · 모바일).
  * 실행: node games/08-city-drift/tools/play-check.js [--url <게임 주소>] [--shots docs/city-drift-shots] [--json docs/bot/city-drift-play.json] */
@@ -69,8 +70,8 @@ async function keyFeel(page, rep) {
   var m2 = await me();
   ok(m2.drifting && Math.abs(m2.slip) > 15, 'Shift → 차체 휙 (각 ' + m2.slip.toFixed(0) + '°)');
   await page.waitForTimeout(500);
-  var g1 = (await me()).gauge;
-  ok(g1 > 5, '드리프트 중 게이지 참 (' + g1.toFixed(1) + ')');
+  var g1 = await page.evaluate(function () { var m = G.debug.state().me; return { stage: m.stage, charge: m.charge }; });
+  ok(g1.stage >= 2, '드리프트 0.62초 → 차지 2단 (v0.3 단계형, ' + JSON.stringify(g1) + ')');
   await page.keyboard.up('ArrowLeft'); await page.keyboard.up('ArrowUp'); await page.keyboard.up('Shift'); await page.waitForTimeout(140);
   var m3 = await me();
   ok(!m3.drifting && Math.abs(m3.slip) < 6, 'Shift 떼면 0.14초 안에 바로 펴짐 (각 ' + m3.slip.toFixed(1) + '°)');

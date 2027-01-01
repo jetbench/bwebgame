@@ -90,7 +90,7 @@ window.BUGGI_GAMES = [
     titleEn: 'Buggi Chalk Guard',
     desc: '손가락으로 분필 길을 그으면 낙서 몹이 그 길로만 와요! 길 옆에 별 스티커를 붙여 버기 집을 지키고, 1턴 전에 예고된 비가 지울 곳을 피해 다시 그어요. 빨강·파랑 크레용이 겹치면 보라. 매일 모두 같은 「오늘의 비 예보」.',
     tags: ['길 긋기 디펜스', '비 예보', '크레용', '오늘의 비 예보'],
-    version: 'v0.2',
+    version: 'v0.3.1',
     playtime: '한 판 약 2분',
     href: 'games/07-buggi-chalk/index.html',
     preview: 'buggi-chalk',
@@ -102,12 +102,13 @@ window.BUGGI_GAMES = [
     status: 'live',
     title: '버기 시티 드리프트 (가제)',
     titleEn: 'Buggi City Drift',
-    desc: '버기 카트를 몰고 서울 밤 한강 다리·비 오는 도쿄 네온 고가·뉴욕 바둑판 거리를 달려요! 방향 + Shift 로 휙 드리프트, 게이지가 차면 부스터 저장(최대 2개) 쾅, 드리프트를 뗀 순간 가속을 다시 누르면 순간 부스트. AI 4대와 레이스·내 고스트와 타임 어택·드리프트 점수.',
-    tags: ['레이싱', '드리프트', '부스터', '세계 도시'],
-    version: 'v0.2',
+    desc: '버기 카트를 몰고 서울 밤 한강 다리·비 오는 도쿄 네온 고가·뉴욕 바둑판 거리를 달려요! 방향 + Shift 로 휙 드리프트, 길게 미끄러질수록 파랑 → 주황 → 분홍 3단 차지, 뗀 순간 가속을 다시 누르면 단계만큼 부스트(분홍 = 큰 부스트). 버기 면허 5개, 매일 바뀌는 「오늘의 도시」.',
+    tags: ['레이싱', '드리프트', '단계형 부스트', '버기 면허', '오늘의 도시'],
+    version: 'v0.3',
     playtime: '한 판 약 1분',
     href: 'games/08-city-drift/index.html',
     preview: 'city-drift',
-    thumb: 'games/08-city-drift/assets/thumb.svg'
+    thumb: 'games/08-city-drift/assets/thumb.svg',
+    daily: '오늘의 도시'
   }
 ];

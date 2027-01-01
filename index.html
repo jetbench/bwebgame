@@ -133,6 +133,11 @@
     .today .t .lg { display: none; }
     .today .t .sm { display: inline; }
   }
+  /* v0.2.7 (스프린트 #20): 8번 칸 추가 → 5칸 + 복사. 640px 이하 5칸 짧은 제목, 520px 이하 3칸(3+2), 420px 이하 2칸(마지막 8번 칸은 한 줄 전체) */
+  .today { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }
+  @media (max-width: 640px) { .today { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .today { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .today a.dly.d8 { grid-column: 1 / -1; } }
   @media (max-width: 420px) { .today { grid-template-columns: repeat(2, minmax(0, 1fr)); } .today a.dly { min-height: 46px; flex-direction: row; align-items: center; justify-content: space-between; gap: 4px; } .today a.dly .s { align-self: center; } }
   @media (max-width: 340px) { .today { padding: 5px 5px 7px; gap: 5px 4px; } .today a.dly { padding: 4px 4px; flex-direction: column; align-items: flex-start; justify-content: center; } .today a.dly .s { align-self: flex-start; } .today .t { font-size: 13px; } .today .s { font-size: 11px; padding: 1px 5px; } .today button.wk { padding: 0 7px; font-size: 11px; } }
   /* 1/8~1/14 「첫 주 기록」 카드 (회의 #18): 남색 #10151C / 크림 #FFF7E6, 도장 120ms 순차. 빈 날은 점선, 탓하는 문구 없음 */
@@ -233,6 +238,7 @@
  *   v0.2.4 (회의 #14): 소급 도장(게임 기록의 시작 날짜 칸), 지켜주기 1장(계산만, 저장 키 없음), 7칸 다 차면 표하슬핑 축하.
  *   v0.2.5 (회의 #16): 5번 buggi5_daily(done === true 만 ✓·도장, date 로 소급) · buggi5_run_daily(오늘 공식 판 이어하기)도 읽음. 3칸 + 복사.
  *   v0.2.6 (회의 #18): 7번 buggi7_daily(done === true 만 ✓·도장, date 로 소급, 이어하기 없음). 4칸 + 복사.
+ *   v0.2.7 (스프린트 #20): 8번 buggi8_daily(오늘의 도시 — done === true 만 ✓·도장, date 로 소급, best = 공식 첫 판 초 · 0 = 완주 못 함). 5칸 + 복사.
  *     1/8~1/14 「첫 주 기록」 카드: 도장 1개 이상이면 그 기간 첫 방문 1회(buggi_hub_week1 = '1'), 닫은 뒤 머리글 「📅 첫 주」로 다시 보기.
  *     게임별 최고 한 줄은 각 게임의 최고 기록 키를 **읽기만** (buggisky_best · buggi2_best_floor · buggi3_best_depth · buggi4_best · buggi5_best · buggi7_best, 6번은 제외).
  * 개발용 (file://·localhost·127.0.0.1 에서만): ?devnow=YYYY-MM-DD[THH:MM] (KST) → 그 시각부터 흐름. 게임 링크에도 그대로 넘김. */
@@ -282,16 +288,22 @@
     // v0.2.6 (회의 #18): 7번 오늘의 비 예보 — buggi7_daily 가 오늘이고 done === true(판이 끝남)일 때만 ✓ (이어하기 없음)
     var c7 = read('buggi7_daily'), s7 = { done: false };
     if (c7 && c7.date === d && c7.done === true) s7 = { done: true, best: Math.max(0, c7.best | 0), win: !!c7.win };
-    return { date: d, ny: ny, s1: s1, s3: s3, s5: s5, s7: s7 };
+    // v0.2.7: 8번 오늘의 도시 — buggi8_daily 가 오늘이고 done === true(공식 첫 판이 끝났거나 중간에 나감)일 때만 ✓
+    var c8 = read('buggi8_daily'), s8 = { done: false };
+    if (c8 && c8.date === d && c8.done === true) s8 = { done: true, time: Math.max(0, +c8.best || 0), medal: typeof c8.medal === 'string' ? c8.medal : null };
+    return { date: d, ny: ny, s1: s1, s3: s3, s5: s5, s7: s7, s8: s8 };
   }
   function mmss(t) { t = Math.round(t); return Math.floor(t / 60) + ':' + pad(t % 60); }
+  function lapT(t) { var m = Math.floor(t / 60), x = t - m * 60; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(2); }   // 8번 기록 1:41.23
+  function mdl(m) { return m === 'gold' ? ' 🥇' : m === 'silver' ? ' 🥈' : m === 'bronze' ? ' 🥉' : ''; }
   function shareText(st) {
     var l1 = '🛩️ ' + (st.s1.done ? fmt(st.s1.score) + '점' : '아직'), r = st.s3.rec;
     var l3 = '⛏️ ' + (!st.s3.done ? '아직' : !r ? '도전함' : r.ok ? fmt(r.score) + '점 💎' + r.gems : '귀환 못 함 💎' + r.gems);
     var l5 = '🧩 ' + (st.s5.done ? '⭐' + st.s5.stars + ' ' + mmss(st.s5.time) : '아직');
     var l7 = '✏️ ' + (st.s7.done ? st.s7.best + '점' + (st.s7.win ? ' 🏠' : ' 💧') : '아직');
+    var l8 = '🏎️ ' + (st.s8.done ? (st.s8.time > 0 ? lapT(st.s8.time) + mdl(st.s8.medal) : '완주 못 함') : '아직');
     var md = (+st.date.slice(5, 7)) + '/' + (+st.date.slice(8));
-    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + l1 + '\n' + l3 + '\n' + l5 + '\n' + l7 + '\n' + URL_HUB;
+    return (st.ny ? '🎉 2027 첫 기록 · ' : '') + '버기 게임랜드 ' + md + '\n' + l1 + '\n' + l3 + '\n' + l5 + '\n' + l7 + '\n' + l8 + '\n' + URL_HUB;
   }
 
   // ───── 새해 (1/1 하루 꾸밈 + 1/1~1/7 도장판) ─────
@@ -312,7 +324,9 @@
     if (r5 && typeof r5.date === 'string' && r5.done === true) add.push(r5.date);
     var r7 = read('buggi7_daily');   // 7번: 오늘의 비 예보 한 판이 끝난(done === true) 날 = 판을 시작한 KST 날짜(date)
     if (r7 && typeof r7.date === 'string' && r7.done === true) add.push(r7.date);
-    if (st.s1.done || st.s3.done || st.s5.done || st.s7.done) add.push(st.date);
+    var r8 = read('buggi8_daily');   // 8번: 오늘의 도시 공식 첫 판이 끝난(done === true) 날 = 판을 시작한 KST 날짜(date)
+    if (r8 && typeof r8.date === 'string' && r8.done === true) add.push(r8.date);
+    if (st.s1.done || st.s3.done || st.s5.done || st.s7.done || st.s8.done) add.push(st.date);
     var ch = false;
     add.forEach(function (d) { if (NYW.indexOf(d) >= 0 && d <= st.date && a.indexOf(d) < 0) { a.push(d); ch = true; } });
     if (ch) put('buggi_hub_stamp', JSON.stringify(a.sort()));
@@ -354,6 +368,7 @@
     var sub3 = st.s3.done ? (r ? (r.ok ? '✓ ' + fmt(r.score) + '점' : '✓ 귀환 못 함') : '✓ 도전함') : st.s3.mid ? '▶ 이어하기' : '▶ 지금 시작';
     var sub5 = st.s5.done ? '✓ ⭐' + st.s5.stars + ' ' + mmss(st.s5.time) : st.s5.mid ? '▶ 이어하기' : '▶ 시작';
     var sub7 = st.s7.done ? '✓ ' + st.s7.best + '점' : '▶ 시작';
+    var sub8 = st.s8.done ? (st.s8.time > 0 ? '✓ ' + lapT(st.s8.time) : '✓ 완주 못 함') : '▶ 시작', n8 = st.ny ? '새해 첫 도시' : '오늘의 도시';
     var n1 = st.ny ? '새해 첫 비행' : '오늘의 비행', n3 = st.ny ? '새해 첫 지층' : '오늘의 지층', n5 = st.ny ? '새해 첫 그림' : '오늘의 그림', n7 = st.ny ? '새해 첫 비 예보' : '오늘의 비 예보';
     function tt(done, emo, long, short) { return '<span class="t">' + (done ? '✓ ' : emo + ' ') + '<span class="lg">' + long + '</span><span class="sm">' + short + '</span></span>'; }
     var cpBtn = function (cls) { return '<button class="cp ' + cls + '" type="button" aria-label="오늘 기록 이모지 한 줄 복사">' + (cls === 'hdcp' ? '📋 복사' : '📋<br>복사') + '</button>'; };
@@ -377,6 +392,7 @@
       '<a class="dly' + (st.s3.done ? ' done' : st.s3.mid ? ' mid' : '') + '" href="games/03-buggi-dig/index.html' + q + '#daily" aria-label="3번 ' + n3 + ', ' + esc(st.s3.done ? '했음 ' + sub3 : st.s3.mid ? '이어하기' : '안 했음') + '">' + tt(st.s3.done, '⛏️', n3, '지층') + '<span class="s">' + esc(sub3) + '</span></a>' +
       '<a class="dly' + (st.s5.done ? ' done' : st.s5.mid ? ' mid' : '') + '" href="games/05-block-jigsaw/index.html' + q + '#daily" aria-label="5번 ' + n5 + ', ' + esc(st.s5.done ? '했음 ' + sub5 : st.s5.mid ? '이어하기' : '안 했음') + '">' + tt(st.s5.done, '🧩', n5, '그림') + '<span class="s">' + esc(sub5) + '</span></a>' +
       '<a class="dly' + (st.s7.done ? ' done' : '') + '" href="games/07-buggi-chalk/index.html' + q + '#daily" aria-label="7번 ' + n7 + ', ' + esc(st.s7.done ? '했음 ' + sub7 : '안 했음') + '">' + tt(st.s7.done, '✏️', n7, '비 예보') + '<span class="s">' + esc(sub7) + '</span></a>' +
+      '<a class="dly d8' + (st.s8.done ? ' done' : '') + '" href="games/08-city-drift/index.html' + q + '#daily" aria-label="8번 ' + n8 + ', ' + esc(st.s8.done ? '했음 ' + sub8 : '안 했음') + '">' + tt(st.s8.done, '🏎️', n8, '도시') + '<span class="s">' + esc(sub8) + '</span></a>' +
       cpBtn('rowcp') + stampHtml;
     if (weekOk(st) && raw('buggi_hub_week1') !== '1' && !document.querySelector('.wk1')) { put('buggi_hub_week1', '1'); weekCard(st); }
   }
@@ -546,7 +562,7 @@
   render();
   // 게임에서 돌아오면(뒤로 가기 캐시 포함)·다른 탭에서 바뀌면·1분마다(켜 둔 채 자정 넘김) 다시 그리기
   window.addEventListener('pageshow', render);
-  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|5_daily|5_run(_daily)?|7_daily|_hub_)/.test(e.key)) render(); });
+  window.addEventListener('storage', function (e) { if (!e.key || /^buggi(1_daily|3_daily|3_daily_run|5_daily|5_run(_daily)?|7_daily|8_daily|_hub_)/.test(e.key)) render(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   setInterval(function () { if (JSON.stringify(state()) !== JSON.stringify(shown)) render(); }, 60000);
 })();

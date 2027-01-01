@@ -7,7 +7,7 @@
   var memory = {};
 
   function rawGet(key) {
-    try { var v = window.localStorage.getItem(key); if (v !== null) return v; } catch (e) { /* 접근 불가 */ }
+    try { return window.localStorage.getItem(key); } catch (e) { /* 접근 불가 → 메모리 */ }   // 저장소가 되면 그쪽이 진짜 (다른 탭·허브가 지운 값 되살리지 않음)
     return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
   }
   function rawSet(key, value) {
@@ -34,11 +34,13 @@
     /** 고스트: 도시별 타임어택 최고 기록 주행 {t: 초, car, paint, f: 10Hz 프레임 '[x,y,a]..'} */
     getGhost: function (id) { var o = getJSON(K.ghost + id, null); return o && Array.isArray(o.f) ? o : null; },
     setGhost: function (id, o) { return setJSON(K.ghost + id, o); },
-    /** 오늘의 도시 {date, city, tries, done, best(초), drift, combo, laps:[..]} — 그날 것만 */
+    /** 오늘의 도시 {date, city, tries, done, best(초, 0 = 완주 못 함), medal, big(큰 부스트 수), longest, drift, combo, laps:[..], off} — 그날 것만.
+     * off (v0.3, 7번과 같은 규칙): 공식 첫 판 {live: true, id} → 끝나면 {live: false, time} · 중간에 나가면 {live: false, quit: true}.
+     * 허브는 done === true 일 때만 ✓ (best > 0 이면 기록). */
     getDaily: function (date) {
       var o = getJSON(K.daily, null);
-      if (o && o.date === date) return { date: date, city: o.city, tries: Math.max(0, o.tries | 0), done: !!o.done, best: +o.best || 0, drift: o.drift | 0, combo: o.combo | 0, laps: Array.isArray(o.laps) ? o.laps : [], ghost: Array.isArray(o.ghost) ? o.ghost : null };
-      return { date: date, city: null, tries: 0, done: false, best: 0, drift: 0, combo: 0, laps: [], ghost: null };
+      if (o && o.date === date) return { date: date, city: o.city || null, tries: Math.max(0, o.tries | 0), done: !!o.done, best: +o.best || 0, medal: typeof o.medal === 'string' ? o.medal : null, big: o.big | 0, longest: +o.longest || 0, drift: o.drift | 0, combo: o.combo | 0, laps: Array.isArray(o.laps) ? o.laps : [], off: o.off && typeof o.off === 'object' ? o.off : null };
+      return { date: date, city: null, tries: 0, done: false, best: 0, medal: null, big: 0, longest: 0, drift: 0, combo: 0, laps: [], off: null };
     },
     setDaily: function (d) { return setJSON(K.daily, d); },
     getMute: function () { return rawGet(K.mute) === '1'; },
@@ -55,6 +57,10 @@
     getQuality: function () { var v = rawGet(K.quality); return v === 'high' || v === 'low' ? v : 'auto'; },
     setQuality: function (v) { return rawSet(K.quality, v); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
-    setOnboarded: function () { return rawSet(K.onboard, '1'); }
+    setOnboarded: function () { return rawSet(K.onboard, '1'); },
+    clearOnboarded: function () { return rawSet(K.onboard, '0'); },
+    /** (v0.3) 버기 면허 {1: {s: 별 1~3, t: 최고 통과 시간}, ...} */
+    getLic: function () { var o = getJSON(K.lic, {}); if (!o || typeof o !== 'object') return {}; var r = {}; for (var k in o) { var v = o[k]; if (v && (v.s | 0) > 0) r[k] = { s: Math.min(3, v.s | 0), t: +v.t || 0 }; } return r; },
+    setLic: function (o) { return setJSON(K.lic, o); }
   };
 })();

@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.2',
+    version: 'v0.3',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 
@@ -38,7 +38,6 @@
       driftBrake: 2.2,       // 드리프트 = 살짝 감속 (m/s²)
       straightK: 30,         // 키를 떼면 차체가 진행 방향으로 펴지는 빠르기 (≈0.1초)
       recover: 0.12,         // 떼고 나서 펴지는 시간
-      kickWin: 0.3,          // 드리프트를 떼고 이 시간 안에 가속 키를 다시 누르면 순간 부스트
       maxSlipDeg: 45,        // HUD 각도 막대 최대
       carHalfW: 1.05, carR: 1.9,
       wallBounce: 0.5, wallLoss: 0.011, wallLossMax: 0.22,   // 벽: 튕겨 나오고 속도는 일부만 잃음 (최대 22%)
@@ -49,16 +48,35 @@
     drift: {
       scoreDeg: 8,           // 이 각 넘게 미끄러져야 점수
       scoreK: 2.2,           // 점수/초 = km/h × (각/30°)^1.15 × 이 값
-      gaugeK: 30,            // 게이지/초 (드리프트 중) = 이 값 × 속도 배율(속도/35, 0.3~1.2) × 각 배율(0.6~1)
-      gaugeTap: 3,           // 0.2초 넘은 드리프트가 끝날 때마다 덤 (짧은 드리프트도 조금씩 참)
+      gaugeK: 11,            // (v0.3) 게이지/초 (드리프트 중) — 조금만. 저장 게이지는 큰 부스트(kick.gauge) 위주로 참
       comboSec: 1.2,         // 체인: 드리프트가 끝나고 1.2초 안에 다음 드리프트 → 배수 유지·+1 (못 들어가면 끊김)
       multMax: 5,            // 배수 = 1 + 체인 수 (×1 ~ ×5)
-      sparkCols: ['#4FC3F7', '#4FC3F7', '#FF9800', '#FF9800', '#FF4FA3'],   // 배수별 스파크 색 (×1~2 · ×3~4 · ×5)
+      sparkCols: ['#4FC3F7', '#4FC3F7', '#FF9800', '#FF9800', '#FF4FA3'],   // 배수 글자 색 (×1~2 · ×3~4 · ×5)
       failImpact: 12,        // 드리프트 중 이 세기 넘게 벽에 박으면 그 드리프트 점수는 사라짐
-      grades: [[400, '좋아!'], [1200, '멋져!'], [2500, '대박!'], [4500, '전설!']]
+      grades: [[400, '좋아!'], [1200, '멋져!'], [2500, '대박!'], [4500, '전설!']],
+      // (v0.3) 단계형 차지 「번 부스트」: 드리프트를 유지한 시간(charge)으로 1단 → 2단 → 3단. 꾹 누른 채로는 다시 시작 안 됨(떼었다 다시 눌러야)
+      stageSec: [0.2, 0.6, 1.1],                        // 1단 · 2단 · 3단이 되는 차지 시간(초)
+      stageCols: ['#4FC3F7', '#FFB300', '#FF3D7F'],    // 1단 파랑 · 2단 주황 · 3단 분홍 (뒷바퀴 불꽃 · 각도 막대)
+      skidPlain: '#3A3A44', skidPlainSec: 0.6, skidCitySec: 1.2, skidMix: 0.3   // 자국: 0.6초 이하 회색, 1.2초 이상 가장자리에 도시색 30%
     },
-    // 게이지 100 = 부스터 1개 저장 (최대 2개). Ctrl·X 로 씀. 순간 부스트 = 드리프트 뗀 뒤 0.3초 안 가속 키 톡.
-    boost: { full: 100, stockMax: 2, sec: 1.6, acc: 16, topK: 1.25, kickSec: 0.5, kickAcc: 22, kickTopK: 1.12, firstGive: true },
+    // (v0.3) 순간 부스트: 드리프트 뗀 뒤 창 안에 가속 키 다시 톡 (터치 = [드리프트] 한 번 더 톡). 단계별 [1단, 2단, 3단]
+    kick: {
+      win: [0.4, 0.2, 0.2],          // 키보드 창(초): 1단은 넓게(누구나), 2·3단은 0.2초 안이어야 그 단계 — 늦으면(0.4초 안) 1단 작은 부스트로
+      winTouch: [0.5, 0.3, 0.3],     // 터치 창(초): 1단 0.5초, 2·3단 0.3초
+      sec: [0.3, 0.5, 0.8], acc: [14, 20, 30], topK: [1.05, 1.1, 1.2],
+      gauge: [0, 10, 40],            // 성공하면 저장 게이지 + (큰 부스트 위주로 참)
+      missSec: 0.2                   // 2·3단을 놓치면 회색 연기 0.2초만 (벌 없음)
+    },
+    // 게이지 100 = 부스터 1개 저장 (최대 2개). X · Z · Space 로 씀 (v0.3: Ctrl 없음 — Ctrl+W 탭 닫힘 막기). firstGive = 첫 판(튜토리얼) 첫 드리프트에 1개
+    boost: { full: 100, stockMax: 2, sec: 1.25, acc: 16, topK: 1.25, firstGive: true },
+    // (v0.3) 연출: 부스터 불꽃 3겹 원뿔 · 도시색 · 속도선 · 큰 부스트 흔들림·FOV 펀치 (히트스톱·슬로 없음)
+    fx: {
+      cityCol: { seoul: '#FFC36B', tokyo: '#FF3FA4', newyork: '#FFC531' },
+      flameIn: '#FFFFFF', flameMid: '#FFC36B', flameJit: 0.15, flameJitMs: 60, flameIgnite: 1.6, flameIgniteMs: 80, flameBackMs: 200,
+      lines: 24, lineW: 2, lineA: 0.35,
+      bigShakePx: 4, bigShakeMs: 180, bigFov: 0.13, bigFovIn: 0.12, bigFovOut: 0.6,
+      failPx: 20, failSec: 0.6
+    },
 
     // ───── 터치: 끌기 조향 + 드리프트·부스터 단추 (키보드와 같은 흐름) ─────
     touch: { full: 80, brakeDy: 46, btn: 88, btnS: 66 },   // 빈 곳 좌우 끌기 = 조향 (full px 면 최대), 아래로 46px = 브레이크 · 오른쪽 아래 드리프트 단추(btn) · 그 위 부스터 단추(btnS)
@@ -84,8 +102,19 @@
     },
 
     // ───── 진행 (실패 보상 없음: 4·5등·메달 없음 = 0 코인) ─────
-    coins: { race: [120, 80, 55, 35, 20], ta: { gold: 90, silver: 55, bronze: 30, none: 10 }, drift: { gold: 90, silver: 55, bronze: 30, none: 10 } },   // 끝까지 달리면 꼴찌도 조금 (2027-01-01 18시 회의)
+    coins: { race: [120, 80, 55, 35, 20], ta: { gold: 90, silver: 55, bronze: 30, none: 10 }, drift: { gold: 90, silver: 55, bronze: 30, none: 10 }, lic: 30 },   // lic: 면허 첫 통과 때만 (v0.3)   // 끝까지 달리면 꼴찌도 조금 (2027-01-01 18시 회의)
     unlock: { tokyo: 'seoul', newyork: 'tokyo' },   // 앞 도시에서 동메달(레이스 3등 안 · 타임어택 · 드리프트 아무거나) → 다음 도시
+    unlockLic: { tokyo: [1, 2], newyork: [3, 4] },   // (v0.3) 또는 버기 면허 통과로 열림 (동메달 해금과 OR, 이미 열린 도시는 그대로)
+    practiceCoins: 20,     // (v0.3) 첫 판 1바퀴 = 연습 판: 메달·기록 없음, 코인은 이만큼만 (레이스·타임어택 같게)
+    // (v0.3) 버기 면허 5개: 한 판 30~60초 짧은 미션. stars = 통과 시간(초) [동(=제한), 은, 금] 안이면 그 별
+    lic: [
+      { id: 1, city: 'seoul', name: '첫 드리프트 부스트', goal: '드리프트 → 떼는 순간 순간 부스트 1번', limit: 60, stars: [60, 14, 8], need: 1 },
+      { id: 2, city: 'seoul', name: '2단 차지', goal: '2단(주황)까지 차지하고 떼기 3번', limit: 60, stars: [60, 30, 21], need: 3 },
+      { id: 3, city: 'seoul', name: '큰 부스트', goal: '3단(분홍)에서 떼고 큰 부스트 2번', limit: 60, stars: [60, 40, 28], need: 2 },
+      { id: 4, city: 'seoul', name: '부스터 두 번 연속', goal: '부스터 2개 모아 2초 안에 연속으로 쓰기', limit: 60, stars: [60, 42, 32], need: 2, gauge0: 80 },
+      { id: 5, city: 'tokyo', name: '깨끗한 한 바퀴', goal: '벽에 안 닿고 한 바퀴', limit: 60, stars: [60, 31, 28.5], need: 1, laps: 1 }
+    ],
+    licDouble: 2.0,        // 면허 ④: 두 번째 부스터를 첫 번째를 쓴 뒤 이 시간 안에
     cars: [
       { id: 'kart', name: '버기 카트', en: 'Buggi Kart', price: 0, top: 49, acc: 16.5, grip: 15, drift: 1.0, boost: 1.0, shape: 'kart', desc: '가볍고 착한 첫 차. 드리프트 입문용.' },
       { id: 'mogwa', name: '모과 GT', en: 'Mogwa GT', price: 350, top: 54.5, acc: 17.5, grip: 14, drift: 0.95, boost: 1.0, shape: 'gt', desc: '길고 낮은 그랜드 투어러. 직선이 빠름.' },
@@ -101,7 +130,7 @@
     keys: {
       coins: 'buggi8_coins', cars: 'buggi8_cars', car: 'buggi8_car', paint: 'buggi8_paint',
       best: 'buggi8_best', ghost: 'buggi8_ghost_', daily: 'buggi8_daily',
-      mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality'
+      mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality', lic: 'buggi8_lic'
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

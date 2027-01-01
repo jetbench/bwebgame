@@ -91,7 +91,11 @@
     /** 순간 부스트: 짧게 위로 휙 + 밝은 딩 */
     kick: p(function (tone, noise) { noise(0.28, 0.16, 2200, 1.4); tone('sawtooth', 220, 660, 0.16, 0.07); tone('triangle', 1318.5, 1760, 0.14, 0.06, 0.04); }),
     /** 부스터 저장 (게이지 가득) */
-    stock: p(function (tone) { tone('triangle', 987.77, 987.77, 0.08, 0.07); tone('triangle', 1479.98, 1479.98, 0.16, 0.07, 0.07); }),
+    stock: p(function (tone) { tone('triangle', 987.77, 987.77, 0.08, 0.091); tone('triangle', 1479.98, 1479.98, 0.16, 0.091, 0.07); }),   // v0.3: +30%
+    /** (v0.3) 차지 단계 ↑ 짧은 띠링: 2단 988Hz · 3단 1480Hz */
+    stage: p(function (tone, noise, n) { var f = n >= 3 ? 1479.98 : 987.77; tone('triangle', f, f, 0.09, 0.08); tone('sine', f * 1.5, f * 1.5, 0.07, 0.035, 0.04); }),
+    /** (v0.3) 큰 부스트: 저음 쿵(110 → 45Hz) + 바람 노이즈 0.5초 */
+    big: p(function (tone, noise) { tone('sine', 110, 45, 0.4, 0.32); tone('triangle', 220, 90, 0.22, 0.08); noise(0.5, 0.22, 900, 0.6); noise(0.5, 0.1, 2600, 1.1, 0.04); }),
     wall: p(function (tone, noise, v) { var k = Math.min(1, (v || 3) / 14); noise(0.18, 0.12 + k * 0.25, 350, 0.9); tone('square', 120, 60, 0.12, 0.04 + k * 0.05); }),
     bump: p(function (tone, noise) { noise(0.1, 0.18, 700, 1.2); tone('triangle', 240, 160, 0.08, 0.06); }),
     lap: p(function (tone) { [659.25, 880].forEach(function (f, i) { tone('triangle', f, f, 0.18, 0.08, i * 0.09); }); }),

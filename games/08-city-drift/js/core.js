@@ -5,29 +5,35 @@
  * 바퀴: 체크포인트 3개(1/4·2/4·3/4)를 순서대로 지나고 결승선을 앞으로 넘어야 인정 → 결승선 뒤로 넘었다 다시 넘는 꼼수 없음.
  * v0.2 카트 손맛: 즉시 꺾임 · 짧은 미끄럼 · 드리프트 키 = 차체가 휙 돌고 좌우로 각 조절 · 떼면 바로 펴짐.
  * 게이지: 드리프트 중에만 참(짧은 드리프트도 덤) → 100 = 부스터 1개 저장(최대 2) → 부스터 키로 씀.
- * 순간 부스트: 드리프트를 뗀 뒤 0.3초 안에 가속 키를 (다시) 누르면 짧게 확.
- * 드리프트 체인: 끝나고 1.2초 안에 다음 드리프트 → 배수 +1 (×1~×5), 못 들어가면 끊김. */
+ * 순간 부스트: 드리프트를 뗀 뒤 창(키보드 0.2~0.4초 · 터치 0.3~0.5초) 안에 가속 키를 (다시) 누르면(터치: inp.kick) 짧게 확.
+ * 드리프트 체인: 끝나고 1.2초 안에 다음 드리프트 → 배수 +1 (×1~×5), 못 들어가면 끊김.
+ * v0.3 「번 부스트」: 드리프트 유지 시간(charge)으로 1단 → 2단 → 3단. 뗀 순간 순간 부스트 = 단계만큼 (3단 = 큰 부스트 + 저장 게이지 크게).
+ *   드리프트는 키를 새로 눌러야 시작(누른 채로 방향만 넣는 첫 시작은 됨, 꾹 누른 채 다시 시작은 안 됨). 새 드리프트가 시작되면 순간 부스트 창은 닫힘.
+ * 면허(mode 'lic'): licStep 이 목표·시간·실패(벽)를 본다 (node 봇도 같은 규칙). */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
-  var C = G.CONFIG, P = C.phys, D = C.drift, B = C.boost, AI = C.ai;
+  var C = G.CONFIG, P = C.phys, D = C.drift, B = C.boost, AI = C.ai, KK = C.kick;
   var angDiff = G.track.angDiff, DEG = Math.PI / 180;
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function carDef(id) { for (var i = 0; i < C.cars.length; i++) if (C.cars[i].id === id) return C.cars[i]; return C.cars[0]; }
 
-  /** 새 판. mode: race | ta | drift. opt: {car, paint, seed, first(처음 하는 사람), ghost(타임어택 고스트 프레임)} */
+  /** 새 판. mode: race | ta | drift | lic(면허). opt: {car, paint, seed, first(튜토리얼), laps, lic(면허 정의)} */
   function newRace(T, mode, opt) {
     opt = opt || {};
     var R = G.track.rng(opt.seed || 1);
     var def = carDef(opt.car);
     var st = {
       T: T, mode: mode, t: 0, phase: 'count', count: C.countdown, over: false, events: [],
-      laps: mode === 'drift' ? 0 : (opt.laps || (opt.first ? C.lapsFirst : C.laps)), first: !!opt.first,
+      laps: mode === 'drift' ? 0 : mode === 'lic' ? ((opt.lic && opt.lic.laps) || 0) : (opt.laps || (opt.first ? C.lapsFirst : C.laps)), first: !!opt.first,
       score: 0, bestCombo: 0, bestDrift: 0, drifts: 0, fails: 0, wallHits: 0, boosts: 0,
       lapTimes: [], lapStart: 0, finishT: 0, place: 0, firstDriftT: -1, firstBoostT: -1, firstDriftStartT: -1,
       tut: opt.first ? 'gas' : null, R: R, chainBreaks: 0, bestMult: 1,
-      kicks: 0, kickChances: 0, firstKickT: -1, gaugeFullT: -1, stockT: [], driftTime: 0, driftTimeAtStock: []
+      kicks: 0, kickChances: 0, firstKickT: -1, gaugeFullT: -1, stockT: [], driftTime: 0, driftTimeAtStock: [],
+      // v0.3 계측: 가장 긴 드리프트 · 큰 부스트 수 · 단계별 순간 부스트 기회/성공 · 2단 이상으로 뗀 수 · 부스트 켜진 시간
+      longest: 0, bigKicks: 0, kickCh: [0, 0, 0], kickOk: [0, 0, 0], kickAny: 0, stageHits: [0, 0, 0, 0], stage2Ends: 0, boostTime: 0, itemT: [], dls: [],
+      lic: mode === 'lic' ? opt.lic : null, licPass: false, licFail: null, licProg: 0, licDouble: false
     };
     st.cps = []; for (var q = 1; q <= C.checkpoints; q++) st.cps.push(T.L * q / (C.checkpoints + 1));
     var grid = mode === 'race' ? 4 : 0;   // 나는 5대 중 4번째 칸 (앞차를 따라잡는 재미)
@@ -50,6 +56,7 @@
       st.ais.forEach(function (a) { aiPlace(T, a); });
     }
     me.lapS0 = me.s;
+    if (st.lic && st.lic.gauge0) me.gauge = st.lic.gauge0;
     st.ghost = opt.ghost || null;
     st.rec = [];        // 고스트 기록 (10Hz [x, y, a])
     st.recT = 0;
@@ -60,6 +67,7 @@
     return {
       def: def, x: p.x + p.nx * off, y: p.y + p.ny * off, a: p.a, vx: 0, vy: 0, steer: 0, speed: 0, slip: 0,
       drifting: false, driftT: 0, rel: 0, pts: 0, maxSlip: 0, combo: 0, comboT: 0, gauge: 0, stock: 0, boostT: 0, boostKind: null, kickT: 0, snap: 0, dir: 1,
+      charge: 0, stage: 0, kickLv: 0, kickAge: 0, kickWin: 0, kickMissed: false, boostLv: 0, boostT0: 0, touch: false,
       idx: p.i, s: s, lap: 0, total: s, prevS: s, back: 0, stuck: 0, wrong: 0, wallT: 0, reset: 0, gasT: 0, failFlash: 0, cp: 0, mult: 1
     };
   }
@@ -81,13 +89,17 @@
     var sIn = clamp(inp.steer || 0, -1, 1);
     c.steer += (sIn - c.steer) * Math.min(1, dt * P.steerIn);
     var gasEdge = !!inp.gas && !c._gasHeld; c._gasHeld = !!inp.gas;
-    var driftEdge = !!inp.drift && !c._driftHeld; c._driftHeld = !!inp.drift;
+    c._driftHeld = !!inp.drift;
+    if (!inp.drift) c._driftUsed = false;   // 키를 떼야 다음 드리프트를 시작할 수 있음
+    if (inp.touch != null) c.touch = !!inp.touch;
     var running = st.phase === 'run';
 
-    // 드리프트 시작 (키를 누른 채 방향을 넣어도 시작 → 좌우 빠른 연속 드리프트)
-    if (!c.drifting && inp.drift && Math.abs(sIn) > 0.2 && speed > P.driftMinSpeed && vf > 0 && (driftEdge || c.rel <= 0)) {
-      c.drifting = true; c.driftT = 0; c.pts = 0; c.maxSlip = 0; c.rel = 0; c.dir = sIn > 0 ? 1 : -1;
-      c.snap = P.driftSnap * def.drift;   // 순간 부스트 창(kickT)은 그대로 — 다시 톡 = 새 드리프트 + 순간 부스트 같이
+    // 드리프트 시작 (v0.3): 이번에 누른 키로 아직 드리프트를 안 했을 때만 (Shift 먼저 누르고 방향을 나중에 넣어도 됨).
+    //   꾹 누른 채로 드리프트가 끝나면 다시 시작 안 됨 → 0.12초마다 재시작 · 순간 부스트 꼼수 없음
+    if (!c.drifting && inp.drift && !c._driftUsed && Math.abs(sIn) > 0.2 && speed > P.driftMinSpeed && vf > 0) {
+      c.drifting = true; c._driftUsed = true; c.driftT = 0; c.charge = 0; c.stage = 0; c.pts = 0; c.maxSlip = 0; c.rel = 0; c.dir = sIn > 0 ? 1 : -1;
+      c.snap = P.driftSnap * def.drift;
+      if (c.kickT > 0) { c.kickT = 0; c.kickLv = 0; }   // 새 드리프트 = 순간 부스트 창 닫힘
       ev(st, 'driftStart', { dir: c.dir });
       if (st.firstDriftStartT < 0) st.firstDriftStartT = st.t;
       if (st.tut === 'drift') st.tut = 'drifting';
@@ -142,28 +154,34 @@
     speed = Math.hypot(c.vx, c.vy);
     c.slip = speed > 3 && (c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a)) > 0 ? angDiff(c.a, Math.atan2(c.vy, c.vx)) : 0;
 
-    // 순간 부스트: 드리프트 뗀 뒤 kickWin 안에 가속 키를 (다시) 누름
+    // 순간 부스트: 드리프트 뗀 뒤 창 안에 가속 키를 (다시) 누름 (터치: inp.kick = [드리프트] 한 번 더 톡). 세기 = 뗄 때 단계
     if (c.kickT > 0) {
-      c.kickT -= dt;
-      if (gasEdge && running) {
-        c.kickT = 0; st.kicks++;
-        if (c.boostKind !== 'item' || c.boostT <= 0) { c.boostT = Math.max(c.boostT, B.kickSec); c.boostKind = 'kick'; }
-        ev(st, 'boost', { kick: true });
+      c.kickT -= dt; c.kickAge += dt;
+      if (c.kickLv >= 2 && !c.kickMissed && c.kickAge > c.kickWin) { c.kickMissed = true; ev(st, 'kickMiss', { lv: c.kickLv }); }   // 2·3단 창을 놓침: 회색 연기만, 1단 작은 부스트는 아직 됨
+      if ((gasEdge || inp.kick) && running) {
+        var lv = c.kickAge <= c.kickWin ? (c.kickLv || 1) : 1;
+        if (lv === c.kickLv) st.kickOk[lv - 1]++;
+        st.kickAny++; c.kickT = 0; c.kickLv = 0; st.kicks++; if (lv === 3) st.bigKicks++;
+        if (c.boostKind !== 'item' || c.boostT <= 0) { c.boostT = Math.max(c.boostT, KK.sec[lv - 1]); c.boostKind = 'kick'; c.boostLv = lv; c.boostT0 = st.t; }
+        if (KK.gauge[lv - 1]) addGauge(st, c, KK.gauge[lv - 1] * def.boost);
+        ev(st, 'boost', { kick: true, lv: lv });
         if (st.firstKickT < 0) st.firstKickT = st.t;
         if (st.tut === 'kick') st.tut = 'done';
-      }
+      } else if (c.kickT <= 0) { c.kickT = 0; c.kickLv = 0; }
     }
     // 부스터 쓰기 (누를 때 한 번, 저장된 것 1개)
     var boostEdge = !!inp.boost && !c._boostHeld; c._boostHeld = !!inp.boost;
     if (boostEdge && c.stock > 0 && running && !(c.boostKind === 'item' && c.boostT > 0.3)) {
-      c.stock--; c.boostT = B.sec; c.boostKind = 'item'; st.boosts++; ev(st, 'boost', { item: true, left: c.stock });
+      c.stock--; c.boostT = B.sec; c.boostKind = 'item'; c.boostLv = 0; c.boostT0 = st.t; st.boosts++; ev(st, 'boost', { item: true, left: c.stock });
+      var prevT = st.itemT.length ? st.itemT[st.itemT.length - 1] : -1e9; st.itemT.push(st.t);
+      if (st.t - prevT <= C.licDouble) st.licDouble = true;   // 두 번 연속 (면허 ④)
       if (st.firstBoostT < 0) st.firstBoostT = st.t;
       if (st.tut === 'boost') st.tut = 'kick';
     }
     // 부스트 힘 (진행 방향)
     if (c.boostT > 0) {
-      var item = c.boostKind === 'item', bTop = def.top * (item ? B.topK * (0.9 + 0.1 * def.boost) : B.kickTopK);
-      var bAcc = (item ? B.acc * def.boost : B.kickAcc);
+      var item = c.boostKind === 'item', blv = Math.max(1, c.boostLv || 1), bTop = def.top * (item ? B.topK * (0.9 + 0.1 * def.boost) : KK.topK[blv - 1]);
+      var bAcc = (item ? B.acc * def.boost : KK.acc[blv - 1]);
       if (speed < bTop && speed > 0.5) { var ns0 = Math.min(bTop, speed + bAcc * dt); c.vx *= ns0 / speed; c.vy *= ns0 / speed; }
       c.boostT -= dt; if (c.boostT <= 0) { c.boostT = 0; ev(st, 'boostEnd'); }
     }
@@ -182,7 +200,7 @@
     var nr = T.nearest(c.x, c.y, c.idx);
     c.idx = nr.i;
     var limW = nr.w / 2 - P.carHalfW;
-    if (Math.abs(nr.off) > limW) {
+    if (Math.abs(nr.off) > limW && !st.noWall) {   // noWall: 시험 도구 전용(G.debug)
       var sg = nr.off > 0 ? 1 : -1, push = Math.abs(nr.off) - limW;
       c.x -= nr.nx * sg * push; c.y -= nr.ny * sg * push;
       var vn = (c.vx * nr.nx + c.vy * nr.ny) * sg;
@@ -224,6 +242,10 @@
       }
       addGauge(st, c, D.gaugeK * def.boost * clamp(c.speed / 35, 0.3, 1.2) * (0.6 + 0.4 * Math.min(1, sd / 30)) * dt);
       c.comboT = D.comboSec; st.driftTime += dt;
+      // 단계형 차지: 미끄러지며 달린 시간 → 1단 · 2단 · 3단
+      c.charge += dt;
+      var stg = c.charge >= D.stageSec[2] ? 3 : c.charge >= D.stageSec[1] ? 2 : c.charge >= D.stageSec[0] ? 1 : 0;
+      if (stg > c.stage) { c.stage = stg; st.stageHits[stg]++; ev(st, 'stage', { n: stg }); }
     }
     if (!c.drifting && c.comboT > 0) { c.comboT -= dt; if (c.comboT <= 0 && c.combo > 0) { ev(st, 'chainBreak', { combo: c.combo, mult: c.mult }); st.chainBreaks++; c.combo = 0; c.mult = 1; } }
     if (c.failFlash > 0) c.failFlash -= dt;
@@ -241,9 +263,12 @@
   /** 드리프트 키를 뗌 (또는 느려짐): 점수 쌓기 + 차체 펴기 + 순간 부스트 창 열기 */
   function endDriftMove(st, c) {
     c.drifting = false; c.rel = P.recover; c.snap = 0;
-    if (c.driftT >= 0.2) {
-      addGauge(st, c, D.gaugeTap);
-      if (st.phase === 'run') { c.kickT = P.kickWin; st.kickChances++; }
+    st.longest = Math.max(st.longest, c.driftT); if (st.dls.length < 400) st.dls.push(+c.driftT.toFixed(2));
+    var lv = c.stage; c.stage = 0; c.charge = 0;
+    if (lv >= 1 && st.phase === 'run') {   // 순간 부스트 창 열기 (1단 넓게, 2·3단 좁게 · 터치는 더 넓게)
+      var wins = c.touch ? KK.winTouch : KK.win;
+      c.kickT = wins[0]; c.kickAge = 0; c.kickWin = wins[lv - 1]; c.kickLv = lv; c.kickMissed = false; st.kickChances++; st.kickCh[lv - 1]++;   // 창 = 1단 넓이, 단계 창(kickWin) 넘으면 1단으로
+      if (lv >= 2) st.stage2Ends++;
     }
     endDrift(st, c, false);
   }
@@ -262,7 +287,7 @@
     if (st.firstDriftT < 0) {
       st.firstDriftT = st.t;
       // 첫 드리프트 = 부스터 1개 보장 → 바로 써 보게 (튜토리얼: 드리프트 → 게이지 → 부스터)
-      if (B.firstGive && c.stock < 1) { c.stock = 1; c.gauge = 0; ev(st, 'stock', { n: 1, first: true }); if (st.gaugeFullT < 0) st.gaugeFullT = st.t; }
+      if (B.firstGive && st.first && c.stock < 1) { c.stock = 1; c.gauge = 0; ev(st, 'stock', { n: 1, first: true }); if (st.gaugeFullT < 0) st.gaugeFullT = st.t; }
       if (st.tut) st.tut = 'boost';
     }
     ev(st, 'driftEnd', { pts: bank, raw: Math.round(c.pts), mult: mult, combo: c.combo, grade: grade, slip: c.maxSlip });
@@ -272,16 +297,18 @@
     // 처음 하는 사람의 첫 드리프트는 벽에 닿아도 인정 (첫 미니 터보를 꼭 보게)
     if (st.first && st.firstDriftT < 0 && c.pts > 0) { endDriftMove(st, c); return; }
     if (c.pts > 0) ev(st, 'driftFail', { pts: Math.round(c.pts), mult: c.mult });
-    c.pts = 0; c.combo = 0; c.comboT = 0; c.mult = 1; c.drifting = false; c.rel = P.recover; c.snap = 0; st.fails++; c.failFlash = 0.6;
+    st.longest = Math.max(st.longest, c.driftT);
+    c.pts = 0; c.combo = 0; c.comboT = 0; c.mult = 1; c.drifting = false; c.rel = P.recover; c.snap = 0; c.stage = 0; c.charge = 0; st.fails++; c.failFlash = C.fx.failSec;
   }
   function resetCar(st, c, nr) {
     var p = st.T.at(nr.s + 4);
-    c.x = p.x; c.y = p.y; c.a = p.a; c.vx = Math.cos(p.a) * 10; c.vy = Math.sin(p.a) * 10; c.stuck = 0; c.wrong = 0; c.drifting = false; c.pts = 0; c.snap = 0; c.kickT = 0; c.idx = p.i; c.gasT = 0;
+    c.x = p.x; c.y = p.y; c.a = p.a; c.vx = Math.cos(p.a) * 10; c.vy = Math.sin(p.a) * 10; c.stuck = 0; c.wrong = 0; c.drifting = false; c.pts = 0; c.snap = 0; c.kickT = 0; c.kickLv = 0; c.stage = 0; c.charge = 0; c.idx = p.i; c.gasT = 0;
     c.reset++; ev(st, 'reset');
   }
   function lapCross(st, c) {
     if (st.mode === 'drift') return;
     if (c.lap < 1) return;
+    if (st.mode === 'lic') { ev(st, 'lap', { lap: c.lap, t: st.t - st.lapStart }); st.lapTimes.push(st.t - st.lapStart); st.lapStart = st.t; return; }   // 면허는 licStep 이 끝을 정함
     var lt = st.t - st.lapStart; st.lapStart = st.t;
     st.lapTimes.push(lt);
     ev(st, 'lap', { lap: c.lap, t: lt });
@@ -381,6 +408,8 @@
     }
     st.t += dt;
     stepCar(st, st.me, inp, dt);
+    if (st.me.boostT > 0) st.boostTime += dt;
+    if (st.lic) licStep(st);
     for (var i = 0; i < st.ais.length; i++) stepAI(st, st.ais[i], dt);
     if (st.ais.length) collide(st);
     // 고스트 기록 10Hz
@@ -395,6 +424,20 @@
     }
     return st;
   }
+  /** 면허: 목표 진행(licProg) · 통과(licPass) · 실패(licFail = 'time' | 'wall') → 판 끝 */
+  function licProgress(st) {
+    var L = st.lic, id = L.id;
+    return id === 1 ? st.kicks : id === 2 ? st.stage2Ends : id === 3 ? st.bigKicks : id === 4 ? (st.licDouble ? 2 : st.me.stock >= 2 ? 1 : 0) : st.me.lap;
+  }
+  function licStep(st) {
+    var L = st.lic; if (st.over) return;
+    st.licProg = licProgress(st);
+    if (st.licProg >= L.need) { st.licPass = true; finish(st); }
+    else if (L.id === 5 && st.wallHits > 0) { st.licFail = 'wall'; finish(st); }
+    else if (st.t >= L.limit) { st.licFail = 'time'; finish(st); }
+  }
+  /** 면허 별 (통과 시간 → 1~3, 못 통과 0) */
+  function licStars(L, pass, t) { if (!pass) return 0; return t <= L.stars[2] ? 3 : t <= L.stars[1] ? 2 : 1; }
   /** 고스트 그 시각 자리 (10Hz 보간) */
   function ghostAt(frames, t) {
     if (!frames || !frames.length) return null;
@@ -413,6 +456,8 @@
     return null;
   }
   function coinsFor(city, st) {
+    if (st.mode === 'lic') return 0;
+    if (st.mode !== 'drift' && st.laps !== C.laps) return C.practiceCoins;   // 1바퀴 첫 판 = 연습 판 (메달 없음)
     if (st.mode === 'race') return C.coins.race[st.place - 1] || 0;
     var md = medal(city, st.mode, st.mode === 'ta' ? st.finishT : st.score);
     return C.coins[st.mode][md || 'none'];
@@ -428,5 +473,5 @@
     var a = frames[lo - 1], b = frames[lo], k = (total - a[3]) / Math.max(0.01, b[3] - a[3]);
     return (lo - 1 + k) * 0.1;
   }
-  G.core = { ghostTimeAt: ghostTimeAt, newRace: newRace, step: step, carDef: carDef, ghostAt: ghostAt, medal: medal, coinsFor: coinsFor, clamp: clamp };
+  G.core = { licStars: licStars, licProgress: licProgress, ghostTimeAt: ghostTimeAt, newRace: newRace, step: step, carDef: carDef, ghostAt: ghostAt, medal: medal, coinsFor: coinsFor, clamp: clamp };
 })(typeof window !== 'undefined' ? window : globalThis);
