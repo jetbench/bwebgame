@@ -3,7 +3,8 @@
  *   tag: street(기본) · riverside(강변) · bridge(다리: 양옆 물, 난간·가로등) · alley(골목: 좁고 낮은 집) · elevated(고가: 도시가 발밑)
  * grounds: 바닥 영역 [{kind: water|park|plaza, poly:[[x,y]..]}] — 그 안엔 건물 없음.
  * weather: day | night | rain (코스마다 하나 고정). map: 세계 지도(오리지널 그림) 위 자리 [경도, 위도].
- * medals: 타임 어택 3바퀴 목표(초) · 드리프트 챌린지 목표(점) — 봇 분포로 맞춤(docs/bot/city-drift-bot.json). */
+ * medals: 타임 어택 2바퀴 목표(초) [동, 은, 금] · 드리프트 챌린지 목표(점) — 봇 분포(솜씨 0~1 고르게)에서 동 80% · 은 45% · 금 15% 가 되게 (docs/bot/city-drift-bot.json).
+ * aiK: AI 코너 속도 배율 (봇 레이스 1등 30~60% 가 되게 도시마다). start: 출발선 자리(첫 넓은 코너가 5초 안). */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -13,7 +14,7 @@
       id: 'seoul', name: '서울', en: 'Seoul', country: '대한민국', flag: '🇰🇷', weather: 'night', weatherName: '밤',
       blurb: '한강 다리 두 개를 건너는 밤 코스. 강변 직선 → 다리 → 좁은 골목 → 고가도로.',
       map: [127.0, 37.5],
-      width: 15,
+      width: 15, start: 208, aiK: 0.95,
       corners: [
         [-30, 80, 26, { tag: 'riverside' }],
         [300, 80, 26, { tag: 'bridge', w: 16 }],
@@ -39,13 +40,13 @@
         { kind: 'hilltower', x: 150, y: -760, h: 160, hill: 120 },
         { kind: 'mountains', r: 900, h: 90, seed: 3 }
       ],
-      medals: { ta: [112, 104, 98], drift: [9000, 17000, 26000] }
+      medals: { ta: [66.5, 64.0, 62.5], drift: [5900, 6300, 11900] }
     },
     {
       id: 'tokyo', name: '도쿄', en: 'Tokyo', country: '일본', flag: '🇯🇵', weather: 'rain', weatherName: '비 오는 밤',
       blurb: '네온이 비에 번지는 고가 순환로. 긴 직선과 S자, 젖은 노면.',
       map: [139.7, 35.7],
-      width: 15,
+      width: 15, start: 190, aiK: 0.84,
       corners: [
         [-80, 0, 40, { tag: 'elevated' }],
         [240, 0, 45, { tag: 'elevated' }],
@@ -69,13 +70,13 @@
         { kind: 'lattice', x: 650, y: -560, h: 240 },
         { kind: 'mountains', r: 1100, h: 120, seed: 7, cone: [-900, -1300, 260] }
       ],
-      medals: { ta: [108, 100, 94], drift: [9000, 17000, 26000] }
+      medals: { ta: [61.5, 59.5, 57.0], drift: [4500, 5600, 7300] }
     },
     {
       id: 'newyork', name: '뉴욕', en: 'New York', country: '미국', flag: '🇺🇸', weather: 'day', weatherName: '맑은 낮',
       blurb: '바둑판 거리의 90도 코너 8개. 코너마다 드리프트로 꺾는 낮 코스.',
       map: [-74.0, 40.7],
-      width: 14,
+      width: 14, start: 178, aiK: 1.15,
       corners: [
         [0, 0, 16, { tag: 'street' }],
         [280, 0, 16, { tag: 'street' }],
@@ -101,7 +102,7 @@
         { kind: 'spires', x: 420, y: -520, n: 5 },
         { kind: 'suspension', x: -250, y: 300, len: 520 }
       ],
-      medals: { ta: [116, 108, 101], drift: [9000, 17000, 26000] }
+      medals: { ta: [66.5, 64.0, 62.5], drift: [7500, 9500, 10800] }
     }
   ];
   G.cityById = function (id) { for (var i = 0; i < G.CITIES.length; i++) if (G.CITIES[i].id === id) return G.CITIES[i]; return G.CITIES[0]; };

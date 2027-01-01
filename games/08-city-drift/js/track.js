@@ -56,6 +56,12 @@
 
   function build(city) {
     var raw = fillet(city.corners), n = raw.length, baseW = city.width || 14;
+    // 출발선 = 0번 꼭짓점 원호 끝에서 city.start(m) 앞 (첫 넓은 코너가 출발 5초 안에 오게)
+    if (city.start) {
+      var acc = 0, cut = 0;
+      for (var r0 = 0; r0 < n - 1; r0++) { acc += Math.hypot(raw[r0 + 1].x - raw[r0].x, raw[r0 + 1].y - raw[r0].y); if (acc >= city.start) { cut = r0 + 1; break; } }
+      raw = raw.slice(cut).concat(raw.slice(0, cut));
+    }
     var pts = new Array(n), s = 0;
     for (var i = 0; i < n; i++) {
       var p = raw[i], q = raw[(i + 1) % n];

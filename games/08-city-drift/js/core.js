@@ -1,7 +1,9 @@
 /* 규칙·물리 (DOM 없음 → node 봇이 그대로 씀). 상태 = 객체 하나(st). 그림·소리는 st.events 를 읽어 낸다.
  * 차: 속도 방향이 차 방향을 따라가는 빠르기(접지)를 드리프트 때 낮춤 → 뒤가 미끄러지고, 반대로 꺾으면(카운터) 각이 줄어든다.
  * 벽: 코스 가장자리에서 밀어내고 바깥 방향 속도만 지움 + 차 머리를 코스 쪽으로 살짝 → 벽에 끼지 않음.
- * AI: 코스 위 거리 s 를 따라 달리는 차(곡률 → 한계 속도). 나와 너무 벌어지면 살짝 당기고 늦춤. */
+ * AI: 코스 위 거리 s 를 따라 달리는 차(곡률 → 한계 속도). 나와 너무 벌어지면 살짝 당기고 늦춤(±5%, 눈에 안 띄게).
+ * 바퀴: 체크포인트 3개(1/4·2/4·3/4)를 순서대로 지나고 결승선을 앞으로 넘어야 인정 → 결승선 뒤로 넘었다 다시 넘는 꼼수 없음.
+ * 드리프트 체인: 끝나고 1.2초 안에 다음 드리프트 → 배수 +1 (×1~×5), 못 들어가면 끊김. 끝날 때 게이지 1칸 이상이면 미니 터보 자동. */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -18,11 +20,12 @@
     var def = carDef(opt.car);
     var st = {
       T: T, mode: mode, t: 0, phase: 'count', count: C.countdown, over: false, events: [],
-      laps: mode === 'drift' ? 0 : C.laps, first: !!opt.first,
+      laps: mode === 'drift' ? 0 : (opt.laps || (opt.first ? C.lapsFirst : C.laps)), first: !!opt.first,
       score: 0, bestCombo: 0, bestDrift: 0, drifts: 0, fails: 0, wallHits: 0, boosts: 0,
-      lapTimes: [], lapStart: 0, finishT: 0, place: 0, firstDriftT: -1, firstBoostT: -1,
-      tut: opt.first ? 'gas' : null, R: R
+      lapTimes: [], lapStart: 0, finishT: 0, place: 0, firstDriftT: -1, firstBoostT: -1, firstDriftStartT: -1,
+      tut: opt.first ? 'gas' : null, R: R, minis: 0, chainBreaks: 0, bestMult: 1
     };
+    st.cps = []; for (var q = 1; q <= C.checkpoints; q++) st.cps.push(T.L * q / (C.checkpoints + 1));
     var grid = mode === 'race' ? 4 : 0;   // 나는 5대 중 4번째 칸 (앞차를 따라잡는 재미)
     var startS = 12;
     var me = makeCar(T, def, startS + (mode === 'race' ? 0 : 20), mode === 'race' ? -3 : 0);
@@ -36,7 +39,7 @@
         var sk = k / (C.aiCount - 1);
         st.ais.push({
           s: rowS, lap: 0, v: 0, off: lane, lane: lane, offT: lane, name: AI.names[k], paint: AI.colors[k], shape: ['gt', 'kart', 'wagon', 'rocket'][k % 4],
-          top: AI.top[0] + (AI.top[1] - AI.top[0]) * (1 - sk) * (0.85 + R() * 0.3), lat: AI.latAcc[0] + (AI.latAcc[1] - AI.latAcc[0]) * (1 - sk) * (0.8 + R() * 0.4),
+          top: AI.top[0] + (AI.top[1] - AI.top[0]) * (1 - sk) * (0.85 + R() * 0.3), lat: (AI.latAcc[0] + (AI.latAcc[1] - AI.latAcc[0]) * (1 - sk) * (0.8 + R() * 0.4)) * (T.city.aiK || 1),
           done: false, finishT: 0, x: 0, y: 0, a: 0, slip: 0, drift: 0, boostT: 0, boostCd: 4 + R() * 6, id: k, wob: R() * 6
         });
       }
@@ -53,7 +56,7 @@
     return {
       def: def, x: p.x + p.nx * off, y: p.y + p.ny * off, a: p.a, vx: 0, vy: 0, steer: 0, speed: 0, slip: 0,
       drifting: false, driftT: 0, rel: 0, pts: 0, maxSlip: 0, combo: 0, comboT: 0, gauge: 0, boostT: 0,
-      idx: p.i, s: s, lap: 0, total: s, prevS: s, back: 0, stuck: 0, wrong: 0, wallT: 0, reset: 0, gasT: 0, failFlash: 0
+      idx: p.i, s: s, lap: 0, total: s, prevS: s, back: 0, stuck: 0, wrong: 0, wallT: 0, reset: 0, gasT: 0, failFlash: 0, cp: 0, mult: 1
     };
   }
   function aiPlace(T, a) {
@@ -84,6 +87,7 @@
       c.drifting = true; c.driftT = 0; c.pts = 0; c.maxSlip = 0; c.rel = 0; c.dir = c.steer > 0 ? 1 : -1;
       c.a += c.dir * P.driftKick * def.drift;
       ev(st, 'driftStart', { dir: c.dir });
+      if (st.firstDriftStartT < 0) st.firstDriftStartT = st.t;
       if (st.tut === 'drift') st.tut = 'drifting';
     }
     if (c.drifting) {
@@ -160,8 +164,11 @@
 
     // 진행 (바퀴)
     var sNow = nr.s, L = T.L, ds = sNow - c.prevS;
-    if (ds < -L / 2) { c.lap++; lapCross(st, c); } else if (ds > L / 2) { c.lap--; }
-    c.prevS = sNow; c.s = sNow; c.total = c.lap * L + sNow;
+    // 체크포인트 (앞으로 지날 때만, 순서대로)
+    if (c.cp < st.cps.length && ds > 0 && ds < L / 2 && c.prevS < st.cps[c.cp] && sNow >= st.cps[c.cp]) { c.cp++; ev(st, 'cp', { n: c.cp }); }
+    if (ds < -L / 2 && c.cp >= st.cps.length) { c.lap++; c.cp = 0; lapCross(st, c); }
+    c.prevS = sNow; c.s = sNow;
+    c.total = c.lap * L + (c.cp === 0 && sNow > L * 0.75 ? sNow - L : sNow);
     // 역주행 · 멈춤 → 코스 위로 되돌림
     var travel = c.speed > 2 ? Math.atan2(c.vy, c.vx) : c.a;
     var wrong = Math.abs(angDiff(travel, nr.a)) > 2.0 && c.speed > 4;
@@ -182,17 +189,20 @@
     } else if (!c.drifting && c.pts > 0) {
       endDrift(st, c, false);
     }
-    if (!c.drifting && c.pts <= 0 && c.comboT > 0) { c.comboT -= dt; if (c.comboT <= 0 && c.combo > 0) { ev(st, 'comboEnd', { combo: c.combo }); c.combo = 0; } }
+    if (!c.drifting && c.pts <= 0 && c.comboT > 0) { c.comboT -= dt; if (c.comboT <= 0 && c.combo > 0) { ev(st, 'chainBreak', { combo: c.combo, mult: c.mult }); st.chainBreaks++; c.combo = 0; c.mult = 1; } }
     if (c.failFlash > 0) c.failFlash -= dt;
   }
   function endDrift(st, c, failed) {
     if (c.pts < 30) { c.pts = 0; return; }
-    var mult = 1 + D.comboStep * Math.min(c.combo, D.comboMax);
+    var mult = Math.min(D.multMax, 1 + c.combo);
     var bank = Math.round(c.pts * mult);
     st.score += bank; st.drifts++;
     st.bestDrift = Math.max(st.bestDrift, bank);
     c.combo++; st.bestCombo = Math.max(st.bestCombo, c.combo);
     c.comboT = D.comboSec;
+    var next = Math.min(D.multMax, 1 + c.combo);
+    if (next > c.mult) ev(st, 'multUp', { mult: next });
+    c.mult = next; st.bestMult = Math.max(st.bestMult, mult);
     var grade = null; for (var g = 0; g < D.grades.length; g++) if (bank >= D.grades[g][0]) grade = D.grades[g][1];
     if (st.firstDriftT < 0) {
       st.firstDriftT = st.t;
@@ -202,10 +212,18 @@
     }
     ev(st, 'driftEnd', { pts: bank, raw: Math.round(c.pts), mult: mult, combo: c.combo, grade: grade, slip: c.maxSlip });
     c.pts = 0; c.maxSlip = 0;
+    // 미니 터보 자동 (게이지 1칸 이상)
+    if (B.auto && c.gauge >= B.cell - 0.01 && c.boostT <= 0.2 && st.phase === 'run') {
+      c.gauge -= B.cell; c.boostT = B.miniSec; st.boosts++; st.minis++; ev(st, 'boost', { mini: true });
+      if (st.firstBoostT < 0) st.firstBoostT = st.t;
+      if (st.tut === 'boost') st.tut = 'done';
+    }
   }
   function failDrift(st, c) {
-    if (c.pts > 0) ev(st, 'driftFail', { pts: Math.round(c.pts) });
-    c.pts = 0; c.combo = 0; c.comboT = 0; c.drifting = false; c.rel = P.recover; st.fails++; c.failFlash = 0.6;
+    // 처음 하는 사람의 첫 드리프트는 벽에 닿아도 인정 (첫 미니 터보를 꼭 보게)
+    if (st.first && st.firstDriftT < 0 && c.pts > 0) { c.drifting = false; c.rel = P.recover; endDrift(st, c, false); return; }
+    if (c.pts > 0) ev(st, 'driftFail', { pts: Math.round(c.pts), mult: c.mult });
+    c.pts = 0; c.combo = 0; c.comboT = 0; c.mult = 1; c.drifting = false; c.rel = P.recover; st.fails++; c.failFlash = 0.6;
   }
   function resetCar(st, c, nr) {
     var p = st.T.at(nr.s + 4);
@@ -318,7 +336,7 @@
     if (st.ais.length) collide(st);
     // 고스트 기록 10Hz
     st.recT -= dt;
-    if (st.recT <= 0) { st.recT += 0.1; st.rec.push([Math.round(st.me.x * 10) / 10, Math.round(st.me.y * 10) / 10, Math.round(st.me.a * 100) / 100]); }
+    if (st.recT <= 0) { st.recT += 0.1; st.rec.push([Math.round(st.me.x * 10) / 10, Math.round(st.me.y * 10) / 10, Math.round(st.me.a * 100) / 100, Math.round(st.me.total * 10) / 10]); }
     if (st.mode === 'drift' && st.t >= C.driftSec) finish(st);
     // 순위
     if (st.mode === 'race') {
@@ -340,6 +358,7 @@
   /** 메달 (타임 어택 시간 · 드리프트 점수) → 'gold' | 'silver' | 'bronze' | null */
   function medal(city, mode, v) {
     var m = city.medals;
+    if (mode === 'race') return v === 1 ? 'gold' : v === 2 ? 'silver' : v === 3 ? 'bronze' : null;
     if (mode === 'ta') { if (v <= m.ta[2]) return 'gold'; if (v <= m.ta[1]) return 'silver'; if (v <= m.ta[0]) return 'bronze'; return null; }
     if (mode === 'drift') { if (v >= m.drift[2]) return 'gold'; if (v >= m.drift[1]) return 'silver'; if (v >= m.drift[0]) return 'bronze'; return null; }
     return null;
@@ -347,8 +366,18 @@
   function coinsFor(city, st) {
     if (st.mode === 'race') return C.coins.race[st.place - 1] || 0;
     var md = medal(city, st.mode, st.mode === 'ta' ? st.finishT : st.score);
-    return md ? C.coins[st.mode][md] : 0;
+    return C.coins[st.mode][md || 'none'];
   }
 
-  G.core = { newRace: newRace, step: step, carDef: carDef, ghostAt: ghostAt, medal: medal, coinsFor: coinsFor, clamp: clamp };
+  /** 고스트가 거리 total 에 닿은 시각 (없으면 -1) → 나와 시간 차 */
+  function ghostTimeAt(frames, total) {
+    if (!frames || !frames.length || frames[0].length < 4) return -1;
+    var lo = 0, hi = frames.length - 1;
+    if (frames[hi][3] < total) return -1;
+    while (lo < hi) { var m = (lo + hi) >> 1; if (frames[m][3] < total) lo = m + 1; else hi = m; }
+    if (lo === 0) return 0;
+    var a = frames[lo - 1], b = frames[lo], k = (total - a[3]) / Math.max(0.01, b[3] - a[3]);
+    return (lo - 1 + k) * 0.1;
+  }
+  G.core = { ghostTimeAt: ghostTimeAt, newRace: newRace, step: step, carDef: carDef, ghostAt: ghostAt, medal: medal, coinsFor: coinsFor, clamp: clamp };
 })(typeof window !== 'undefined' ? window : globalThis);

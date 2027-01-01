@@ -103,10 +103,13 @@
   var MESH = {};
   function buildMeshes() {
     function wheels(L, Wd) { var r = []; [[L, 1], [L, -1], [-L, 1], [-L, -1]].forEach(function (q) { var x = q[0], s = q[1]; r.push(boxPart(x - 0.36, x + 0.36, s > 0 ? Wd - 0.3 : -Wd, s > 0 ? Wd : -Wd + 0.3, 0, 0.66, 'tire')); }); return r; }
-    MESH.kart = { L: 3.7, W: 1.86, parts: wheels(1.15, 0.93).concat([
+    // 버기 카트: 지붕 없는 운전석 (버기가 앉아 보임) — 앞 유리 낮게 + 등받이 + 뒤 날개
+    MESH.kart = { L: 3.7, W: 1.86, seat: [-0.55, 0, 0.72], parts: wheels(1.15, 0.93).concat([
       boxPart(-1.85, 1.85, -0.88, 0.88, 0.24, 0.72, 'paint', [0.5, 0.05, 0.08]),
-      boxPart(-1.15, 0.35, -0.72, 0.72, 0.72, 1.22, 'glass', [0.42, 0.12, 0.14]),
-      boxPart(-1.9, -1.55, -0.85, 0.85, 0.95, 1.05, 'paint2')
+      boxPart(0.15, 0.45, -0.7, 0.7, 0.72, 1.02, 'glass', [0.22, 0, 0.06]),
+      boxPart(-1.32, -1.08, -0.5, 0.5, 0.72, 1.16, 'dark'),
+      boxPart(-1.9, -1.55, -0.85, 0.85, 0.95, 1.05, 'paint2'),
+      boxPart(-1.78, -1.66, -0.6, -0.5, 0.72, 0.95, 'dark'), boxPart(-1.78, -1.66, 0.5, 0.6, 0.72, 0.95, 'dark')
     ]), tail: [-1.86, 0.55, 0.5], head: [1.86, 0.6, 0.48], exh: [-1.9, 0.35, 0.35] };
     MESH.gt = { L: 4.7, W: 1.96, parts: wheels(1.5, 0.98).concat([
       boxPart(-2.35, 2.35, -0.96, 0.96, 0.22, 0.66, 'paint', [0.7, 0.1, 0.1]),
@@ -185,7 +188,42 @@
         c.globalCompositeOperation = prev;
       }
     }
+    if (o.driver && m.seat) drawDriver(o, m, env, ca, sa, fog);
     if (alpha < 1) c.globalAlpha = 1;
+  }
+  /** 운전사 버기 (뒤에서 본 모습: 초록 동그란 머리·몸, 더듬이 2개, 노란 삼각 스카프 — 얼굴은 앞쪽이라 안 보임). 스카프 꼬리가 속도만큼 뒤로 날림 */
+  var BG = '#00E07A', BG2 = '#00BD7C', SC = '#FFF200', SC2 = '#E6D200';
+  function drawDriver(o, m, env, ca, sa, fog) {
+    var st = m.seat, lx = st[0], z0 = (o.z || 0) + st[2];
+    function w(x, y, z) { return proj(o.x + x * ca - y * sa, o.y + x * sa + y * ca, z0 + z); }
+    var body = w(lx, 0, 0.32), head = w(lx + 0.05, 0, 0.92), neck = w(lx, 0, 0.6);
+    if (!body || !head || !neck) return;
+    var u = cam.F / head[2];   // 1m 의 화면 크기
+    var lean = -(o.steer || 0) * 0.08;
+    c.lineJoin = 'round';
+    // 몸 (아래 동그라미, 운전석 안에 반쯤 숨음)
+    c.fillStyle = BG2; c.strokeStyle = '#10151C'; c.lineWidth = Math.max(1, 0.04 * u);
+    c.beginPath(); c.ellipse(body[0], body[1], 0.5 * u, 0.42 * u, 0, 0, 6.283); c.fill(); c.stroke();
+    // 스카프 꼬리 (뒤로 날림)
+    var spd = Math.min(1, (o.spd || 0) / 45), t = env.t * (6 + spd * 10), len = 0.35 + spd * 0.9;
+    c.fillStyle = SC; c.beginPath();
+    var p0 = w(lx - 0.1, 0.12, 0.6); if (p0) c.moveTo(p0[0], p0[1]);
+    var tips = [];
+    for (var k = 1; k <= 4; k++) { var f = k / 4, q = w(lx - 0.15 - len * f, 0.12 + Math.sin(t - k * 1.2) * 0.12 * f * (0.4 + spd), 0.6 - 0.05 * f + Math.cos(t * 0.7 - k) * 0.06 * f); if (q) { c.lineTo(q[0], q[1]); tips.push(q); } }
+    var p1 = w(lx - 0.1, -0.02, 0.56); if (p1) c.lineTo(p1[0], p1[1]);
+    c.closePath(); c.fill(); c.lineWidth = Math.max(1, 0.03 * u); c.stroke();
+    // 목 스카프 (노란 삼각 + 접힌 면)
+    c.fillStyle = SC; c.beginPath(); c.moveTo(neck[0] - 0.42 * u, neck[1] - 0.04 * u); c.lineTo(neck[0] + 0.42 * u, neck[1] - 0.04 * u); c.lineTo(neck[0], neck[1] + 0.22 * u); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = SC2; c.beginPath(); c.moveTo(neck[0], neck[1] - 0.04 * u); c.lineTo(neck[0] + 0.42 * u, neck[1] - 0.04 * u); c.lineTo(neck[0], neck[1] + 0.22 * u); c.closePath(); c.fill();
+    // 머리 (뒤통수) + 더듬이 2개
+    var hx = head[0] + lean * u, hy = head[1], hr = 0.42 * u;
+    c.strokeStyle = BG; c.lineCap = 'round'; c.lineWidth = Math.max(1.5, 0.07 * u);
+    c.beginPath(); c.moveTo(hx - 0.16 * u, hy - hr * 0.82); c.lineTo(hx - 0.3 * u, hy - hr * 1.4); c.moveTo(hx + 0.16 * u, hy - hr * 0.82); c.lineTo(hx + 0.3 * u, hy - hr * 1.4); c.stroke();
+    c.lineCap = 'butt';
+    c.fillStyle = BG; c.strokeStyle = '#10151C'; c.lineWidth = Math.max(1, 0.04 * u);
+    c.beginPath(); c.arc(hx, hy, hr, 0, 6.283); c.fill(); c.stroke();
+    c.fillStyle = BG2; c.beginPath(); c.arc(hx, hy, hr, 0.15 * Math.PI, 0.85 * Math.PI); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(hx - hr * 0.42, hy - hr * 0.42, hr * 0.13, 0, 6.283); c.fill();
   }
 
   // ───── 코스 조각 · 장면 준비 ─────
@@ -291,16 +329,18 @@
       var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
       for (var l = 0; l < ch.lamps.length; l++) {
         var lp = ch.lamps[l], px = lp.x - Math.sin(lp.a) * lp.side * 3.2 * -1, py = lp.y + Math.cos(lp.a) * lp.side * 3.2 * -1;
-        groundDisc(px, py, 8.5, rgba(pal.lamp, 0.07 * (1 - fog)));
-        groundDisc(px, py, 4.5, rgba(pal.lamp, 0.09 * (1 - fog)));
+        groundDisc(px, py, 6, rgba(pal.lamp, 0.045 * (1 - fog)));
+        groundDisc(px, py, 3, rgba(pal.lamp, 0.06 * (1 - fog)));
         if (env.rain) reflectLamp(lp, pal, fog);
       }
       if (env.rain) for (var e = 0; e < ch.neons.length; e++) reflectNeon(ch.neons[e], fog, env);
       c.globalCompositeOperation = prev;
     }
     // 벽·난간 (길 가장자리 세운 면)
-    if (elev) { edgeQuad(walk, walk, 0, 1.0, col('#6A6F7C', env.night ? 0.7 : 1, fog)); edgeQuad(walk, walk, 1.0, 1.15, col('#9BA1AE', env.night ? 0.8 : 1, fog)); }
-    else if (bridge) { edgeQuad(walk, walk, 0.9, 1.05, col(pal.rail, 1, fog)); }
+    // 길 가장자리 벽 (부딪히는 자리 = 보이는 자리): 고가 = 콘크리트 벽, 다리 = 난간, 거리 = 낮은 연석 벽
+    if (elev) { edgeQuad(0.1, 0.1, 0, 1.0, col('#6A6F7C', env.night ? 0.8 : 1, fog)); edgeQuad(0.1, 0.1, 1.0, 1.15, col('#A9AFBC', env.night ? 0.9 : 1.1, fog)); }
+    else if (bridge) { edgeQuad(0.1, 0.1, 0, 0.35, col('#5E6472', env.night ? 0.8 : 1, fog)); edgeQuad(0.1, 0.1, 0.85, 1.0, col(pal.rail, 1.1, fog)); }
+    else { edgeQuad(0.1, 0.1, 0, 0.45, col(pal.curb, env.night ? 0.85 : 1, fog)); edgeQuad(0.1, 0.1, 0.45, 0.55, col('#E8E2D0', env.night ? 0.6 : 1, fog)); }
   }
   // 가운데 벽·난간은 조각 안에서 그리므로, 차가 벽 옆을 달릴 때 차가 나중(앞)에 그려짐
   function groundDisc(x, y, r, style) {
@@ -429,9 +469,9 @@
     c.strokeStyle = col('#4A4F5C', env.night ? 0.9 : 1.2, fog); c.lineWidth = Math.max(1, 0.22 * cam.F / a[2]);
     c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); if (h) c.lineTo(h[0], h[1]); c.stroke();
     if (h && (env.night || env.rain)) {
-      var r = Math.max(1.5, 0.45 * cam.F / h[2]);
+      var r = Math.min(7, Math.max(1.5, 0.45 * cam.F / h[2]));
       var prev = c.globalCompositeOperation; c.globalCompositeOperation = 'lighter';
-      c.fillStyle = rgba(pal.lamp, 0.22 * (1 - fog)); c.beginPath(); c.arc(h[0], h[1], r * 4, 0, 6.283); c.fill();
+      c.fillStyle = rgba(pal.lamp, 0.14 * (1 - fog)); c.beginPath(); c.arc(h[0], h[1], r * 2.6, 0, 6.283); c.fill();
       c.fillStyle = rgba(pal.lamp, 0.9 * (1 - fog * 0.7)); c.beginPath(); c.arc(h[0], h[1], r, 0, 6.283); c.fill();
       c.globalCompositeOperation = prev;
     }
@@ -461,7 +501,7 @@
     if (!pr) return;
     var r = p.r * cam.F / pr[2], a = p.life / p.max;
     if (r < 0.5) return;
-    c.fillStyle = env.night ? 'rgba(190,195,215,' + (0.26 * a) + ')' : 'rgba(235,235,238,' + (0.38 * a) + ')';
+    c.fillStyle = env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
     c.beginPath(); c.arc(pr[0], pr[1], r, 0, 6.283); c.fill();
   }
   function drawSpark(p) {

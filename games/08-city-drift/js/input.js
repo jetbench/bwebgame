@@ -1,6 +1,6 @@
 /* 입력: 키보드(e.code → 한글 입력 상태에서도 그대로) + pointer(터치·마우스) 하나로.
- * 운전: ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Shift 또는 Space 드리프트 · N 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
- * 터치: 화면 단추(main 이 그 프레임의 단추 목록을 준다) — hold 단추는 손가락이 올라가 있는 동안 눌림(여러 손가락 동시). 터치로 달리면 자동 가속. */
+ * 운전: ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Space 드리프트 · Shift(또는 N) 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
+ * 터치: 단추(main 이 그 프레임의 단추 목록을 준다)가 아닌 곳을 누르면 main 의 끌기 조향(한 손 조작, main.js). 터치로 달리면 자동 가속. */
 (function () {
   'use strict';
   var G = window.G;
@@ -60,8 +60,8 @@
       for (var id in pointers) if (pointers[id].hold && pointers[id].btn) held[pointers[id].btn] = true;
       var L = keys.ArrowLeft || keys.KeyA || held.left, Rt = keys.ArrowRight || keys.KeyD || held.right;
       var gas = keys.ArrowUp || keys.KeyW || (touchMode && !held.brake), brake = keys.ArrowDown || keys.KeyS || held.brake;
-      var drift = keys.ShiftLeft || keys.ShiftRight || keys.Space || held.drift;
-      var boost = keys.KeyN || keys.KeyX || held.boost;
+      var drift = keys.Space || held.drift;
+      var boost = keys.ShiftLeft || keys.ShiftRight || keys.KeyN || held.boost;
       return { steer: (Rt ? 1 : 0) - (L ? 1 : 0), gas: !!gas, brake: !!brake, drift: !!drift, boost: !!boost, reset: !!pressed.KeyR };
     },
     held: function (id) { for (var k in pointers) if (pointers[k].hold && pointers[k].btn === id) return true; return false; },

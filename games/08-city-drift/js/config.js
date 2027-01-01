@@ -11,7 +11,8 @@
     masterVolume: 0.5,
 
     // ───── 한 판 ─────
-    laps: 3,                 // 도시 레이스·타임 어택
+    laps: 2, lapsFirst: 1,   // 도시 레이스·타임 어택: 처음 하는 사람의 첫 판은 1바퀴, 그 뒤 2바퀴 (한 판 90초 안)
+    checkpoints: 3,          // 한 바퀴를 4구간으로 나눈 체크포인트 3개를 순서대로 지나야 바퀴 인정 (역주행 꼼수 막기)
     aiCount: 4,              // AI 차 4대 + 나 = 5대
     driftSec: 75,            // 드리프트 점수 챌린지 제한 시간
     countdown: 3,
@@ -44,19 +45,23 @@
       scoreDeg: 10,          // 이 각 넘게 미끄러져야 점수
       scoreK: 2.2,           // 점수/초 = km/h × (각/30°)^1.15 × 이 값
       gaugeK: 24,            // 부스터 게이지/초 = (각/30°) × 이 값 (최대 100, 칸 = 33.4)
-      comboSec: 2.6,         // 드리프트가 끝나고 이 안에 다음 드리프트 → 콤보
-      comboStep: 0.5, comboMax: 8,   // 배율 = 1 + 0.5 × 콤보 (최대 ×5)
-      failImpact: 6,         // 드리프트 중 이 세기 넘게 벽에 박으면 그 드리프트 점수는 사라짐
+      comboSec: 1.2,         // 체인: 드리프트가 끝나고 1.2초 안에 다음 드리프트 → 배수 유지·+1 (못 들어가면 끊김)
+      multMax: 5,            // 배수 = 1 + 체인 수 (×1 ~ ×5)
+      sparkCols: ['#4FC3F7', '#4FC3F7', '#FF9800', '#FF9800', '#FF4FA3'],   // 배수별 스파크 색 (×1~2 · ×3~4 · ×5)
+      failImpact: 10,         // 드리프트 중 이 세기 넘게 벽에 박으면 그 드리프트 점수는 사라짐
       grades: [[400, '좋아!'], [1200, '멋져!'], [2500, '대박!'], [4500, '전설!']]
     },
-    boost: { cell: 33.4, sec: 1.55, acc: 14, topK: 1.22, firstFill: 34 },
+    boost: { cell: 33.4, sec: 1.55, acc: 14, topK: 1.22, firstFill: 34, auto: true, miniSec: 1.1 },   // auto: 드리프트가 끝날 때 게이지 1칸 이상이면 미니 터보 자동 (한 칸 씀)
+
+    // ───── 한 손 조작 (터치: 화면 아무 곳 좌우 끌기) ─────
+    touch: { full: 90, driftAt: 0.7, driftHold: 0.15, driftEnd: 0.3, brakeDy: 46 },   // full = 이만큼(px) 끌면 최대 조향, 70% 이상 0.15초 = 자동 드리프트, 30% 아래로 돌아오면 끝, 아래로 46px = 브레이크
 
     // ───── AI ─────
     ai: {
-      latAcc: [15.5, 17.5],  // 코너 한계 가로 가속 (낮음~높음)
-      top: [44, 50],
+      latAcc: [31, 37],  // 코너 한계 가로 가속 (낮음~높음)
+      top: [50, 55],
       acc: 11, brake: 24,
-      rubberGap: 70, rubberK: 0.075,   // 나와 70m 넘게 벌어지면 속도 ±7.5% (짧은 판에서 늘 붙어 달림)
+      rubberGap: 80, rubberK: 0.05,    // 나와 80m 넘게 벌어지면 속도 ±5% (눈에 띄지 않게)
       names: ['토끼 R', '밤까치', '고래 Z', '도토리', '민트 X'],
       colors: ['#FF5A4E', '#3D8BFF', '#FFC531', '#B46BFF', '#27D3C3']
     },
@@ -65,14 +70,15 @@
     cam: {
       height: 10.5, back: 13.5, pitchDeg: 31, look: 6,
       fovK: 0.82,            // 초점 = min(화면 높이, 화면 폭 × 1.15) × 이 값
-      speedFov: 0.16,        // 빠를수록 넓게 (속도감)
-      boostFov: 0.1, boostBack: 2.2,
+      speedFov: 0.07,        // 빠를수록 넓게 (+7%, 속도감)
+      boostFov: 0.06, boostBack: 1.6,
       far: 330, near: 0.6,
       follow: 7.5, yawFollow: 6.0
     },
 
     // ───── 진행 (실패 보상 없음: 4·5등·메달 없음 = 0 코인) ─────
-    coins: { race: [120, 70, 40, 0, 0], ta: { gold: 90, silver: 55, bronze: 30 }, drift: { gold: 90, silver: 55, bronze: 30 } },
+    coins: { race: [120, 80, 55, 35, 20], ta: { gold: 90, silver: 55, bronze: 30, none: 10 }, drift: { gold: 90, silver: 55, bronze: 30, none: 10 } },   // 끝까지 달리면 꼴찌도 조금 (2027-01-01 18시 회의)
+    unlock: { tokyo: 'seoul', newyork: 'tokyo' },   // 앞 도시에서 동메달(레이스 3등 안 · 타임어택 · 드리프트 아무거나) → 다음 도시
     cars: [
       { id: 'kart', name: '버기 카트', en: 'Buggi Kart', price: 0, top: 49, acc: 16.5, grip: 9.0, drift: 1.0, boost: 1.0, shape: 'kart', desc: '가볍고 착한 첫 차. 드리프트 입문용.' },
       { id: 'mogwa', name: '모과 GT', en: 'Mogwa GT', price: 350, top: 54.5, acc: 17.5, grip: 8.6, drift: 0.95, boost: 1.0, shape: 'gt', desc: '길고 낮은 그랜드 투어러. 직선이 빠름.' },
@@ -86,6 +92,7 @@
     shakePx: 2, shakeMs: 120,
 
     keys: {
+      medals: 'buggi8_medals',
       coins: 'buggi8_coins', cars: 'buggi8_cars', car: 'buggi8_car', paint: 'buggi8_paint',
       best: 'buggi8_best', ghost: 'buggi8_ghost_', daily: 'buggi8_daily',
       mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality'

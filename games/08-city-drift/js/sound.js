@@ -31,7 +31,11 @@
       var rainF = ac.createBiquadFilter(); rainF.type = 'highpass'; rainF.frequency.value = 2500;
       var rainG = ac.createGain(); rainG.gain.value = 0;
       rn.connect(rainF); rainF.connect(rainG); rainG.connect(out); rn.start();
-      loop = { ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
+      var wn = ac.createBufferSource(); wn.buffer = buf; wn.loop = true; wn.playbackRate.value = 0.5;
+      var windF = ac.createBiquadFilter(); windF.type = 'lowpass'; windF.frequency.value = 500;
+      var windG = ac.createGain(); windG.gain.value = 0;
+      wn.connect(windF); windF.connect(windG); windG.connect(out); wn.start();
+      loop = { windF: windF, windG: windG, ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
     } catch (e) { loop = null; }
     return loop;
   }
@@ -58,13 +62,17 @@
       set(L.tireG.gain, s > 0.05 ? 0.05 + s * 0.14 : 0, 0.05);
       set(L.tireF.frequency, 1300 + s * 900 + Math.min(600, o.spd * 10), 0.05);
       set(L.rainG.gain, o.rain ? 0.05 : 0, 0.3);
+      var wk = Math.min(1, o.spd / 50);   // 바람 소리: 빠를수록·부스터
+      set(L.windG.gain, wk * wk * 0.12 + (o.boost ? 0.06 : 0), 0.15); set(L.windF.frequency, 300 + wk * 900 + (o.boost ? 600 : 0), 0.15);
     },
     silence: function () { if (loop) set(loop.out.gain, 0, 0.03); },
     count: p(function (tone) { tone('square', 660, 660, 0.14, 0.08); }),
     go: p(function (tone) { tone('square', 1320, 1320, 0.32, 0.09); tone('triangle', 660, 660, 0.32, 0.06); }),
     /** 드리프트 끝 (점수 쌓임): 콤보가 높을수록 음이 올라감 */
-    bank: p(function (tone, noise, combo) { var k = Math.pow(2, Math.min(10, combo || 0) / 12); tone('triangle', 660 * k, 990 * k, 0.12, 0.08); tone('sine', 1320 * k, 1320 * k, 0.16, 0.05, 0.08); }),
+    bank: p(function (tone, noise, combo) { var k = Math.pow(2, Math.min(4, Math.max(0, (combo || 1) - 1)) / 12); tone('triangle', 660 * k, 990 * k, 0.12, 0.08); tone('sine', 1320 * k, 1320 * k, 0.16, 0.05, 0.08); }),
     grade: p(function (tone) { [783.99, 1046.5, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.16, 0.07, i * 0.06); }); }),
+    /** 체인 끊김: 유리 깨지듯 짧게 내려감 */
+    broke: p(function (tone, noise) { noise(0.12, 0.12, 4200, 3); tone('triangle', 880, 440, 0.18, 0.06); tone('triangle', 660, 330, 0.18, 0.04, 0.05); }),
     fail: p(function (tone, noise) { noise(0.25, 0.2, 500, 0.8); tone('square', 200, 120, 0.2, 0.05); }),
     /** 부스터 「쾅」: 낮은 쿵 + 바람 휘익 */
     boost: p(function (tone, noise) { tone('sine', 110, 45, 0.35, 0.28); noise(0.7, 0.22, 900, 0.6); noise(0.5, 0.12, 3000, 1.2, 0.05); }),
