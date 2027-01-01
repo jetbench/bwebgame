@@ -3,7 +3,10 @@
  * 벽: 코스 가장자리에서 밀어내고 바깥 방향 속도만 지움 + 차 머리를 코스 쪽으로 살짝 → 벽에 끼지 않음.
  * AI: 코스 위 거리 s 를 따라 달리는 차(곡률 → 한계 속도). 나와 너무 벌어지면 살짝 당기고 늦춤(±5%, 눈에 안 띄게).
  * 바퀴: 체크포인트 3개(1/4·2/4·3/4)를 순서대로 지나고 결승선을 앞으로 넘어야 인정 → 결승선 뒤로 넘었다 다시 넘는 꼼수 없음.
- * 드리프트 체인: 끝나고 1.2초 안에 다음 드리프트 → 배수 +1 (×1~×5), 못 들어가면 끊김. 끝날 때 게이지 1칸 이상이면 미니 터보 자동. */
+ * v0.2 카트 손맛: 즉시 꺾임 · 짧은 미끄럼 · 드리프트 키 = 차체가 휙 돌고 좌우로 각 조절 · 떼면 바로 펴짐.
+ * 게이지: 드리프트 중에만 참(짧은 드리프트도 덤) → 100 = 부스터 1개 저장(최대 2) → 부스터 키로 씀.
+ * 순간 부스트: 드리프트를 뗀 뒤 0.3초 안에 가속 키를 (다시) 누르면 짧게 확.
+ * 드리프트 체인: 끝나고 1.2초 안에 다음 드리프트 → 배수 +1 (×1~×5), 못 들어가면 끊김. */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -23,7 +26,8 @@
       laps: mode === 'drift' ? 0 : (opt.laps || (opt.first ? C.lapsFirst : C.laps)), first: !!opt.first,
       score: 0, bestCombo: 0, bestDrift: 0, drifts: 0, fails: 0, wallHits: 0, boosts: 0,
       lapTimes: [], lapStart: 0, finishT: 0, place: 0, firstDriftT: -1, firstBoostT: -1, firstDriftStartT: -1,
-      tut: opt.first ? 'gas' : null, R: R, minis: 0, chainBreaks: 0, bestMult: 1
+      tut: opt.first ? 'gas' : null, R: R, chainBreaks: 0, bestMult: 1,
+      kicks: 0, kickChances: 0, firstKickT: -1, gaugeFullT: -1, stockT: [], driftTime: 0, driftTimeAtStock: []
     };
     st.cps = []; for (var q = 1; q <= C.checkpoints; q++) st.cps.push(T.L * q / (C.checkpoints + 1));
     var grid = mode === 'race' ? 4 : 0;   // 나는 5대 중 4번째 칸 (앞차를 따라잡는 재미)
@@ -55,7 +59,7 @@
     var p = T.at(s);
     return {
       def: def, x: p.x + p.nx * off, y: p.y + p.ny * off, a: p.a, vx: 0, vy: 0, steer: 0, speed: 0, slip: 0,
-      drifting: false, driftT: 0, rel: 0, pts: 0, maxSlip: 0, combo: 0, comboT: 0, gauge: 0, boostT: 0,
+      drifting: false, driftT: 0, rel: 0, pts: 0, maxSlip: 0, combo: 0, comboT: 0, gauge: 0, stock: 0, boostT: 0, boostKind: null, kickT: 0, snap: 0, dir: 1,
       idx: p.i, s: s, lap: 0, total: s, prevS: s, back: 0, stuck: 0, wrong: 0, wallT: 0, reset: 0, gasT: 0, failFlash: 0, cp: 0, mult: 1
     };
   }
@@ -65,82 +69,116 @@
   }
   function ev(st, type, data) { st.events.push({ type: type, t: st.t, d: data || null }); }
 
-  // ───── 내 차 물리 ─────
+  // ───── 내 차 물리 (v0.2 카트 손맛) ─────
+  // 그립: 차 머리가 곧장 돌고(steerIn 큼) 속도 방향이 빨리 따라옴(grip 큼) → 미끄럼 관성 짧음. 빠른 급코너는 gripLat 로 덜 돎.
+  // 드리프트: 방향 + 드리프트 키 → 차체를 snap 만큼 휙 돌림. 그 뒤 진행 방향은 driftTurn 으로 돌고(좌우 = 더/덜),
+  //   차체는 진행 방향 + 목표 각(좌우로 12~40°)을 따라감. 키를 떼면 차체가 진행 방향으로 곧 펴짐(straightK).
   function stepCar(st, c, inp, dt) {
     var T = st.T, def = c.def;
-    var dirx = Math.cos(c.a), diry = Math.sin(c.a);
     var speed = Math.hypot(c.vx, c.vy);
+    var dirx = Math.cos(c.a), diry = Math.sin(c.a);
     var vf = c.vx * dirx + c.vy * diry;
-    c.steer += (clamp(inp.steer || 0, -1, 1) - c.steer) * Math.min(1, dt * P.steerIn);
-    var av = Math.abs(vf);
-    var yawMax = P.yaw * clamp(av / P.yawLow, 0, 1) / (1 + av / P.yawFall);
-    var yaw = c.steer * yawMax * (vf < -0.5 ? -1 : 1);
-    var driftK = c.drifting ? 1 : c.rel > 0 ? c.rel / P.recover : 0;
-    yaw *= 1 + (P.driftYaw * def.drift - 1) * driftK;
-    // 드리프트 도우미: 각이 너무 커지면 돌리는 힘을 덜어 줌 (스핀 없음)
-    var slipAbs = Math.abs(c.slip) / DEG;
-    if (slipAbs > P.assistDeg && Math.sign(yaw) === Math.sign(-c.slip)) yaw *= clamp(1 - (slipAbs - P.assistDeg) / (P.maxSlipDeg - P.assistDeg), 0.05, 1);
-    c.a += yaw * dt;
+    var sIn = clamp(inp.steer || 0, -1, 1);
+    c.steer += (sIn - c.steer) * Math.min(1, dt * P.steerIn);
+    var gasEdge = !!inp.gas && !c._gasHeld; c._gasHeld = !!inp.gas;
+    var driftEdge = !!inp.drift && !c._driftHeld; c._driftHeld = !!inp.drift;
+    var running = st.phase === 'run';
 
-    // 드리프트 시작·끝
-    if (!c.drifting && inp.drift && Math.abs(c.steer) > 0.25 && speed > P.driftMinSpeed && vf > 0) {
-      c.drifting = true; c.driftT = 0; c.pts = 0; c.maxSlip = 0; c.rel = 0; c.dir = c.steer > 0 ? 1 : -1;
-      c.a += c.dir * P.driftKick * def.drift;
+    // 드리프트 시작 (키를 누른 채 방향을 넣어도 시작 → 좌우 빠른 연속 드리프트)
+    if (!c.drifting && inp.drift && Math.abs(sIn) > 0.2 && speed > P.driftMinSpeed && vf > 0 && (driftEdge || c.rel <= 0)) {
+      c.drifting = true; c.driftT = 0; c.pts = 0; c.maxSlip = 0; c.rel = 0; c.dir = sIn > 0 ? 1 : -1;
+      c.snap = P.driftSnap * def.drift;   // 순간 부스트 창(kickT)은 그대로 — 다시 톡 = 새 드리프트 + 순간 부스트 같이
       ev(st, 'driftStart', { dir: c.dir });
       if (st.firstDriftStartT < 0) st.firstDriftStartT = st.t;
       if (st.tut === 'drift') st.tut = 'drifting';
     }
     if (c.drifting) {
       c.driftT += dt;
-      var end = speed < 8 || vf < 0 || (Math.abs(c.slip) < P.driftEndDeg * DEG && (!inp.drift || (c.driftT > 0.45 && Math.abs(c.steer) < 0.2)));
-      if (!inp.drift && c.driftT > 0.15) { c.rel = P.recover; c.drifting = false; }
-      else if (end && c.driftT > 0.25) { c.rel = 0; c.drifting = false; }
+      // 끝: 키 뗌 · 너무 느림 · 반대쪽으로 한참 꺾음
+      if (!inp.drift || speed < P.driftMinSpeed * 0.7 || vf < 0) endDriftMove(st, c);
+    }
+
+    if (c.drifting) {
+      var va = Math.atan2(c.vy, c.vx), into = sIn * c.dir;   // into: +1 안쪽, −1 바깥
+      va += c.dir * P.driftTurn * def.drift * (1 + P.driftSteerK * into) * dt;
+      if (c.snap > 0) { var sn = Math.min(c.snap, P.driftSnap / P.snapSec * dt); c.a += c.dir * sn; c.snap -= sn; }
+      else {
+        var tgt = va + c.dir * (P.driftAngle + P.driftAngleSteer * into) * DEG;
+        c.a += angDiff(tgt, c.a) * Math.min(1, dt * P.driftAngK);
+      }
+      var slipNow = angDiff(c.a, va);
+      // 속도: 가속은 진행 방향으로 cos(각)만큼, 드리프트 감속 살짝
+      var thr = inp.gas ? def.acc * Math.max(0, 1 - Math.pow(speed / def.top, 2)) * Math.cos(slipNow) : 0;
+      if (inp.brake) thr -= P.brake * 0.6;
+      speed = Math.max(0, speed + (thr - P.driftBrake) * dt);
+      c.vx = Math.cos(va) * speed; c.vy = Math.sin(va) * speed;
+    } else {
+      var av = Math.abs(vf);
+      var yawMax = P.yaw * clamp(av / P.yawLow, 0, 1) / (1 + av / P.yawFall);
+      if (av > 1) yawMax = Math.min(yawMax, P.gripLat / av);   // 빠를 때 급코너 = 덜 돎 (드리프트가 필요)
+      var yaw = c.steer * yawMax * (vf < -0.5 ? -1 : 1);
+      if (c.rel > 0 && speed > 3) {   // 막 뗌: 차체를 진행 방향으로 펴기
+        var vaR = Math.atan2(c.vy, c.vx);
+        c.a += angDiff(vaR, c.a) * Math.min(1, dt * P.straightK);
+      }
+      c.a += yaw * dt;
+      if (speed > 0.4) {
+        var va2 = Math.atan2(c.vy, c.vx), target = vf >= -0.3 ? c.a : c.a + Math.PI;
+        var d = angDiff(target, va2), k = 1 - Math.exp(-def.grip * dt);
+        var nd = d * (1 - k);
+        va2 = target - nd;
+        var sl = Math.sin(nd);
+        speed *= 1 - 0.5 * sl * sl * dt;
+        c.vx = Math.cos(va2) * speed; c.vy = Math.sin(va2) * speed;
+      }
+      dirx = Math.cos(c.a); diry = Math.sin(c.a); vf = c.vx * dirx + c.vy * diry;
+      var thrust = 0;
+      if (inp.gas) { var f = clamp(vf / def.top, 0, 1.2); thrust = def.acc * (1 - f * f) * (f > 1 ? -1 : 1); c.gasT += dt; }
+      if (inp.brake) thrust += vf > 0.8 ? -P.brake : -def.acc * 0.6;
+      c.vx += dirx * thrust * dt; c.vy += diry * thrust * dt;
+      if (vf < -P.reverseTop) { var sc = -P.reverseTop / vf; c.vx *= sc; c.vy *= sc; }
     }
     if (c.rel > 0) c.rel = Math.max(0, c.rel - dt);
+    speed = Math.hypot(c.vx, c.vy);
+    c.slip = speed > 3 && (c.vx * Math.cos(c.a) + c.vy * Math.sin(c.a)) > 0 ? angDiff(c.a, Math.atan2(c.vy, c.vx)) : 0;
 
-    // 속도 방향이 차 방향을 따라감 (접지)
-    var trac = c.drifting ? P.driftTrac / def.drift : def.grip - (def.grip - P.driftTrac) * (c.rel / P.recover) * 0.8;
-    if (speed > 0.4) {
-      var va = Math.atan2(c.vy, c.vx), target = vf >= -0.3 ? c.a : c.a + Math.PI;
-      var d = angDiff(target, va), k = 1 - Math.exp(-trac * dt);
-      // 미끄럼 각 상한
-      var nd = d * (1 - k), lim = P.maxSlipDeg * DEG;
-      if (nd > lim) nd = lim; else if (nd < -lim) nd = -lim;
-      va = target - nd;
-      var sl = Math.sin(nd);
-      speed *= 1 - P.slipScrub * sl * sl * dt * (c.drifting ? 0.55 : 1);
-      c.vx = Math.cos(va) * speed; c.vy = Math.sin(va) * speed;
+    // 순간 부스트: 드리프트 뗀 뒤 kickWin 안에 가속 키를 (다시) 누름
+    if (c.kickT > 0) {
+      c.kickT -= dt;
+      if (gasEdge && running) {
+        c.kickT = 0; st.kicks++;
+        if (c.boostKind !== 'item' || c.boostT <= 0) { c.boostT = Math.max(c.boostT, B.kickSec); c.boostKind = 'kick'; }
+        ev(st, 'boost', { kick: true });
+        if (st.firstKickT < 0) st.firstKickT = st.t;
+        if (st.tut === 'kick') st.tut = 'done';
+      }
     }
-    c.slip = speed > 3 && vf > 0 ? angDiff(c.a, Math.atan2(c.vy, c.vx)) : 0;
-
-    // 가속·감속·부스터
-    var boosting = c.boostT > 0;
-    var top = def.top * (boosting ? B.topK * (0.9 + 0.1 * def.boost) : 1);
-    var thrust = 0;
-    if (inp.gas) { var f = clamp(vf / top, 0, 1.2); thrust = def.acc * (1 - f * f) * (f > 1 ? -1 : 1); c.gasT += dt; }
-    if (boosting) { thrust += B.acc * def.boost * (vf < top ? 1 : 0); c.boostT -= dt; if (c.boostT <= 0) ev(st, 'boostEnd'); }
-    if (inp.brake) thrust += vf > 0.8 ? -P.brake : -def.acc * 0.6;
-    if (c.drifting) thrust -= P.driftBrake;
-    c.vx += dirx * thrust * dt; c.vy += diry * thrust * dt;
-    if (vf < -P.reverseTop) { var sc = -P.reverseTop / vf; c.vx *= sc; c.vy *= sc; }
+    // 부스터 쓰기 (누를 때 한 번, 저장된 것 1개)
+    var boostEdge = !!inp.boost && !c._boostHeld; c._boostHeld = !!inp.boost;
+    if (boostEdge && c.stock > 0 && running && !(c.boostKind === 'item' && c.boostT > 0.3)) {
+      c.stock--; c.boostT = B.sec; c.boostKind = 'item'; st.boosts++; ev(st, 'boost', { item: true, left: c.stock });
+      if (st.firstBoostT < 0) st.firstBoostT = st.t;
+      if (st.tut === 'boost') st.tut = 'kick';
+    }
+    // 부스트 힘 (진행 방향)
+    if (c.boostT > 0) {
+      var item = c.boostKind === 'item', bTop = def.top * (item ? B.topK * (0.9 + 0.1 * def.boost) : B.kickTopK);
+      var bAcc = (item ? B.acc * def.boost : B.kickAcc);
+      if (speed < bTop && speed > 0.5) { var ns0 = Math.min(bTop, speed + bAcc * dt); c.vx *= ns0 / speed; c.vy *= ns0 / speed; }
+      c.boostT -= dt; if (c.boostT <= 0) { c.boostT = 0; ev(st, 'boostEnd'); }
+    }
     // 굴림 저항 + 공기
     var sp2 = Math.hypot(c.vx, c.vy);
     if (sp2 > 0) {
-      var loss = (P.roll + P.drag * sp2 * 0.12) * dt * (inp.gas || boosting ? 0.35 : 1);
-      var ns = Math.max(0, sp2 - loss); c.vx *= ns / sp2; c.vy *= ns / sp2;
+      var loss = (P.roll + P.drag * sp2 * 0.12) * dt * (inp.gas || c.boostT > 0 ? 0.35 : 1);
+      var over = sp2 > def.top * 1.02 && c.boostT <= 0 ? (sp2 - def.top) * 1.5 * dt : 0;   // 부스트 끝나면 최고 속도로 천천히 돌아옴
+      var ns = Math.max(0, sp2 - loss - over); c.vx *= ns / sp2; c.vy *= ns / sp2;
     }
-    // 부스터 켜기 (누를 때 한 번)
-    if (inp.boost && !c._boostHeld && c.gauge >= B.cell - 0.01 && c.boostT <= 0.2 && st.phase === 'run') {
-      c.gauge -= B.cell; c.boostT = B.sec; st.boosts++; ev(st, 'boost');
-      if (st.firstBoostT < 0) st.firstBoostT = st.t;
-      if (st.tut === 'boost') st.tut = 'done';
-    }
-    c._boostHeld = !!inp.boost;
 
     c.x += c.vx * dt; c.y += c.vy * dt;
     c.speed = Math.hypot(c.vx, c.vy);
 
-    // 벽 (코스 가장자리)
+    // 벽: 튕겨 나옴 · 바깥 방향 속도만 반사(+일부 잃음) · 차 머리를 코스 쪽으로
     var nr = T.nearest(c.x, c.y, c.idx);
     c.idx = nr.i;
     var limW = nr.w / 2 - P.carHalfW;
@@ -155,16 +193,14 @@
         if (vn > 1.5 && c.wallT <= 0) { ev(st, 'wall', { v: vn, x: c.x + nr.nx * sg * 1.1, y: c.y + nr.ny * sg * 1.1 }); st.wallHits++; c.wallT = 0.25; }
         if (c.drifting && vn > D.failImpact) failDrift(st, c);
       }
-      // 차 머리를 코스 쪽으로 (끼임 방지)
       var hd = angDiff(nr.a, c.a);
-      if (Math.abs(hd) > 0.35 && Math.abs(hd) < 2.6) c.a += hd * 0.04;
+      if (Math.abs(hd) > 0.3 && Math.abs(hd) < 2.6) c.a += hd * 0.06;
       c.speed = Math.hypot(c.vx, c.vy);
     }
     if (c.wallT > 0) c.wallT -= dt;
 
     // 진행 (바퀴)
     var sNow = nr.s, L = T.L, ds = sNow - c.prevS;
-    // 체크포인트 (앞으로 지날 때만, 순서대로)
     if (c.cp < st.cps.length && ds > 0 && ds < L / 2 && c.prevS < st.cps[c.cp] && sNow >= st.cps[c.cp]) { c.cp++; ev(st, 'cp', { n: c.cp }); }
     if (ds < -L / 2 && c.cp >= st.cps.length) { c.lap++; c.cp = 0; lapCross(st, c); }
     c.prevS = sNow; c.s = sNow;
@@ -178,22 +214,41 @@
     if (c.speed > 6) c.gasT = 0;
     if (c.stuck > P.stuckSec || inp.reset) resetCar(st, c, nr);
 
-    // 드리프트 점수·게이지
+    // 드리프트 점수 · 게이지 (드리프트 중에만 참)
     var sd = Math.abs(c.slip) / DEG;
-    if ((c.drifting || c.pts > 0 || sd > 18) && sd > D.scoreDeg && c.speed > 12) {
-      var kmh = c.speed * 3.6;
-      c.pts += kmh * Math.pow(sd / 30, 1.15) * D.scoreK * dt;
-      c.gauge = Math.min(100, c.gauge + (sd / 30) * D.gaugeK * def.boost * dt);
-      c.maxSlip = Math.max(c.maxSlip, sd);
-      c.comboT = D.comboSec;
-    } else if (!c.drifting && c.pts > 0) {
-      endDrift(st, c, false);
+    if (c.drifting && c.speed > 8) {
+      if (sd > D.scoreDeg) {
+        var kmh = c.speed * 3.6;
+        c.pts += kmh * Math.pow(sd / 30, 1.15) * D.scoreK * dt;
+        c.maxSlip = Math.max(c.maxSlip, sd);
+      }
+      addGauge(st, c, D.gaugeK * def.boost * clamp(c.speed / 35, 0.3, 1.2) * (0.6 + 0.4 * Math.min(1, sd / 30)) * dt);
+      c.comboT = D.comboSec; st.driftTime += dt;
     }
-    if (!c.drifting && c.pts <= 0 && c.comboT > 0) { c.comboT -= dt; if (c.comboT <= 0 && c.combo > 0) { ev(st, 'chainBreak', { combo: c.combo, mult: c.mult }); st.chainBreaks++; c.combo = 0; c.mult = 1; } }
+    if (!c.drifting && c.comboT > 0) { c.comboT -= dt; if (c.comboT <= 0 && c.combo > 0) { ev(st, 'chainBreak', { combo: c.combo, mult: c.mult }); st.chainBreaks++; c.combo = 0; c.mult = 1; } }
     if (c.failFlash > 0) c.failFlash -= dt;
   }
+  /** 게이지 채우기 → 100 이면 부스터 1개 저장 (최대 2개, 꽉 차면 게이지는 100 에서 멈춤) */
+  function addGauge(st, c, v) {
+    c.gauge += v;
+    while (c.gauge >= B.full) {
+      if (c.stock >= B.stockMax) { c.gauge = B.full; break; }
+      c.gauge -= B.full; c.stock++; ev(st, 'stock', { n: c.stock }); st.stockT.push(+st.t.toFixed(2)); st.driftTimeAtStock.push(+st.driftTime.toFixed(2));
+      if (st.gaugeFullT < 0) st.gaugeFullT = st.t;
+      if (st.tut === 'drifting' || st.tut === 'gauge') st.tut = 'boost';
+    }
+  }
+  /** 드리프트 키를 뗌 (또는 느려짐): 점수 쌓기 + 차체 펴기 + 순간 부스트 창 열기 */
+  function endDriftMove(st, c) {
+    c.drifting = false; c.rel = P.recover; c.snap = 0;
+    if (c.driftT >= 0.2) {
+      addGauge(st, c, D.gaugeTap);
+      if (st.phase === 'run') { c.kickT = P.kickWin; st.kickChances++; }
+    }
+    endDrift(st, c, false);
+  }
   function endDrift(st, c, failed) {
-    if (c.pts < 30) { c.pts = 0; return; }
+    if (c.pts < 20) { c.pts = 0; if (st.firstDriftT < 0 && c.driftT >= 0.3) c.pts = 20; else return; }
     var mult = Math.min(D.multMax, 1 + c.combo);
     var bank = Math.round(c.pts * mult);
     st.score += bank; st.drifts++;
@@ -206,28 +261,22 @@
     var grade = null; for (var g = 0; g < D.grades.length; g++) if (bank >= D.grades[g][0]) grade = D.grades[g][1];
     if (st.firstDriftT < 0) {
       st.firstDriftT = st.t;
-      // 첫 드리프트 = 부스터 한 칸 보장 → 바로 「쾅」
-      if (c.gauge < B.firstFill) c.gauge = B.firstFill;
+      // 첫 드리프트 = 부스터 1개 보장 → 바로 써 보게 (튜토리얼: 드리프트 → 게이지 → 부스터)
+      if (B.firstGive && c.stock < 1) { c.stock = 1; c.gauge = 0; ev(st, 'stock', { n: 1, first: true }); if (st.gaugeFullT < 0) st.gaugeFullT = st.t; }
       if (st.tut) st.tut = 'boost';
     }
     ev(st, 'driftEnd', { pts: bank, raw: Math.round(c.pts), mult: mult, combo: c.combo, grade: grade, slip: c.maxSlip });
     c.pts = 0; c.maxSlip = 0;
-    // 미니 터보 자동 (게이지 1칸 이상)
-    if (B.auto && c.gauge >= B.cell - 0.01 && c.boostT <= 0.2 && st.phase === 'run') {
-      c.gauge -= B.cell; c.boostT = B.miniSec; st.boosts++; st.minis++; ev(st, 'boost', { mini: true });
-      if (st.firstBoostT < 0) st.firstBoostT = st.t;
-      if (st.tut === 'boost') st.tut = 'done';
-    }
   }
   function failDrift(st, c) {
     // 처음 하는 사람의 첫 드리프트는 벽에 닿아도 인정 (첫 미니 터보를 꼭 보게)
-    if (st.first && st.firstDriftT < 0 && c.pts > 0) { c.drifting = false; c.rel = P.recover; endDrift(st, c, false); return; }
+    if (st.first && st.firstDriftT < 0 && c.pts > 0) { endDriftMove(st, c); return; }
     if (c.pts > 0) ev(st, 'driftFail', { pts: Math.round(c.pts), mult: c.mult });
-    c.pts = 0; c.combo = 0; c.comboT = 0; c.mult = 1; c.drifting = false; c.rel = P.recover; st.fails++; c.failFlash = 0.6;
+    c.pts = 0; c.combo = 0; c.comboT = 0; c.mult = 1; c.drifting = false; c.rel = P.recover; c.snap = 0; st.fails++; c.failFlash = 0.6;
   }
   function resetCar(st, c, nr) {
     var p = st.T.at(nr.s + 4);
-    c.x = p.x; c.y = p.y; c.a = p.a; c.vx = Math.cos(p.a) * 10; c.vy = Math.sin(p.a) * 10; c.stuck = 0; c.wrong = 0; c.drifting = false; c.pts = 0; c.idx = p.i; c.gasT = 0;
+    c.x = p.x; c.y = p.y; c.a = p.a; c.vx = Math.cos(p.a) * 10; c.vy = Math.sin(p.a) * 10; c.stuck = 0; c.wrong = 0; c.drifting = false; c.pts = 0; c.snap = 0; c.kickT = 0; c.idx = p.i; c.gasT = 0;
     c.reset++; ev(st, 'reset');
   }
   function lapCross(st, c) {
@@ -241,7 +290,7 @@
   function finish(st) {
     if (st.over) return;
     st.over = true; st.phase = 'done'; st.finishT = st.t;
-    if (st.me.drifting || st.me.pts > 0) { st.me.drifting = false; endDrift(st, st.me, false); }
+    if (st.me.drifting || st.me.pts > 0) { st.me.drifting = false; st.me.kickT = 0; endDrift(st, st.me, false); }
     if (st.mode === 'race') {
       // 못 들어온 AI 는 지금 빠르기로 남은 거리 계산
       var L = st.T.L, need = st.laps * L;

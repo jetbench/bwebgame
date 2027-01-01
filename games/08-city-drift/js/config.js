@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.1',
+    version: 'v0.2',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 
@@ -18,49 +18,56 @@
     countdown: 3,
     dt: 1 / 120,             // 고정 계산 간격 (벽 뚫림 없음: 60m/s × 1/120 = 0.5m)
 
-    // ───── 차 물리 (아케이드 드리프트: 속도 방향이 차 방향을 따라가는 빠르기 = 접지) ─────
+    // ───── 차 물리 (v0.2 클래식 카트 손맛: 즉시·가볍게 · 낮은 속도에서도 잘 돎 · 미끄럼 관성 짧음) ─────
     phys: {
-      yaw: 2.35,             // 최대 회전 속도 (rad/s, 중간 속도)
-      yawLow: 9,             // 이 속도(m/s)까지 회전 속도가 0 → 최대로
-      yawFall: 55,           // 빠를수록 회전이 둔해짐 (1 / (1 + v / yawFall))
-      steerIn: 7.5,          // 방향 입력 따라가는 빠르기
+      yaw: 2.75,             // 최대 회전 속도 (rad/s)
+      yawLow: 2.5,           // 이 속도(m/s)만 넘어도 회전 속도 최대 → 느릴 때도 잘 돎
+      yawFall: 60,           // 빠를수록 조금 둔해짐 (1 / (1 + v / yawFall))
+      gripLat: 30,           // 그립 주행 가로 가속 한계(m/s²) → 빠른 급코너는 드리프트가 더 빠름
+      steerIn: 24,           // 방향 입력 따라가는 빠르기 (≈0.04초 — 누르는 즉시 꺾임)
       brake: 28, reverseTop: 9, drag: 0.08, roll: 1.2,
-      driftYaw: 1.5,         // 드리프트 중 회전 배율 (뒤가 미끄러짐)
-      driftTrac: 1.9,        // 드리프트 중 접지 (낮을수록 미끄러짐)
-      driftKick: 0.16,       // 드리프트 시작 순간 차 뒤를 차 내는 각도
-      driftMinSpeed: 13,     // 이 속도 아래에선 드리프트 안 됨
-      driftBrake: 3.5,       // 드리프트 키 = 살짝 감속
-      driftEndDeg: 7,        // 미끄럼 각이 이 아래로 줄면 드리프트 끝
-      maxSlipDeg: 62,        // 미끄럼 각 상한 (스핀 없음 — 초보도 안 돎)
-      assistDeg: 48,         // 이 각을 넘으면 회전을 자동으로 덜어 줌 (드리프트 도우미)
-      slipScrub: 0.55,       // 미끄러질수록 속도 손실 (sin² × 이 값 / 초)
-      recover: 0.35,         // 드리프트 키를 떼면 접지가 돌아오는 시간
+      // 드리프트: 방향 + Shift → 차체가 휙 돌며(snap) 미끄러짐. 좌우로 각 조절. 떼면 바로 펴짐.
+      driftMinSpeed: 9,      // 이 속도 아래에선 드리프트 안 됨
+      driftSnap: 0.42,       // 누르는 순간 차체가 도는 각 (rad ≈ 24°)
+      snapSec: 0.07,         //   그 회전에 걸리는 시간
+      driftTurn: 1.15,       // 드리프트 중 진행 방향이 도는 빠르기 (rad/s)
+      driftSteerK: 0.7,      //   안쪽으로 꺾으면 ×(1+이 값) 더 돌고, 바깥(카운터)이면 ×(1−이 값)
+      driftAngle: 26,        // 드리프트 차체 각 (°) 기본
+      driftAngleSteer: 14,   //   좌우 입력으로 ± 이만큼 (12°~40°)
+      driftAngK: 11,         // 차체 각이 목표 각을 따라가는 빠르기
+      driftBrake: 2.2,       // 드리프트 = 살짝 감속 (m/s²)
+      straightK: 30,         // 키를 떼면 차체가 진행 방향으로 펴지는 빠르기 (≈0.1초)
+      recover: 0.12,         // 떼고 나서 펴지는 시간
+      kickWin: 0.3,          // 드리프트를 떼고 이 시간 안에 가속 키를 다시 누르면 순간 부스트
+      maxSlipDeg: 45,        // HUD 각도 막대 최대
       carHalfW: 1.05, carR: 1.9,
-      wallBounce: 0.25, wallLoss: 0.018, wallLossMax: 0.32,
+      wallBounce: 0.5, wallLoss: 0.011, wallLossMax: 0.22,   // 벽: 튕겨 나오고 속도는 일부만 잃음 (최대 22%)
       stuckSec: 2.6          // 느리고 거꾸로 서 있으면 이 시간 뒤 코스 위로 되돌림
     },
 
-    // ───── 드리프트 점수·부스터 ─────
+    // ───── 드리프트 점수·게이지·부스터 ─────
     drift: {
-      scoreDeg: 10,          // 이 각 넘게 미끄러져야 점수
+      scoreDeg: 8,           // 이 각 넘게 미끄러져야 점수
       scoreK: 2.2,           // 점수/초 = km/h × (각/30°)^1.15 × 이 값
-      gaugeK: 24,            // 부스터 게이지/초 = (각/30°) × 이 값 (최대 100, 칸 = 33.4)
+      gaugeK: 30,            // 게이지/초 (드리프트 중) = 이 값 × 속도 배율(속도/35, 0.3~1.2) × 각 배율(0.6~1)
+      gaugeTap: 3,           // 0.2초 넘은 드리프트가 끝날 때마다 덤 (짧은 드리프트도 조금씩 참)
       comboSec: 1.2,         // 체인: 드리프트가 끝나고 1.2초 안에 다음 드리프트 → 배수 유지·+1 (못 들어가면 끊김)
       multMax: 5,            // 배수 = 1 + 체인 수 (×1 ~ ×5)
       sparkCols: ['#4FC3F7', '#4FC3F7', '#FF9800', '#FF9800', '#FF4FA3'],   // 배수별 스파크 색 (×1~2 · ×3~4 · ×5)
-      failImpact: 10,         // 드리프트 중 이 세기 넘게 벽에 박으면 그 드리프트 점수는 사라짐
+      failImpact: 12,        // 드리프트 중 이 세기 넘게 벽에 박으면 그 드리프트 점수는 사라짐
       grades: [[400, '좋아!'], [1200, '멋져!'], [2500, '대박!'], [4500, '전설!']]
     },
-    boost: { cell: 33.4, sec: 1.55, acc: 14, topK: 1.22, firstFill: 34, auto: true, miniSec: 1.1 },   // auto: 드리프트가 끝날 때 게이지 1칸 이상이면 미니 터보 자동 (한 칸 씀)
+    // 게이지 100 = 부스터 1개 저장 (최대 2개). Ctrl·X 로 씀. 순간 부스트 = 드리프트 뗀 뒤 0.3초 안 가속 키 톡.
+    boost: { full: 100, stockMax: 2, sec: 1.6, acc: 16, topK: 1.25, kickSec: 0.5, kickAcc: 22, kickTopK: 1.12, firstGive: true },
 
-    // ───── 한 손 조작 (터치: 화면 아무 곳 좌우 끌기) ─────
-    touch: { full: 90, driftAt: 0.7, driftHold: 0.15, driftEnd: 0.3, brakeDy: 46 },   // full = 이만큼(px) 끌면 최대 조향, 70% 이상 0.15초 = 자동 드리프트, 30% 아래로 돌아오면 끝, 아래로 46px = 브레이크
+    // ───── 터치: 끌기 조향 + 드리프트·부스터 단추 (키보드와 같은 흐름) ─────
+    touch: { full: 80, brakeDy: 46, btn: 88, btnS: 66 },   // 빈 곳 좌우 끌기 = 조향 (full px 면 최대), 아래로 46px = 브레이크 · 오른쪽 아래 드리프트 단추(btn) · 그 위 부스터 단추(btnS)
 
     // ───── AI ─────
     ai: {
-      latAcc: [31, 37],  // 코너 한계 가로 가속 (낮음~높음)
-      top: [50, 55],
-      acc: 11, brake: 24,
+      latAcc: [64, 78],  // 코너 한계 가로 가속 (낮음~높음) — v0.2 카트 손맛(드리프트·순간 부스트)에 맞춰 올림
+      top: [54, 59],
+      acc: 17, brake: 24,
       rubberGap: 80, rubberK: 0.05,    // 나와 80m 넘게 벌어지면 속도 ±5% (눈에 띄지 않게)
       names: ['토끼 R', '밤까치', '고래 Z', '도토리', '민트 X'],
       colors: ['#FF5A4E', '#3D8BFF', '#FFC531', '#B46BFF', '#27D3C3']
@@ -71,7 +78,7 @@
       height: 10.5, back: 13.5, pitchDeg: 31, look: 6,
       fovK: 0.82,            // 초점 = min(화면 높이, 화면 폭 × 1.15) × 이 값
       speedFov: 0.07,        // 빠를수록 넓게 (+7%, 속도감)
-      boostFov: 0.06, boostBack: 1.6,
+      boostFov: 0.13, boostBack: 3.2, kickFov: 0.07,
       far: 330, near: 0.6,
       follow: 7.5, yawFollow: 6.0
     },
@@ -80,10 +87,10 @@
     coins: { race: [120, 80, 55, 35, 20], ta: { gold: 90, silver: 55, bronze: 30, none: 10 }, drift: { gold: 90, silver: 55, bronze: 30, none: 10 } },   // 끝까지 달리면 꼴찌도 조금 (2027-01-01 18시 회의)
     unlock: { tokyo: 'seoul', newyork: 'tokyo' },   // 앞 도시에서 동메달(레이스 3등 안 · 타임어택 · 드리프트 아무거나) → 다음 도시
     cars: [
-      { id: 'kart', name: '버기 카트', en: 'Buggi Kart', price: 0, top: 49, acc: 16.5, grip: 9.0, drift: 1.0, boost: 1.0, shape: 'kart', desc: '가볍고 착한 첫 차. 드리프트 입문용.' },
-      { id: 'mogwa', name: '모과 GT', en: 'Mogwa GT', price: 350, top: 54.5, acc: 17.5, grip: 8.6, drift: 0.95, boost: 1.0, shape: 'gt', desc: '길고 낮은 그랜드 투어러. 직선이 빠름.' },
-      { id: 'surf', name: '서프 드리프터', en: 'Surf Drifter', price: 600, top: 51, acc: 17, grip: 8.0, drift: 1.22, boost: 1.12, shape: 'wagon', desc: '뒤가 잘 미끄러지는 왜건. 게이지가 빨리 참.' },
-      { id: 'rocket', name: '네온 로켓', en: 'Neon Rocket', price: 1000, top: 54, acc: 19, grip: 9.4, drift: 1.08, boost: 1.35, shape: 'rocket', desc: '부스터가 가장 센 쐐기 차.' }
+      { id: 'kart', name: '버기 카트', en: 'Buggi Kart', price: 0, top: 49, acc: 16.5, grip: 15, drift: 1.0, boost: 1.0, shape: 'kart', desc: '가볍고 착한 첫 차. 드리프트 입문용.' },
+      { id: 'mogwa', name: '모과 GT', en: 'Mogwa GT', price: 350, top: 54.5, acc: 17.5, grip: 14, drift: 0.95, boost: 1.0, shape: 'gt', desc: '길고 낮은 그랜드 투어러. 직선이 빠름.' },
+      { id: 'surf', name: '서프 드리프터', en: 'Surf Drifter', price: 600, top: 51, acc: 17, grip: 13, drift: 1.22, boost: 1.12, shape: 'wagon', desc: '뒤가 잘 미끄러지는 왜건. 게이지가 빨리 참.' },
+      { id: 'rocket', name: '네온 로켓', en: 'Neon Rocket', price: 1000, top: 54, acc: 19, grip: 15.5, drift: 1.08, boost: 1.35, shape: 'rocket', desc: '부스터가 가장 센 쐐기 차.' }
     ],
     paints: ['#00C46A', '#FF5A4E', '#3D8BFF', '#FFD23F', '#F4F1EA', '#2B2F3A', '#FF7AC8', '#8C5BFF'],
 

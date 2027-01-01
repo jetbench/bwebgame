@@ -35,7 +35,16 @@
       var windF = ac.createBiquadFilter(); windF.type = 'lowpass'; windF.frequency.value = 500;
       var windG = ac.createGain(); windG.gain.value = 0;
       wn.connect(windF); windF.connect(windG); windG.connect(out); wn.start();
-      loop = { windF: windF, windG: windG, ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
+      // 부스터 분사음: 띠 잡음 + 낮은 톱니 웅 (부스터 중에만)
+      var bn = ac.createBufferSource(); bn.buffer = buf; bn.loop = true; bn.playbackRate.value = 1.3;
+      var boostF = ac.createBiquadFilter(); boostF.type = 'bandpass'; boostF.frequency.value = 1400; boostF.Q.value = 1.2;
+      var boostG = ac.createGain(); boostG.gain.value = 0;
+      bn.connect(boostF); boostF.connect(boostG); boostG.connect(out); bn.start();
+      var bo = ac.createOscillator(); bo.type = 'sawtooth'; bo.frequency.value = 70;
+      var boF = ac.createBiquadFilter(); boF.type = 'lowpass'; boF.frequency.value = 400;
+      var boG = ac.createGain(); boG.gain.value = 0;
+      bo.connect(boF); boF.connect(boG); boG.connect(out); bo.start();
+      loop = { boostF: boostF, boostG: boostG, bo: bo, boG: boG, windF: windF, windG: windG, ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
     } catch (e) { loop = null; }
     return loop;
   }
@@ -64,6 +73,9 @@
       set(L.rainG.gain, o.rain ? 0.05 : 0, 0.3);
       var wk = Math.min(1, o.spd / 50);   // 바람 소리: 빠를수록·부스터
       set(L.windG.gain, wk * wk * 0.12 + (o.boost ? 0.06 : 0), 0.15); set(L.windF.frequency, 300 + wk * 900 + (o.boost ? 600 : 0), 0.15);
+      var bk = o.boost ? (o.boostKind === 'kick' ? 0.55 : 1) : 0;
+      set(L.boostG.gain, bk * 0.09, bk ? 0.02 : 0.12); set(L.boostF.frequency, 1100 + wk * 1400, 0.1);
+      set(L.boG.gain, bk * 0.05, bk ? 0.02 : 0.15); set(L.bo.frequency, 60 + wk * 50, 0.1);
     },
     silence: function () { if (loop) set(loop.out.gain, 0, 0.03); },
     count: p(function (tone) { tone('square', 660, 660, 0.14, 0.08); }),
@@ -74,8 +86,12 @@
     /** 체인 끊김: 유리 깨지듯 짧게 내려감 */
     broke: p(function (tone, noise) { noise(0.12, 0.12, 4200, 3); tone('triangle', 880, 440, 0.18, 0.06); tone('triangle', 660, 330, 0.18, 0.04, 0.05); }),
     fail: p(function (tone, noise) { noise(0.25, 0.2, 500, 0.8); tone('square', 200, 120, 0.2, 0.05); }),
-    /** 부스터 「쾅」: 낮은 쿵 + 바람 휘익 */
+    /** 부스터 「쾅」: 낮은 쿵 + 바람 휘익 (이어서 분사음 루프) */
     boost: p(function (tone, noise) { tone('sine', 110, 45, 0.35, 0.28); noise(0.7, 0.22, 900, 0.6); noise(0.5, 0.12, 3000, 1.2, 0.05); }),
+    /** 순간 부스트: 짧게 위로 휙 + 밝은 딩 */
+    kick: p(function (tone, noise) { noise(0.28, 0.16, 2200, 1.4); tone('sawtooth', 220, 660, 0.16, 0.07); tone('triangle', 1318.5, 1760, 0.14, 0.06, 0.04); }),
+    /** 부스터 저장 (게이지 가득) */
+    stock: p(function (tone) { tone('triangle', 987.77, 987.77, 0.08, 0.07); tone('triangle', 1479.98, 1479.98, 0.16, 0.07, 0.07); }),
     wall: p(function (tone, noise, v) { var k = Math.min(1, (v || 3) / 14); noise(0.18, 0.12 + k * 0.25, 350, 0.9); tone('square', 120, 60, 0.12, 0.04 + k * 0.05); }),
     bump: p(function (tone, noise) { noise(0.1, 0.18, 700, 1.2); tone('triangle', 240, 160, 0.08, 0.06); }),
     lap: p(function (tone) { [659.25, 880].forEach(function (f, i) { tone('triangle', f, f, 0.18, 0.08, i * 0.09); }); }),
