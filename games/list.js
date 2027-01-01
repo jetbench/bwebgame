@@ -110,5 +110,19 @@ window.BUGGI_GAMES = [
     preview: 'city-drift',
     thumb: 'games/08-city-drift/assets/thumb.svg',
     daily: '오늘의 도시'
+  },
+  {
+    no: 9,
+    status: 'live',
+    title: '버기 매일 영어',
+    titleEn: 'Buggi Daily English',
+    desc: '매일 일상회화 한 상황(카페·길 묻기·전화·여행…)! 버기가 먼저 말하면 원어민 발음을 듣고(천천히·단어만도) 영어로 대답해요. 마이크가 단어마다 초록·빨강으로 채점, 80% 넘으면 통과. 세 마디 다 하면 출석 도장과 상황 카드(126장). 연속 출석 불꽃·7/30/100일 배지·틀린 문장 복습.',
+    tags: ['일상 영어회화', '따라 말하기', '출석부', '상황 카드'],
+    version: 'v0.1',
+    playtime: '하루 1~3분',
+    href: 'games/09-daily-english/index.html',
+    preview: 'daily-english',
+    thumb: 'games/09-daily-english/assets/thumb.svg',
+    daily: '오늘의 상황'
   }
 ];

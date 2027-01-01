@@ -21,6 +21,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.3 | `games/06-buggi-quest/index.html` |
 | 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.2 | `games/07-buggi-chalk/index.html` |
 | 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.2 | `games/08-city-drift/index.html` |
+| 09 | 버기 매일 영어 (Buggi Daily English) v0.1 | `games/09-daily-english/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -64,6 +65,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작(v0.2)**: PC = 방향키/WASD, **Shift 드리프트**, **Ctrl 또는 X 부스터**, 드리프트 뗀 순간 ↑ 다시 톡 = 순간 부스트, R 코스 복귀, Esc 일시정지, M 소리. 터치 = 자동 가속, 좌우로 끌기 = 조향, 아래로 쓸기 = 브레이크, 오른쪽 아래 [드리프트](꾹)·[부스터](톡), [드리프트] 떼고 한 번 더 톡 = 순간 부스트.
 - 설계: `docs/GDD.md` 8번, 봇: `node games/08-city-drift/tools/bot-sim.js --runs 20 --json docs/bot/city-drift-bot.json`, 실제 화면 확인: `node games/08-city-drift/tools/play-check.js --json docs/bot/city-drift-play.json`(스샷 `docs/city-drift-shots/`).
+
+## 09 · 버기 매일 영어
+매일 일상회화 한 상황(인사·카페·식당·길 묻기·쇼핑·전화·약속·회사·학교·여행·호텔·병원·감정·집 14분류, 장면 126개)을 버기와 대화로 연습하는 학습 게임. 버기가 먼저 영어로 말하면(읽어 주기) 내 대사를 원어민 발음(보통·천천히·단어 하나)으로 듣고 마이크로 따라 말한다. 브라우저 음성 인식(en-US)으로 단어마다 초록·빨강 채점, 80% 넘으면 통과(별 1~3), 재도전 무제한. 세 마디를 모두 통과하면 그날 출석 도장(소급 없음) + 상황 카드. 달력·연속/최장/총 출석·7/30/100일 배지·틀린 문장 복습. 인식이 안 되는 브라우저·마이크 거부 때는 「스스로 체크」로도 출석.
+
+- **조작**: 🔊 듣기 / 🐢 천천히 / 단어 톡 = 그 단어만, 버기 말풍선 🔊 = 상대 대사 다시, 🎤 따라 말하기(누를 때만 마이크 권한). PC: L 듣기, S 천천히, B 버기 대사, Space·R 말하기, Enter 다음, Esc 뒤로, M 소리.
+- 설계: `docs/GDD.md` 9번, 상황 은행 `games/09-daily-english/js/scenes.js`(끝에만 붙이기), 단위 테스트 `node games/09-daily-english/tools/unit-test.js`(은행·결정성·채점·출석 63항목), 화면 확인 `node games/09-daily-english/tools/play-check.js`(인식·읽어 주기 목, 스샷 `docs/daily-english-shots/`).
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

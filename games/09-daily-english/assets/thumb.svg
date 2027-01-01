@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+<!-- 9번 버기 매일 영어 허브 카드: 크림 바탕 · 영어 문장 말풍선(초록 단어 · 빨강 단어) · 소리 물결 · 마이크 · 출석 달력 도장 · 버기(assets/buggi.svg 그대로, 새 포즈 없음) (외곽선 #10151C 2px) -->
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#EADFC4"/></pattern></defs>
+<rect width="320" height="200" fill="#FFF6E5"/>
+<rect width="320" height="200" fill="url(#dots)"/>
+<!-- 말풍선 -->
+<path d="M104 18 H304 a12 12 0 0 1 12 12 V92 a12 12 0 0 1 -12 12 H136 L112 122 L118 104 H104 a12 12 0 0 1 -12 -12 V30 a12 12 0 0 1 12 -12 Z" fill="#FFFFFF" stroke="#10151C" stroke-width="2" stroke-linejoin="round"/>
+<rect x="106" y="32" width="58" height="26" rx="7" fill="#D9FBE9"/>
+<rect x="170" y="32" width="96" height="26" rx="7" fill="#D9FBE9"/>
+<text x="112" y="52" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="800" fill="#007A43">Good</text>
+<text x="176" y="52" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="800" fill="#007A43">morning!</text>
+<text x="108" y="86" font-family="system-ui, -apple-system, Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="15" font-weight="700" fill="#4A4E55">좋은 아침이에요!</text>
+<text x="262" y="88" font-family="system-ui, sans-serif" font-size="18" font-weight="900" fill="#00C96D">100%</text>
+<!-- 소리 물결 -->
+<path d="M282 40 q6 7 0 14 M290 34 q11 13 0 26" fill="none" stroke="#3D7FC2" stroke-width="3" stroke-linecap="round"/>
+<!-- 버기 (원본 그대로) -->
+<svg x="6" y="72" width="104" height="124" viewBox="-44 44 552 656"><g transform="translate(256 262) scale(1.75) translate(-281 -723)"><path d="M184 738c-40 34-70 56-70 104 0 46 34 92 66 110 30 12 130 18 180 8 36-10 59-50 58-98-1-40-20-62-44-88z" fill="#00e07a"/><path d="M417 850c3 54-20 100-57 110-30 6-74 6-110 4 80-8 140-50 167-114z" fill="#00bd7c"/><path d="M135 821a12 22 0 1 0 24 0a12 22 0 1 0 -24 0z" transform="rotate(22 147 821)" fill="#d3f3ff"/><path d="M228 609l22 32M346 615l-22 30" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#00e07a" stroke-width="12"/><path d="M183 723a98 98 0 1 0 196 0a98 98 0 1 0 -196 0z" fill="#00e07a"/><path d="M207 668a10 18 0 1 0 20 0a10 18 0 1 0 -20 0z" transform="rotate(25 217 668)" fill="#d3f3ff"/><path d="M187 741q40 38 80 53 56-2 104-18l-105 77z" fill="#fff200" stroke="#fff200" stroke-width="9" stroke-linejoin="round"/><path d="M371 776l-105 77-2-22q62-18 107-55z" fill="#e6d200"/><path d="M239.5 692a9.5 10.5 0 1 0 19 0a9.5 10.5 0 1 0 -19 0z" fill="#10151c"/><path d="M291.5 692a9.5 10.5 0 1 0 19 0a9.5 10.5 0 1 0 -19 0z" fill="#10151c"/><path d="M248 734q27 18 54 0" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#10151c" stroke-width="11"/></g></svg>
+<!-- 마이크 -->
+<g transform="translate(138 128)">
+<rect x="0" y="0" width="58" height="58" rx="16" fill="#F0443C" stroke="#10151C" stroke-width="2"/>
+<rect x="21" y="10" width="16" height="25" rx="8" fill="#FFFFFF" stroke="#10151C" stroke-width="2"/>
+<path d="M15 29 a14 14 0 0 0 28 0 M29 43 V49 M21 49 H37" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+</g>
+<!-- 출석 달력 -->
+<g transform="translate(210 118)">
+<rect x="0" y="0" width="102" height="74" rx="10" fill="#FFFFFF" stroke="#10151C" stroke-width="2"/>
+<path d="M0 10 a10 10 0 0 1 10 -10 H92 a10 10 0 0 1 10 10 V20 H0 Z" fill="#00E07A" stroke="#10151C" stroke-width="2"/>
+<g fill="#E8DFC9"><circle cx="15" cy="34" r="6"/><circle cx="33" cy="34" r="6"/><circle cx="51" cy="34" r="6"/><circle cx="69" cy="34" r="6"/><circle cx="87" cy="34" r="6"/><circle cx="15" cy="54" r="6"/><circle cx="33" cy="54" r="6"/><circle cx="51" cy="54" r="6"/><circle cx="69" cy="54" r="6"/><circle cx="87" cy="54" r="6"/></g>
+<g fill="#FFE1DF" stroke="#E0483E" stroke-width="2.4"><circle cx="15" cy="34" r="7"/><circle cx="33" cy="34" r="7"/><circle cx="51" cy="34" r="7"/><circle cx="69" cy="34" r="7"/><circle cx="87" cy="34" r="7"/><circle cx="15" cy="54" r="7"/></g>
+<g stroke="#E0483E" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 34 l3 3 l5 -6 M29 34 l3 3 l5 -6 M47 34 l3 3 l5 -6 M65 34 l3 3 l5 -6 M83 34 l3 3 l5 -6 M11 54 l3 3 l5 -6"/></g>
+<circle cx="33" cy="54" r="7" fill="#FFF200" stroke="#10151C" stroke-width="2"/>
+</g>
+<text x="212" y="112" font-family="system-ui, Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="13" font-weight="900" fill="#E0483E">연속 6일!</text>
+</svg>
