@@ -70,7 +70,9 @@
           try { fn.apply(null, a); } catch (e) { /* 무시 */ }
         };
       },
-      semi: function (f, n) { return f * Math.pow(2, n / 12); }
+      semi: function (f, n) { return f * Math.pow(2, n / 12); },
+      /** 같은 AudioContext 를 함께 쓰기 (6번 분위기 소리 등). 없으면 null. 새 컨텍스트를 따로 만들지 않게 */
+      context: function () { return ensure(); }
     };
   }
   root.BuggiAudio = { create: create, version: 1 };

@@ -647,7 +647,7 @@
       if (o.elite) kb *= 0.4;
       o.kx = (o.kx || 0) + kx / kl * kb * 12; o.ky = (o.ky || 0) + ky / kl * kb * 12;
     }
-    W.ev.push({ k: 'hit', x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big });
+    W.ev.push({ k: 'hit', id: o.id, x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big });
     if (opt.stun) o.stun = Math.max(o.stun, o.boss ? opt.stun * 0.4 : opt.stun);
     if (opt.slow) { o.slow = opt.slow; o.slowT = opt.slowDur; }
     if (!(o.subT > 0) && o.hp <= o.max * C.capture.at && canCap(W, o)) subdue(S, W, o);   // 정예·대장: 체력이 바닥나면 무력화 (격리 기회)
@@ -1597,6 +1597,6 @@
     perksOf: perksOf, rankOf: rankOf, entOf: entOf, canCap: canCap, capChance: capChance, startCapture: startCapture, contain: contain, escapeMob: escapeMob, subdue: subdue, giveDoc: giveDoc,
     equip: equip, bagFull: bagFull, bagMove: bagMove, equipTo: equipTo, unequipTo: unequipTo, swapRings: swapRings, stashPut: stashPut, stashTake: stashTake, stashMove: stashMove, dropItem: dropItem, sellBB: sellBB, buyBack: buyBack, salvageOf: salvageOf, bulk: bulk, sortBag: sortBag, toggleLock: toggleLock, upgradeGain: upgradeGain, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance, alertMax: alertMax, setAlert: setAlert, reroll: reroll,
     bestRegion: bestRegion, addExp: addExp, offline: offline,
-    newWorld: newWorld, step: step, hitMob: hitMob, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist
+    newWorld: newWorld, step: step, hitMob: hitMob, mobById: mobById, nearestMob: nearestMob, dailyInfo: dailyInfo, dailyScale: dailyScale, dist: dist
   };
 })(typeof window !== 'undefined' ? window : globalThis);

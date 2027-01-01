@@ -108,7 +108,7 @@
     if (!cam.init) { cam.x = tx; cam.y = ty; cam.init = true; }
     var k = 1 - Math.pow(0.0005, dt); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
     var sx = 0, sy = 0;
-    if (fx.shakeT > 0) { fx.shakeT -= dt; var e = Math.max(0, fx.shakeT / 0.12); sx = Math.sin(W.t * 90) * fx.shakeA * e; sy = Math.cos(W.t * 70) * fx.shakeA * e; if (fx.shakeT <= 0) fx.shakeA = 0; }
+    if (fx.shakeT > 0) { fx.shakeT -= dt; var e = Math.max(0, fx.shakeT / 0.12), rt = performance.now() / 1000; sx = Math.sin(rt * 90) * fx.shakeA * e; sy = Math.cos(rt * 70) * fx.shakeA * e; if (fx.shakeT <= 0) fx.shakeA = 0; }
     var pxk = dpr * sc, cx0 = Math.round(cam.x * pxk) / pxk, cy0 = Math.round(cam.y * pxk) / pxk;   // 기기 픽셀에 맞춰 반올림 (타일 경계 떨림 없음)
     ctx.save(); ctx.translate(-cx0 + sx, -cy0 + sy);
 
@@ -304,8 +304,12 @@
         for (var ei = 0; ei < sp.eyes.length; ei++) { var ex = sp.eyes[ei][0] * k3, ey = sp.eyes[ei][1] * k3 * sq; eyeList.push(o.x + wob + fs * (ex * cs2 - ey * sn2), o.y - bob + (ex * sn2 + ey * cs2), sp.eyes[ei][2] * k3, ec, wk); } }
       if (o.stun > 0) ctx.globalAlpha = 0.85;
       ctx.drawImage(sp.cv, -sp.ax, -sp.ay, sp.w, sp.h);
+      if (o.hitAt) {   // v0.5 맞은 순간: 몸 실루엣 그대로 흰빛 번쩍 (첫 프레임 진하게 → 60ms 안에 사라짐, 실제 시간)
+        var fk = performance.now() - o.hitAt;
+        if (fk < 60) { ctx.globalAlpha = fk < 17 ? 0.92 : 0.92 * (1 - (fk - 17) / 43); ctx.drawImage(whiteSil(o.type), -sp.ax, -sp.ay, sp.w, sp.h); }
+        else o.hitAt = 0;
+      }
       ctx.restore(); ctx.globalAlpha = 1;
-      if (o.flash > 0) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(o.x, o.y - d.r, d.r * 0.9, d.r * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
       if (o.st === 'wind' && wk > 0.35) { ctx.textAlign = 'center'; outText('!', o.x, headY - 6, 14 + wk * 6, '#FF6A4A', 3); ctx.textAlign = 'left'; }
       if (o.stun > 0) for (var s = 0; s < 3; s++) { var a = W.t * 4 + s * 2.1; A.el(ctx, o.x + Math.cos(a) * d.r * 0.7, o.y - d.r * 2 + Math.sin(a) * 3, 2.5, 2.5, '#FFE38A', 1); }
       if (o.slowT > 0) { ctx.strokeStyle = 'rgba(168,223,245,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(o.x, o.y, d.r, d.r * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); }
@@ -418,6 +422,13 @@
     for (var a = 0; a < 8; a++) g.drawImage(sp.cv, 8 + Math.cos(a / 8 * Math.PI * 2) * 6, 8 + Math.sin(a / 8 * Math.PI * 2) * 6);
     g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
     return (glowC[key] = c);
+  }
+  var silC = {};
+  function whiteSil(type) {   // 맞았을 때 번쩍이는 흰 실루엣 (몹 그림 모양 그대로, 한 번만 만들어 둠)
+    if (silC[type]) return silC[type];
+    var sp = A.mobSprite(type), c = document.createElement('canvas'); c.width = sp.cv.width; c.height = sp.cv.height; var g = c.getContext('2d');
+    g.drawImage(sp.cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#FFF8EC'; g.fillRect(0, 0, c.width, c.height);
+    return (silC[type] = c);
   }
   var pillarC = {};
   function pillarImg(col) {   // 등급 색 빛기둥 그라디언트는 한 번만 만들어 둠
