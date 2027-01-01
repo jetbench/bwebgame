@@ -1,5 +1,6 @@
 /* 8번 봇: node vm 에 config/cities/track/core 를 올려 도시 3곳 × 모드 3개를 사람 흉내 운전자로 돌린다 (DOM 없음).
  * 운전자 = 코스 중앙선 앞 점 쫓기(pure pursuit) + 코너 한계 속도 + 코너에서 드리프트 키(솜씨 0~1 로 타이밍·각이 흔들림).
+ * v0.2: 드리프트 키 → 게이지 100 = 부스터 1개 저장(최대 2) · 드리프트 뗀 뒤 0.3초 안 가속 키 = 순간 부스트 (kick 성공률 측정).
  * 확인: 완주(벽 끼임·되돌림 횟수) · AI 완주 시간 분포(AI 만 달리는 판 포함) · 드리프트 점수 분포 · 메달 목표 비율 · 첫 드리프트/부스터 시각.
  * 실행: node games/08-city-drift/tools/bot-sim.js [--runs 40] [--json docs/bot/city-drift-bot.json] */
 'use strict';
@@ -13,31 +14,50 @@ ctx.globalThis = ctx; vm.createContext(ctx);
 ['config.js', 'cities.js', 'track.js', 'core.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), ctx, { filename: f }); });
 var G = ctx.G, C = G.CONFIG, K = G.core, angDiff = G.track.angDiff;
 
-/** 사람 흉내 운전자. skill 0(초보)~1(잘함) */
-function driver(skill, R, noBoost) {
-  var driftHold = 0, reactJ = (1 - skill) * 0.25;
+/** 사람 흉내 운전자. skill 0(초보)~1(잘함). opt.noKick = 순간 부스트 안 씀, opt.noBoost = 저장 부스터 안 씀
+ * 그립으로 못 도는 코너(v²·곡률 > 그립 한계)에서 방향 + 드리프트 키 → 코너가 끝나면 뗌 → 잠깐 가속 키를 떼었다 다시 누름(순간 부스트 시도, 솜씨만큼 빠름). */
+function driver(skill, R, opt) {
+  opt = opt || {};
+  var P = C.phys, hold = 0, kickWait = -1, gasOff = 0, reactJ = (1 - skill) * 0.25, wasDrift = false;
   return function (st) {
-    var c = st.me, T = st.T;
+    var c = st.me, T = st.T, dt = 1 / 60;
     var nr = T.nearest(c.x, c.y, c.idx);
-    var look = 7 + c.speed * 0.42;
-    var laneOff = -T.curvAhead(nr.s, 30).sign * Math.min(3, nr.w / 2 - 2.5) * 0.5;
+    var look = 6 + c.speed * 0.36;
     var tp = T.at(nr.s + look);
-    var tx = tp.x + tp.nx * laneOff, ty = tp.y + tp.ny * laneOff;
-    var want = Math.atan2(ty - c.y, tx - c.x);
-    var err = angDiff(want, c.a);
-    // 드리프트 중엔 차 머리가 안쪽 → 속도 방향 기준으로
-    if (c.drifting || Math.abs(c.slip) > 0.15) err = angDiff(want, Math.atan2(c.vy, c.vx)) * 1.2 - c.slip * (0.55 + 0.3 * skill);
-    var steer = Math.max(-1, Math.min(1, err * 2.6 + (R() - 0.5) * reactJ));
-    var ca = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3);
-    var lat = 15 + skill * 6;
-    var vt = Math.min(c.def.top * 1.3, T.limitSpeed(nr.s + 2, lat, 14 + skill * 8, 30 + c.speed * 1.6) * (c.drifting ? 1.1 : 1));
-    var gas = c.speed < vt + 1, brake = c.speed > vt + 5;
-    var corner = T.curvAhead(nr.s, 10 + c.speed * 0.35).k;
+    var want = Math.atan2(tp.y - c.y, tp.x - c.x);
+    var va = c.speed > 3 ? Math.atan2(c.vy, c.vx) : c.a;
+    var steer;
+    if (c.drifting) {
+      // 필요한 진행 방향 회전 빠르기 → 안쪽(+)/바깥(−) 입력
+      var need = angDiff(want, va) * (2.2 + skill) * c.dir;
+      var into = (need / (P.driftTurn * c.def.drift) - 1) / P.driftSteerK;
+      steer = c.dir * Math.max(-1, Math.min(1, into + (R() - 0.5) * reactJ * 2));
+    } else steer = Math.max(-1, Math.min(1, angDiff(want, c.a) * 2.4 + (R() - 0.5) * reactJ));
+    var ca = T.curvAhead(nr.s + 1, 3 + c.speed * (0.22 + 0.08 * R()));
+    var caFar = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3);
+    var latNeed = c.speed * c.speed * ca.k;
     var drift = false;
-    if (corner > 0.019 && c.speed > 14) driftHold = 0.35 + skill * 0.5 + R() * 0.2;
-    if (driftHold > 0) { drift = true; driftHold -= 1 / 60; }
-    if (Math.abs(nr.off) > nr.w / 2 - 2.2) drift = false;
-    var boost = !noBoost && c.gauge >= C.boost.cell && ca.k < 0.012 && R() < 0.05 + skill * 0.2;
+    var th = P.gripLat * (0.95 - 0.2 * skill);
+    if (st.first && st.firstDriftStartT < 0 && ca.k > 0.015) th = 0;   // 첫 판: 안내 화살표가 뜨는 첫 코너에서 드리프트
+    if (!c.drifting && latNeed > th && c.speed > P.driftMinSpeed + 2 && Math.abs(nr.off) < nr.w / 2 - 2) {
+      hold = 0.12 + skill * 0.1 + R() * 0.1; steer = ca.sign;
+    }
+    if (c.drifting && latNeed > th * 0.55) hold = Math.max(hold, 0.05);
+    if (hold > 0) { drift = true; hold -= dt; }
+    if (c.drifting && c.driftT > 0.15) {   // 코너가 풀리면(필요한 회전 < 카운터 최소 회전) 뗌
+      var needR = angDiff(want, va) * (2.2 + skill) * c.dir, minR = P.driftTurn * c.def.drift * (1 - P.driftSteerK);
+      if (needR < minR * (1.3 - skill * 0.3)) { drift = false; hold = 0; }
+    }
+    if (c.drifting && Math.abs(nr.off) > nr.w / 2 - 1.6 && nr.off * c.dir < 0) drift = false;   // 바깥 벽 가까우면 뗌
+    // 순간 부스트: 드리프트가 끝나면 가속 키를 잠깐 뗐다가 누름
+    if (wasDrift && !c.drifting && !opt.noKick) { gasOff = 0.03; kickWait = 0.04 + (1 - skill) * 0.35 * R() + R() * 0.08; }
+    wasDrift = c.drifting;
+    var lat = 19 + skill * 8;
+    var vt = Math.min(c.def.top * 1.4, T.limitSpeed(nr.s + 2, lat, 16 + skill * 8, 30 + c.speed * 1.6) * (c.drifting ? 1.25 : 1));
+    var gas = c.speed < vt + 1 || c.drifting, brake = !c.drifting && c.speed > vt + 6;
+    if (kickWait >= 0) { kickWait -= dt; gas = kickWait <= 0; if (kickWait <= 0) kickWait = -1; }
+    else if (gasOff > 0) { gasOff -= dt; gas = false; }
+    var boost = !opt.noBoost && c.stock > 0 && caFar.k < 0.012 && R() < 0.04 + skill * 0.2;
     return { steer: steer, gas: gas, brake: brake, drift: drift, boost: boost };
   };
 }
@@ -47,7 +67,7 @@ function runOne(cityId, mode, skill, seed, opt) {
   var T = tracks[cityId];
   var R = G.track.rng(seed * 7 + 3);
   var st = K.newRace(T, mode, { car: opt.car || 'kart', seed: seed, first: !!opt.first, laps: opt.laps });
-  var drive = driver(skill, R, opt.touch), dt = C.dt, frame = 0, inp = { steer: 0 }, maxT = 400, prog = [], stuckMax = 0, lastTotal = -1e9, still = 0;
+  var drive = driver(skill, R, { noKick: opt.noKick, noBoost: opt.noBoost }), dt = C.dt, frame = 0, inp = { steer: 0 }, maxT = 400, prog = [], stuckMax = 0, lastTotal = -1e9, still = 0;
   while (!st.over && st.t < maxT) {
     if (frame % 2 === 0) inp = opt.noPlayer ? { steer: 0 } : drive(st);
     K.step(st, inp, dt); frame++;
@@ -59,7 +79,7 @@ function runOne(cityId, mode, skill, seed, opt) {
   }
   return {
     city: cityId, mode: mode, skill: +skill.toFixed(2), done: st.over, t: +st.t.toFixed(2), finishT: +st.finishT.toFixed(2), place: st.place,
-    score: st.score, bestCombo: st.bestCombo, bestMult: st.bestMult, minis: st.minis, chainBreaks: st.chainBreaks, drifts: st.drifts, fails: st.fails, walls: st.wallHits, resets: st.me.reset, boosts: st.boosts,
+    score: st.score, bestCombo: st.bestCombo, bestMult: st.bestMult, kicks: st.kicks, kickChances: st.kickChances, gaugeFull: +st.gaugeFullT.toFixed(2), fillDrift: st.driftTimeAtStock.length > 1 ? +(st.driftTimeAtStock[1] - st.driftTimeAtStock[0]).toFixed(2) : -1, fillWall: st.stockT.length > 1 ? +(st.stockT[1] - st.stockT[0]).toFixed(2) : -1, stockLeft: st.me.stock, chainBreaks: st.chainBreaks, drifts: st.drifts, fails: st.fails, walls: st.wallHits, resets: st.me.reset, boosts: st.boosts,
     firstDrift: +st.firstDriftT.toFixed(1), firstDriftStart: +st.firstDriftStartT.toFixed(1), firstBoost: +st.firstBoostT.toFixed(1), stuckMax: +stuckMax.toFixed(2),
     lapTimes: st.lapTimes.map(function (x) { return +x.toFixed(2); }),
     aiTimes: st.ais.map(function (a) { return +(a.done ? a.finishT : a.finishT).toFixed(2); })
@@ -104,8 +124,8 @@ G.CITIES.forEach(function (city) {
   var first = runOne(city.id, 'race', 0.3, 999, { first: true });
   var exploit = exploitTest(city.id);
   // 처음 하는 사람 흉내 20판 (1바퀴, 솜씨 0~0.6): 첫 드리프트 시작 시각 · 미니 터보 사용
-  var firsts = []; for (var f = 0; f < 20; f++) firsts.push(runOne(city.id, 'race', f / 19 * 0.6, 700 + f, { first: true, touch: f % 2 === 0 }));
-  if (args.indexOf('--dbg') >= 0) firsts.forEach(function (x) { if (!x.minis) console.log(city.id, 'no mini', x.skill, 'drifts', x.drifts, 'fails', x.fails, 'boosts', x.boosts, 'firstDrift', x.firstDrift, x.firstDriftStart); });
+  var firsts = []; for (var f = 0; f < 20; f++) firsts.push(runOne(city.id, 'race', f / 19 * 0.6, 700 + f, { first: true, noKick: f % 2 === 0 }));
+  if (args.indexOf('--dbg') >= 0) firsts.forEach(function (x) { if (!x.boosts) console.log(city.id, 'no boost', x.skill, 'drifts', x.drifts, 'fails', x.fails, 'firstDrift', x.firstDrift, x.firstDriftStart); });
   function col(list, k) { return list.map(function (x) { return x[k]; }); }
   var aiAll = []; res.aiOnly.forEach(function (x) { aiAll = aiAll.concat(x.aiTimes); });
   var aiInRace = []; res.race.forEach(function (x) { aiInRace = aiInRace.concat(x.aiTimes); });
@@ -127,10 +147,15 @@ G.CITIES.forEach(function (city) {
     raceDriftScore: dist(col(res.race, 'score')),
     firstDriftSec: dist(col(res.race, 'firstDrift').filter(function (x) { return x >= 0; })), firstDriftStartSec: dist(col(res.race, 'firstDriftStart').filter(function (x) { return x >= 0; })), firstBoostSec: dist(col(res.race, 'firstBoost').filter(function (x) { return x >= 0; })),
     exploit: exploit,
-    firstRuns: { n: firsts.length, driftStartLe5: firsts.filter(function (x) { return x.firstDriftStart >= 0 && x.firstDriftStart <= 5; }).length, miniUsed: firsts.filter(function (x) { return x.minis > 0; }).length, turboUsed: firsts.filter(function (x) { return x.boosts > 0; }).length, touchMini: firsts.filter(function (x, i) { return i % 2 === 0 && x.minis > 0; }).length + '/' + Math.ceil(firsts.length / 2), driftStart: dist(col(firsts, 'firstDriftStart')), place: dist(col(firsts, 'place')), time: dist(col(firsts, 'finishT')) },
+    gaugeFullSec: dist(col(res.race.concat(res.ta), 'gaugeFull').filter(function (x) { return x >= 0; })),   // 출발 → 첫 부스터 저장 (첫 드리프트 보장 포함)
+    kick: (function () { var a = res.race.concat(res.ta, res.drift), k = 0, n = 0; a.forEach(function (x) { k += x.kicks; n += x.kickChances; }); return { ok: k, chances: n, rate: +(k / Math.max(1, n)).toFixed(3), bySkill: [0, 1, 2].map(function (b) { var kk = 0, nn = 0; a.forEach(function (x) { var sb = x.skill < 0.34 ? 0 : x.skill < 0.67 ? 1 : 2; if (sb === b) { kk += x.kicks; nn += x.kickChances; } }); return +(kk / Math.max(1, nn)).toFixed(2); }) }; })(),
+    boostsPerRace: dist(col(res.race, 'boosts')),
+    fillDriftSec: dist(col(res.race.concat(res.ta), 'fillDrift').filter(function (x) { return x >= 0; })),   // 게이지 0→100 에 든 드리프트 시간 (보장 한 개 뒤 두 번째)
+    fillWallSec: dist(col(res.race.concat(res.ta), 'fillWall').filter(function (x) { return x >= 0; })),     // 그 사이 실제 흐른 시간
+    firstRuns: { n: firsts.length, driftStartLe5: firsts.filter(function (x) { return x.firstDriftStart >= 0 && x.firstDriftStart <= 5; }).length, turboUsed: firsts.filter(function (x) { return x.boosts > 0; }).length, firstBoost: dist(col(firsts, 'firstBoost').filter(function (x) { return x >= 0; })), driftStart: dist(col(firsts, 'firstDriftStart')), place: dist(col(firsts, 'place')), time: dist(col(firsts, 'finishT')) },
     firstTimer: { place: first.place, firstDrift: first.firstDrift, firstBoost: first.firstBoost, finishT: first.finishT }
   };
 });
 if (args.indexOf('--full') >= 0) console.log(JSON.stringify(out, null, 1));
-else Object.keys(out.cities).filter(function (id) { return id.indexOf('_raw') < 0; }).forEach(function (id) { var taT = out.cities[id + '_raw'].taT, dS = out.cities[id + '_raw'].dS; var o = out.cities[id]; console.log(id, 'len', out.tracks[id].length, 'bld', out.tracks[id].buildings, '| done', o.completion.race, o.completion.ta, o.completion.drift, 'resets max', o.completion.resets.max, 'stuck', o.completion.stuckMaxSec, 'walls p50', o.completion.walls.p50, '\n  race p50', o.raceTime.p50, 'places', o.placeCount.join('/'), 'aiOnly', o.aiOnlyTime.p10 + '~' + o.aiOnlyTime.p90, 'aiInRace', o.aiInRaceTime.p10 + '~' + o.aiInRaceTime.p90, '\n  ta', o.taTime.min + '/' + o.taTime.p50 + '/' + o.taTime.p90, 'lap p50', o.lap.p50, 'medal b/s/g', o.taMedal.bronze + '/' + o.taMedal.silver + '/' + o.taMedal.gold, '\n  drift', o.driftScore.min + '/' + o.driftScore.p50 + '/' + o.driftScore.max, 'combo p50', o.driftCombo.p50, 'medal', o.driftMedal.bronze + '/' + o.driftMedal.silver + '/' + o.driftMedal.gold, '| 1st drift start p50/p90', o.firstDriftStartSec.p50 + '/' + o.firstDriftStartSec.p90, 'bank', o.firstDriftSec.p50, 'boost', o.firstBoostSec.p50, '\n  first runs: drift start<=5s', o.firstRuns.driftStartLe5 + '/' + o.firstRuns.n, 'turbo used', o.firstRuns.turboUsed + '/' + o.firstRuns.n, 'touch mini', o.firstRuns.touchMini, 'time p50', o.firstRuns.time.p50, '| medal thresholds (bot p80/p45/p15) ta', pct(taT, 0.8) + '/' + pct(taT, 0.45) + '/' + pct(taT, 0.15), 'drift', pct(dS, 0.2) + '/' + pct(dS, 0.55) + '/' + pct(dS, 0.85), '| 1st place', o.placeCount[0] + '/' + RUNS, '| exploit', JSON.stringify(o.exploit)); });
+else Object.keys(out.cities).filter(function (id) { return id.indexOf('_raw') < 0; }).forEach(function (id) { var taT = out.cities[id + '_raw'].taT, dS = out.cities[id + '_raw'].dS; var o = out.cities[id]; console.log(id, 'len', out.tracks[id].length, 'bld', out.tracks[id].buildings, '| done', o.completion.race, o.completion.ta, o.completion.drift, 'resets max', o.completion.resets.max, 'stuck', o.completion.stuckMaxSec, 'walls p50', o.completion.walls.p50, '\n  race p50', o.raceTime.p50, 'places', o.placeCount.join('/'), 'aiOnly', o.aiOnlyTime.p10 + '~' + o.aiOnlyTime.p90, 'aiInRace', o.aiInRaceTime.p10 + '~' + o.aiInRaceTime.p90, '\n  ta', o.taTime.min + '/' + o.taTime.p50 + '/' + o.taTime.p90, 'lap p50', o.lap.p50, 'medal b/s/g', o.taMedal.bronze + '/' + o.taMedal.silver + '/' + o.taMedal.gold, '\n  drift', o.driftScore.min + '/' + o.driftScore.p50 + '/' + o.driftScore.max, 'combo p50', o.driftCombo.p50, 'medal', o.driftMedal.bronze + '/' + o.driftMedal.silver + '/' + o.driftMedal.gold, '| 1st drift start p50/p90', o.firstDriftStartSec.p50 + '/' + o.firstDriftStartSec.p90, 'bank', o.firstDriftSec.p50, 'boost', o.firstBoostSec.p50, '\n  first runs: drift start<=5s', o.firstRuns.driftStartLe5 + '/' + o.firstRuns.n, 'booster used', o.firstRuns.turboUsed + '/' + o.firstRuns.n, '\n  gauge→1st booster p50/p90', o.gaugeFullSec.p50 + '/' + o.gaugeFullSec.p90, 'kick', o.kick.ok + '/' + o.kick.chances + ' (' + o.kick.rate + ') by skill ' + o.kick.bySkill.join('/'), 'boosts/race p50', o.boostsPerRace.p50, '\n ', 'time p50', o.firstRuns.time.p50, '| medal thresholds (bot p80/p45/p15) ta', pct(taT, 0.8) + '/' + pct(taT, 0.45) + '/' + pct(taT, 0.15), 'drift', pct(dS, 0.2) + '/' + pct(dS, 0.55) + '/' + pct(dS, 0.85), '| 1st place', o.placeCount[0] + '/' + RUNS, '| exploit', JSON.stringify(o.exploit)); });
 if (OUT) { fs.mkdirSync(path.dirname(path.resolve(OUT)), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(out, null, 1)); console.error('→ ' + OUT); }

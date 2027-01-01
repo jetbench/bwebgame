@@ -1,6 +1,9 @@
 /* 버기 시티 드리프트 — 화면·흐름. 규칙·물리는 core.js, 코스는 track.js, 3D 그림은 render.js, 글자·단추는 ui.js.
  * 화면: title(세계 지도 + 도시·모드 고르기) → race(카운트다운 → 달리기) → result(「한 판 더」가 가장 큼, 1초 안 재시작). 일시정지 메뉴 맨 아래 「게임랜드로」.
- * 한 손 조작(터치): 자동 가속 · 화면 아무 곳 좌우 끌기 = 조향 · 끝까지(70%) 0.15초 = 자동 드리프트 · 가운데로 돌아오거나 떼면 끝 · 아래로 쓸면 브레이크. */
+ * 키보드(v0.2): ← → 조향 · ↑ 가속 · Shift 드리프트 · Ctrl/X 부스터 · 드리프트 뗀 순간 ↑ 톡 = 순간 부스트.
+ * 터치: 자동 가속 · 단추 아닌 곳 좌우 끌기 = 조향(아래로 쓸면 브레이크) · 오른쪽 아래 [드리프트] 꾹 · 그 위 [부스터] 톡
+ *   · 드리프트 단추를 뗀 뒤 0.3초 안에 한 번 더 톡 = 순간 부스트 (그 0.3초 동안 자동 가속을 잠깐 멈췄다가 톡 = 가속 키 다시 누름).
+ * 첫 판 튜토리얼: 첫 코너 화살표 → 드리프트 → 게이지 → 부스터 저장 → 부스터 쓰기 → 순간 부스트. */
 (function () {
   'use strict';
   var G = window.G;
@@ -14,7 +17,7 @@
     shake: store.getShake(), shakeT: 0, shakeA: 0, toast: null, pops: [], fx: { smoke: [], sparks: [] }, time: 0,
     camYaw: 0, camX: 0, camY: 0, camInit: false, result: null, coins: store.getCoins(), best: store.getBest(),
     paint: store.getPaint('kart'), finishHold: 0, chainFx: null, multFx: 0, boostFlash: 0, fps: 60, frameMs: [],
-    drag: null, dragSteer: 0, dragDrift: false, dragHoldT: 0, tip: null, tipT: 0, ghost: null, lastWheel: null, onboard: !store.isOnboarded()
+    drag: null, dragSteer: 0, tip: null, stockFx: 0, kickFx: 0, prevTDrift: false, tipT: 0, ghost: null, lastWheel: null, onboard: !store.isOnboarded()
   };
   G.main = {};
 
@@ -42,8 +45,8 @@
     S.ghost = gh; S.ghostKey = gkey;
     S.screen = 'race'; S.paused = false; S.result = null; S.finishHold = 0;
     S.pops.length = 0; S.fx.smoke.length = 0; S.fx.sparks.length = 0; S.chainFx = null; S.multFx = 0; S.boostFlash = 0;
-    S.camInit = false; S.drag = null; S.dragSteer = 0; S.dragDrift = false; S.acc = 0; S.lastWheel = null;
-    S.tip = first ? (G.input.touch() ? '자동으로 달려요 · 화면을 좌우로 끌어 조향' : '↑ 가속 · ← → 조향') : null; S.tipT = first ? 4 : 0;
+    S.camInit = false; S.drag = null; S.dragSteer = 0; S.acc = 0; S.lastWheel = null; S.stockFx = 0; S.kickFx = 0; S.prevTDrift = false; S.tutDone = false;
+    S.tip = first ? (G.input.touch() ? '자동으로 달려요 · 빈 곳을 좌우로 끌어 조향' : '↑ 가속 · ← → 조향 · Shift 드리프트') : null; S.tipT = first ? 4 : 0;
     G.input.clear();
     if (G.debug) G.debug.starts++;
   }
@@ -51,7 +54,7 @@
   function goHub() { A.silence(); window.location.href = C.hubUrl; }
   function toast(msg, sec) { S.toast = msg ? { msg: msg, t: sec || 1.8, max: sec || 1.8 } : null; }
   function shake(a) { if (S.shake === 'on') { S.shakeT = C.shakeMs / 1000; S.shakeA = Math.min(C.shakePx, Math.max(S.shakeA * 0.3 + a, a)); } }
-  function pop(text, col, size, life, y) { S.pops.push({ text: text, col: col || U.CREAM, size: size || 22, t: 0, life: life || 1.1, y: y == null ? 0.36 : y }); if (S.pops.length > 6) S.pops.shift(); }
+  function pop(text, col, size, life, y) { var yy = y == null ? 0.36 : y; S.pops = S.pops.filter(function (q) { return Math.abs(q.y - yy) > 0.03; }); S.pops.push({ text: text, col: col || U.CREAM, size: size || 22, t: 0, life: life || 1.1, y: y == null ? 0.36 : y }); if (S.pops.length > 6) S.pops.shift(); }
 
   // ───── 결과 ─────
   function finishRecord() {
@@ -100,20 +103,20 @@
       if (S.drag) {
         k.steer = S.dragSteer;
         if (S.drag.brake) { k.brake = true; k.gas = false; }
-        k.drift = k.drift || S.dragDrift;
       }
+      // 순간 부스트 (터치): 드리프트 단추를 뗀 뒤 창 안에서는 자동 가속을 멈춤 → 단추를 다시 톡 = 가속 다시 누름
+      var me = S.st && S.st.me, retap = k.drift && !S.prevTDrift;
+      if (me && me.kickT > 0 && !retap && !k.brake) k.gas = false;
+      S.prevTDrift = k.drift;
     }
     return k;
   }
   function updateDrag(dt) {
     var d = S.drag;
-    if (!d) { S.dragSteer = 0; S.dragDrift = false; S.dragHoldT = 0; return; }
+    if (!d) { S.dragSteer = 0; return; }
     var dx = d.x - d.x0, st = Math.max(-1, Math.min(1, dx / TC.full));
     S.dragSteer = st;
     d.brake = d.y - d.y0 > TC.brakeDy && Math.abs(dx) < TC.full * 0.8;
-    if (Math.abs(st) >= TC.driftAt) S.dragHoldT += dt; else S.dragHoldT = 0;
-    if (!S.dragDrift && S.dragHoldT >= TC.driftHold) S.dragDrift = true;
-    if (S.dragDrift && Math.abs(st) < TC.driftEnd) S.dragDrift = false;
   }
   G.main.buttons = function () { return S.buttons; };
   G.main.hover = function (x, y) { S.mouse = [x, y]; };
@@ -136,11 +139,11 @@
     else if (id === 'shake') { S.shake = S.shake === 'on' ? 'off' : 'on'; store.setShake(S.shake); if (S.shake === 'on') { S.shakeT = 0.12; S.shakeA = 1.5; } }
     else if (id === 'mute') { A.toggleMute(); }
   };
-  G.main.tapEmpty = function (x, y) {
-    if (S.screen === 'race' && !S.paused && S.st && S.st.phase !== 'done') { S.drag = { x0: x, y0: y, x: x, y: y, brake: false }; G.input.setTouch(true); }
+  G.main.tapEmpty = function (x, y, id) {
+    if (S.screen === 'race' && !S.paused && S.st && S.st.phase !== 'done') { S.drag = { id: id, x0: x, y0: y, x: x, y: y, brake: false }; G.input.setTouch(true); }
   };
-  G.main.drag = function (p) { if (S.drag) { S.drag.x = p.x; S.drag.y = p.y; } };
-  G.main.release = function () { S.drag = null; };
+  G.main.drag = function (p) { if (S.drag && (S.drag.id == null || p.id === S.drag.id)) { S.drag.x = p.x; S.drag.y = p.y; } };
+  G.main.release = function (p) { if (!p || !S.drag || S.drag.id == null || p.id === S.drag.id) S.drag = null; };
   G.main.key = function (k) {
     if (k === 'KeyM') { A.toggleMute(); return; }
     if (S.screen === 'title') {
@@ -208,7 +211,7 @@
     }
     var me = st.me;
     var slip = Math.min(1, Math.abs(me.slip) / 0.6);
-    A.update({ on: !S.paused && st.phase !== 'count', spd: me.speed, top: me.def.top, gas: S.lastInp && S.lastInp.gas, slip: slip * (me.speed > 8 ? 1 : 0), boost: me.boostT > 0, rain: G.cityById(S.city).weather === 'rain' });
+    A.update({ on: !S.paused && st.phase !== 'count', spd: me.speed, top: me.def.top, gas: S.lastInp && S.lastInp.gas, slip: slip * (me.speed > 8 ? 1 : 0), boost: me.boostT > 0, boostKind: me.boostKind, rain: G.cityById(S.city).weather === 'rain' });
     drawWorld(dt);
     if (!S.closeup) drawHud(dt);
     if (S.paused) drawPause();
@@ -219,8 +222,12 @@
     var st = S.st, me = st.me, d = e.d || {};
     switch (e.type) {
       case 'count': A.count(); break;
-      case 'go': A.go(); pop('출발!', U.YEL, 44, 0.8, 0.3); if (st.tut === 'drift') { S.tip = G.input.touch() ? '코너에서 끝까지 끌어 0.15초 → 자동 드리프트!' : '코너에서 Space 꾹 + 방향키 → 드리프트!'; S.tipT = 6; } break;
-      case 'driftStart': if (st.first && st.firstDriftT < 0) { S.tip = G.input.touch() ? '좋아요! 가운데로 돌아오면 드리프트 끝' : '좋아요! 반대로 살짝 꺾으면 각을 잡아요'; S.tipT = 2.5; } break;
+      case 'go': A.go(); pop('출발!', U.YEL, 44, 0.8, 0.3); if (st.tut === 'drift') { S.tip = G.input.touch() ? '코너에서 끌면서 [드리프트] 꾹!' : '코너에서 ← → + Shift 꾹 = 드리프트!'; S.tipT = 6; } break;
+      case 'driftStart': if (st.first && st.firstDriftT < 0) { S.tip = G.input.touch() ? '끌어서 각 조절 · 게이지 충전 · 떼면 펴짐' : '← → 로 각 조절 · 게이지가 차요 · Shift 떼면 바로 펴짐'; S.tipT = 3; } break;
+      case 'stock':
+        S.stockFx = 0.5; A.stock(); pop('부스터 +1', '#8FDCFF', 28, 0.9, 0.54);
+        if (st.tut === 'boost' && !S.tutBoostTip) { S.tutBoostTip = true; S.tip = G.input.touch() ? '부스터 저장! [부스터] 톡 → 쾅' : '부스터 저장! Ctrl (또는 X) → 쾅'; S.tipT = 5; }
+        break;
       case 'driftEnd':
         A.bank(d.combo);
         pop('+' + d.pts.toLocaleString('en-US') + (d.mult > 1 ? '  ×' + d.mult : ''), C.drift.sparkCols[d.mult - 1], 30, 1.1, 0.33);
@@ -230,9 +237,15 @@
       case 'chainBreak': S.chainFx = { t: 0.3, mult: d.mult }; A.broke(); break;
       case 'driftFail': pop('쾅! 드리프트 놓침', '#A0A4B0', 26, 1.0, 0.33); A.fail(); shake(1.5); break;
       case 'boost':
-        A.boost(); S.boostFlash = 0.35; shake(1);
-        if (d.mini) pop('미니 터보!', '#5FD0FF', 34, 0.8, 0.42);
-        if (st.first && st.tut === 'done' && !S.tutDone) { S.tutDone = true; S.tip = G.input.touch() ? '잘했어요! 드리프트를 이어 가면 배수가 올라가요' : '잘했어요! Shift 로 부스터를 직접 쓸 수도 있어요'; S.tipT = 3.5; }
+        if (d.kick) {   // 순간 부스트 성공
+          A.kick(); S.kickFx = 0.45; S.boostFlash = Math.max(S.boostFlash, 0.18); shake(0.8);
+          pop('순간 부스트!', '#FFB23F', 32, 0.75, 0.48);
+          if (st.first && st.tut === 'done' && !S.tutDone) { S.tutDone = true; S.tip = '완벽해요! 드리프트 → 순간 부스트를 이어 가요'; S.tipT = 3.5; }
+        } else {
+          A.boost(); S.boostFlash = 0.35; shake(1.6);
+          pop('부스터!', '#8FDCFF', 36, 0.7, 0.42);
+          if (st.tut === 'kick' && !S.tutKickTip) { S.tutKickTip = true; S.tip = G.input.touch() ? '[드리프트] 뗀 순간 한 번 더 톡 = 순간 부스트' : '다음엔: Shift 뗀 순간 ↑ 다시 톡 = 순간 부스트'; S.tipT = 6; }
+        }
         break;
       case 'wall': A.wall(d.v); sparks(d.x, d.y, Math.min(24, 6 + d.v * 1.5), '#FFC860'); if (d.v > 7) shake(Math.min(2, d.v / 8)); break;
       case 'bump': A.bump(); sparks(d.x, d.y, 8, '#FFE0A0'); break;
@@ -259,7 +272,7 @@
     if (slipK > 0.2) {
       if (lw) for (var k = 0; k < 2; k++) { var dx = pos[k][0] - lw[k][0], dy = pos[k][1] - lw[k][1]; if (dx * dx + dy * dy > 0.5 && dx * dx + dy * dy < 16) R.addSkid(lw[k][0], lw[k][1], pos[k][0], pos[k][1], Math.atan2(dy, dx), o.idx || 0); }
       var sm = S.fx.smoke;
-      if (sm.length < 120 && Math.random() < 0.4 * slipK + 0.05) for (var q = 0; q < 2; q++) sm.push({ x: pos[q][0], y: pos[q][1], z: 0.35, vx: (Math.random() - 0.5) * 2 - ca * 1.5, vy: (Math.random() - 0.5) * 2 - sa * 1.5, vz: 0.6 + Math.random() * 0.6, r: 0.4, grow: 1.5 + slipK * 0.9, life: 0.7 + Math.random() * 0.4, max: 1.1 });
+      if (sm.length < 90 && Math.random() < 0.24 * slipK + 0.04) for (var q = 0; q < 2; q++) sm.push({ x: pos[q][0], y: pos[q][1], z: 0.35, vx: (Math.random() - 0.5) * 2 - ca * 1.5, vy: (Math.random() - 0.5) * 2 - sa * 1.5, vz: 0.6 + Math.random() * 0.6, r: 0.4, grow: 1.5 + slipK * 0.9, life: 0.7 + Math.random() * 0.4, max: 1.1 });
       if (drifting && S.fx.sparks.length < 140 && Math.random() < 0.5) { var p = pos[(Math.random() * 2) | 0]; S.fx.sparks.push({ x: p[0], y: p[1], z: 0.15, vx: -ca * 6 + (Math.random() - 0.5) * 4, vy: -sa * 6 + (Math.random() - 0.5) * 4, vz: 1.5 + Math.random() * 2, life: 0.22 + Math.random() * 0.2, col: C.drift.sparkCols[(mult || 1) - 1] }); }
       S.lastWheel[id] = pos;
     } else S.lastWheel[id] = slipK > 0.05 ? pos : null;
@@ -277,6 +290,8 @@
     if (S.chainFx) { S.chainFx.t -= dt; if (S.chainFx.t <= 0) S.chainFx = null; }
     if (S.multFx > 0) S.multFx -= dt;
     if (S.boostFlash > 0) S.boostFlash -= dt;
+    if (S.stockFx > 0) S.stockFx -= dt;
+    if (S.kickFx > 0) S.kickFx -= dt;
     if (S.shakeT > 0) S.shakeT -= dt; else S.shakeA = 0;
   }
 
@@ -287,8 +302,10 @@
     var target = me.a + G.track.angDiff(travel, me.a) * 0.6;
     if (!S.camInit) { S.camYaw = target; S.camInit = true; }
     S.camYaw += G.track.angDiff(target, S.camYaw) * Math.min(1, dt * CAM.yawFollow);
-    var boostK = me.boostT > 0 ? Math.min(1, me.boostT / 0.4) : 0;
-    S.boostK = (S.boostK || 0) + (boostK - (S.boostK || 0)) * Math.min(1, dt * 5);
+    // 부스터: 카메라가 뒤로 빠지고 시야가 넓어짐 + 잔떨림 (순간 부스트는 그 절반쯤)
+    var bw = me.boostKind === 'kick' ? CAM.kickFov / CAM.boostFov : 1;
+    var boostK = me.boostT > 0 ? Math.min(1, me.boostT / 0.3) * bw : 0;
+    S.boostK = (S.boostK || 0) + (boostK - (S.boostK || 0)) * Math.min(1, dt * (boostK > S.boostK ? 9 : 4));
     var spdK = Math.min(1, me.speed / me.def.top);
     var back = CAM.back + S.boostK * CAM.boostBack, lookX = me.x + Math.cos(S.camYaw) * CAM.look, lookY = me.y + Math.sin(S.camYaw) * CAM.look;
     var cx = lookX - Math.cos(S.camYaw) * (back + CAM.look), cy = lookY - Math.sin(S.camYaw) * (back + CAM.look);
@@ -296,6 +313,7 @@
     var F = baseF * (1 - CAM.speedFov * spdK - CAM.boostFov * S.boostK);
     var sx = 0, sy = 0;
     if (S.shakeT > 0 && S.shake === 'on') { var k = S.shakeT / (C.shakeMs / 1000); sx = Math.sin(S.time * 90) * S.shakeA * k; sy = Math.cos(S.time * 77) * S.shakeA * k; }
+    if (S.shake === 'on' && S.boostK > 0.05) { sx += Math.sin(S.time * 63) * 1.1 * S.boostK; sy += Math.cos(S.time * 71) * 0.9 * S.boostK; }   // 부스터 잔떨림 (약하게 · 흔들림 끔이면 없음)
     if (S.closeup) { var cb = 4.6; R.setCam(me.x - Math.cos(S.camYaw) * cb, me.y - Math.sin(S.camYaw) * cb, 3.0, S.camYaw, 24, baseF, W / 2, H * 0.42); return; }   // 확인용 가까운 카메라 (debug)
     R.setCam(cx, cy, CAM.height, S.camYaw, CAM.pitchDeg, F, W / 2 + sx, H * 0.56 + sy);
   }
@@ -343,11 +361,23 @@
     var mm = small ? 86 : 118;
     var mcars = st.ais.map(function (a) { return { x: a.x, y: a.y, paint: a.paint }; });
     U.minimap(st.T, pad, top + (st.mode === 'race' ? 84 : st.mode === 'drift' ? 66 : 36), mm, mcars, me);
-    // 아래: 속도계 + 부스터 3칸
-    var gw = Math.min(260, W * 0.5), gx = W / 2 - gw / 2, gy = H - (touch ? 30 : 34);
+    // 아래: 속도계 + 드리프트 게이지 + 저장된 부스터 (최대 2)
+    var btnW = touch ? TC.btn + 20 : 0;
+    var gw = Math.min(280, W * 0.5, W - btnW * 2 - 8), gx = W / 2 - gw / 2, gy = H - (touch ? 30 : 34);
     var r0 = small ? 34 : 42;
     U.speedo(W / 2, gy - 34 - r0 * 0.6, r0, me.speed * 3.6, me.def.top * 3.6 * 1.1, me.boostT > 0);
-    U.gauge(gx, gy, gw, 14, me.gauge, C.boost.cell, S.time, touch ? '터보 (드리프트로 충전)' : '부스터 Shift · N');
+    U.gauge(gx, gy, gw, 14, me.gauge, me.stock, C.boost.stockMax, S.time, me.stock > 0 ? (touch ? '부스터 ×' + me.stock + ' — [부스터] 톡' : '부스터 ×' + me.stock + ' — Ctrl · X') : '드리프트 게이지', S.stockFx);
+    if (S.kickFx > 0) { c.save(); c.globalAlpha = Math.min(1, S.kickFx * 3); U.textOut('⚡', W / 2 + r0 + 14, gy - 34 - r0 * 0.6, 26, '#FFB23F', 'center', 900); c.restore(); }
+    // 키 안내 (PC: 왼쪽 아래, 첫 10초는 또렷하게)
+    if (!touch && !small) {
+      var ka = st.phase === 'count' || st.t < 10 ? 0.95 : 0.5, kx = pad + 2, ky = H - 64;
+      c.save(); c.globalAlpha = ka;
+      U.panel(kx - 2, ky - 18, 250, 68, 'rgba(10,12,20,0.55)', 10);
+      U.text('← → 조향 · ↑ 가속 · ↓ 브레이크', kx + 8, ky - 2, 12, U.CREAM, 'left', 800);
+      U.text('Shift 드리프트 · Ctrl / X 부스터', kx + 8, ky + 16, 12, U.YEL, 'left', 900);
+      U.text('드리프트 뗀 순간 ↑ 다시 톡 = 순간 부스트', kx + 8, ky + 34, 12, '#FFB23F', 'left', 800);
+      c.restore();
+    }
     // 드리프트 숫자 · 배수 (가운데 위)
     var dy = H * 0.2;
     if (me.pts > 0 || S.chainFx) {
@@ -363,7 +393,7 @@
         U.textOut(Math.round(me.pts).toLocaleString('en-US'), W / 2, dy, small ? 30 : 36, U.CREAM, 'center', 900);
         if (mult > 1 || me.combo > 0) { c.save(); c.translate(W / 2, dy + 36); c.scale(sc, sc); U.textOut('×' + mult, 0, 0, 30, colr, 'center', 900); c.restore(); }
         // 각도 막대
-        var ang = Math.min(1, Math.abs(me.slip) / (C.phys.maxSlipDeg * Math.PI / 180)), bw = 120;
+        var ang = Math.min(1, Math.abs(me.slip) / (C.phys.maxSlipDeg * Math.PI / 180)), bw = 120;   // 차체 각 (좌우 입력으로 조절)
         U.rr(W / 2 - bw / 2, dy + 56, bw, 6, 3); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fill();
         U.rr(W / 2 - bw / 2, dy + 56, bw * ang, 6, 3); c.fillStyle = colr; c.fill();
       }
@@ -382,10 +412,11 @@
     if (st.phase === 'count') { var n = Math.ceil(st.count); var f2 = st.count - Math.floor(st.count); U.textOut(String(n), W / 2, H * 0.38, 90 + f2 * 40, U.YEL, 'center', 900, 8); }
     // 도움말
     if (S.tip && S.tipT > 0) {
-      var tw = Math.min(W - 24, U.width(S.tip, small ? 15 : 18, 900) + 36), th = small ? 40 : 46, ty = H - (touch ? 150 : 165) - th;   // 속도계 위 (차를 가리지 않게)
+      var tfs = small ? 15 : 18; while (tfs > 11 && U.width(S.tip, tfs, 900) > W - 48) tfs--;
+      var tw = Math.min(W - 24, U.width(S.tip, tfs, 900) + 36), th = small ? 40 : 46, ty = H - (touch ? TC.btn + TC.btnS + 44 : 165) - th;   // 속도계 위 · 터치 단추 위 (차를 가리지 않게)
       c.save(); c.globalAlpha = Math.min(1, S.tipT * 2);
       U.panel(W / 2 - tw / 2, ty, tw, th, 'rgba(16,21,28,0.82)', 14);
-      U.text(S.tip, W / 2, ty + th / 2 + 1, small ? 15 : 18, U.YEL, 'center', 900);
+      U.text(S.tip, W / 2, ty + th / 2 + 1, tfs, U.YEL, 'center', 900);
       c.restore();
     }
     // 코너 안내 화살표 (첫 판, 드리프트 전)
@@ -399,9 +430,16 @@
     if (S.drag) {
       var d = S.drag, x0 = d.x0, y0 = d.y0;
       c.strokeStyle = 'rgba(255,246,229,0.35)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0 - TC.full, y0); c.lineTo(x0 + TC.full, y0); c.stroke();
-      c.strokeStyle = 'rgba(255,210,63,0.5)'; c.beginPath(); c.moveTo(x0 - TC.full * TC.driftAt, y0 - 8); c.lineTo(x0 - TC.full * TC.driftAt, y0 + 8); c.moveTo(x0 + TC.full * TC.driftAt, y0 - 8); c.lineTo(x0 + TC.full * TC.driftAt, y0 + 8); c.stroke();
-      c.fillStyle = S.dragDrift ? 'rgba(255,152,0,0.8)' : d.brake ? 'rgba(255,90,78,0.8)' : 'rgba(255,246,229,0.6)';
+      c.fillStyle = me.drifting ? 'rgba(255,152,0,0.8)' : d.brake ? 'rgba(255,90,78,0.8)' : 'rgba(255,246,229,0.6)';
       c.beginPath(); c.arc(x0 + S.dragSteer * TC.full, y0, 14, 0, 6.283); c.fill();
+    }
+    // 터치 단추: 오른쪽 아래 [드리프트] (꾹) · 그 위 [부스터] (톡)
+    if (touch && !S.result && !S.paused) {
+      var bs = TC.btn, bx = W - pad - bs, byy = H - pad - bs - 6;
+      var kickOn = me.kickT > 0;
+      U.button('drift', bx, byy, bs, bs, '드리프트', { hold: true, r: bs / 2, size: 15, fill: kickOn ? '#FFB23F' : me.drifting ? '#FF9800' : 'rgba(255,246,229,0.82)', holdFill: '#FF9800', sub: kickOn ? '한 번 더 톡!' : '꾹' });
+      var ss = TC.btnS, sx2 = W - pad - bs / 2 - ss / 2, sy2 = byy - ss - 12;
+      U.button('boost', sx2, sy2, ss, ss, '부스터', { hold: true, r: ss / 2, size: 13, sub: '×' + me.stock, fill: me.stock > 0 ? '#7FD0FF' : 'rgba(120,130,150,0.6)', holdFill: '#CFF0FF', color: me.stock > 0 ? U.INK : '#E0E4EC' });
     }
   }
   function drawToast() {
@@ -481,7 +519,7 @@
       if (!unlocked(ct.id)) U.text('🔒', pr.x + 14, pr.y - 4, 14, U.CREAM, 'center', 900);
       S.buttons.push({ id: 'city:' + ct.id, x: pr.x - pr.r, y: pr.y - pr.r - 18, w: pr.r * 2, h: pr.r * 2 + 18 });
     });
-    if (land) U.text('← → 도시 · 1 2 3 모드 · Enter 출발', mapR.x + mapR.w / 2, mapR.y + mapR.h + 18, 13, 'rgba(255,246,229,0.55)', 'center', 700);
+    if (land) { U.text('← → 도시 · 1 2 3 모드 · Enter 출발', mapR.x + mapR.w / 2, mapR.y + mapR.h + 18, 13, 'rgba(255,246,229,0.55)', 'center', 700); U.text('달리기: ← → 조향 · ↑ 가속 · Shift 드리프트 · Ctrl/X 부스터 · 드리프트 뗀 순간 ↑ 톡 = 순간 부스트', mapR.x + mapR.w / 2, mapR.y + mapR.h + 40, 13, 'rgba(255,210,63,0.8)', 'center', 800); }
     // 도시 패널
     var city = G.cityById(S.city), open = unlocked(S.city), b = bestOf(S.city);
     U.panel(panR.x, panR.y, panR.w, panR.h, 'rgba(14,18,30,0.9)');
@@ -545,16 +583,22 @@
       setOnboarded: function () { store.setOnboarded(); S.onboard = false; },
       fps: function () { var a = 0; S.frameMs.forEach(function (m) { a += m; }); return 1000 / (a / (S.frameMs.length || 1)); },
       autoOn: false,
-      /** 자동 운전 (봇 bot-sim.js 의 운전자와 같은 방식, 솜씨 0.7) — 실제 화면 부하로 fps 재기 */
+      /** 자동 운전 (봇 bot-sim.js 의 운전자와 같은 방식, 솜씨 0.7) — 실제 화면 부하로 fps 재기 · 드리프트/부스트 스크린샷 */
       autoDrive: function (st) {
-        var c = st.me, T = st.T, nr = T.nearest(c.x, c.y, c.idx), ang = G.track.angDiff;
-        var tp = T.at(nr.s + 7 + c.speed * 0.42), want = Math.atan2(tp.y - c.y, tp.x - c.x);
-        var err = c.drifting || Math.abs(c.slip) > 0.15 ? ang(want, Math.atan2(c.vy, c.vx)) * 1.2 - c.slip * 0.76 : ang(want, c.a);
-        var ca = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3), vt = T.limitSpeed(nr.s + 2, 19, 19, 30 + c.speed * 1.6);
-        var corner = T.curvAhead(nr.s, 10 + c.speed * 0.35).k;
-        if (corner > 0.019 && c.speed > 14) G.debug._dh = 0.75;
-        var drift = (G.debug._dh = (G.debug._dh || 0) - 1 / 60) > 0 && Math.abs(nr.off) < nr.w / 2 - 2.2;
-        return { steer: Math.max(-1, Math.min(1, err * 2.6)), gas: c.speed < vt + 1, brake: c.speed > vt + 5, drift: drift, boost: c.gauge >= 33.4 && ca.k < 0.012 };
+        var c = st.me, T = st.T, P = C.phys, nr = T.nearest(c.x, c.y, c.idx), ang = G.track.angDiff, D = G.debug, dt = 1 / 60, sk = 0.7;
+        var tp = T.at(nr.s + 6 + c.speed * 0.36), want = Math.atan2(tp.y - c.y, tp.x - c.x), va = c.speed > 3 ? Math.atan2(c.vy, c.vx) : c.a, steer;
+        if (c.drifting) { var need = ang(want, va) * (2.2 + sk) * c.dir; steer = c.dir * Math.max(-1, Math.min(1, (need / P.driftTurn - 1) / P.driftSteerK)); }
+        else steer = Math.max(-1, Math.min(1, ang(want, c.a) * 2.4));
+        var ca = T.curvAhead(nr.s + 1, 3 + c.speed * 0.26), far = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3), th = P.gripLat * (0.95 - 0.2 * sk);
+        if (!c.drifting && c.speed * c.speed * ca.k > th && c.speed > P.driftMinSpeed + 2 && Math.abs(nr.off) < nr.w / 2 - 2) { D._dh = 0.2; steer = ca.sign; }
+        if (c.drifting && c.speed * c.speed * ca.k > th * 0.55) D._dh = Math.max(D._dh || 0, 0.05);
+        var drift = (D._dh = (D._dh || 0) - dt) > 0;
+        if (c.drifting && c.driftT > 0.15 && ang(want, va) * (2.2 + sk) * c.dir < P.driftTurn * (1 - P.driftSteerK) * 1.1) { drift = false; D._dh = 0; }
+        if (D._was && !c.drifting) D._kw = 0.08;
+        D._was = c.drifting;
+        var vt = T.limitSpeed(nr.s + 2, 25, 22, 30 + c.speed * 1.6) * (c.drifting ? 1.25 : 1), gas = c.speed < vt + 1 || c.drifting;
+        if (D._kw > 0) { D._kw -= dt; gas = D._kw <= 0.02; }
+        return { steer: steer, gas: gas, brake: !c.drifting && c.speed > vt + 6, drift: drift, boost: c.stock > 0 && far.k < 0.012 && Math.random() < 0.15 };
       },
       /** 내 차의 화면 자리 (스샷 자르기) */
       carScreen: function () { var m = S.st && S.st.me; if (!m) return null; return R.proj(m.x, m.y, 1); },

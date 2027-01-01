@@ -1,6 +1,7 @@
 /* 입력: 키보드(e.code → 한글 입력 상태에서도 그대로) + pointer(터치·마우스) 하나로.
- * 운전: ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Space 드리프트 · Shift(또는 N) 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
- * 터치: 단추(main 이 그 프레임의 단추 목록을 준다)가 아닌 곳을 누르면 main 의 끌기 조향(한 손 조작, main.js). 터치로 달리면 자동 가속. */
+ * 운전 (v0.2): ↑/W 가속 · ↓/S 브레이크(후진) · ←→/AD 방향 · Shift 드리프트(하나로 통일) · Ctrl 또는 X 부스터 · R 코스 복귀 · Esc/P 일시정지 · M 소리.
+ *   드리프트를 뗀 순간 ↑ 를 다시 톡 = 순간 부스트 (core.js).
+ * 터치: 오른쪽 아래 [드리프트]·[부스터] 단추(누르고 있기) + 단추 아닌 곳 좌우 끌기 = 조향 (main.js). 터치로 달리면 자동 가속. */
 (function () {
   'use strict';
   var G = window.G;
@@ -9,7 +10,7 @@
   function onKey(e, down) {
     if (isTyping(e)) return;
     var k = e.code || e.key;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'].indexOf(k) >= 0) e.preventDefault();
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].indexOf(k) >= 0) e.preventDefault();
     if (down) { if (!keys[k] && !e.repeat) pressed[k] = true; keys[k] = true; touchMode = false; G.audio.unlock(); if (!e.repeat && G.main) G.main.key(k); }
     else keys[k] = false;
   }
@@ -27,7 +28,7 @@
     pointers[e.pointerId] = { id: e.pointerId, x: q[0], y: q[1], x0: q[0], y0: q[1], btn: b ? b.id : null, hold: b && b.hold, t0: performance.now() };
     lastPointer = pointers[e.pointerId];
     if (b && !b.hold && G.main) G.main.tap(b, q[0], q[1]);
-    else if (!b && G.main) G.main.tapEmpty(q[0], q[1]);
+    else if (!b && G.main) G.main.tapEmpty(q[0], q[1], e.pointerId);
   }
   function move(e) {
     var p = pointers[e.pointerId], q = pos(e);
@@ -60,8 +61,8 @@
       for (var id in pointers) if (pointers[id].hold && pointers[id].btn) held[pointers[id].btn] = true;
       var L = keys.ArrowLeft || keys.KeyA || held.left, Rt = keys.ArrowRight || keys.KeyD || held.right;
       var gas = keys.ArrowUp || keys.KeyW || (touchMode && !held.brake), brake = keys.ArrowDown || keys.KeyS || held.brake;
-      var drift = keys.Space || held.drift;
-      var boost = keys.ShiftLeft || keys.ShiftRight || keys.KeyN || held.boost;
+      var drift = keys.ShiftLeft || keys.ShiftRight || held.drift;
+      var boost = keys.ControlLeft || keys.ControlRight || keys.KeyX || pressed.KeyX || pressed.ControlLeft || pressed.ControlRight || held.boost;
       return { steer: (Rt ? 1 : 0) - (L ? 1 : 0), gas: !!gas, brake: !!brake, drift: !!drift, boost: !!boost, reset: !!pressed.KeyR };
     },
     held: function (id) { for (var k in pointers) if (pointers[k].hold && pointers[k].btn === id) return true; return false; },

@@ -108,21 +108,20 @@
     textOut(String(Math.round(kmh)), x, y - r * 0.05, r * 0.62, CREAM, 'center', 900);
     text('km/h', x, y + r * 0.42, Math.max(10, r * 0.2), 'rgba(255,246,229,0.75)', 'center', 800);
   }
-  /** 부스터 게이지 3칸 */
-  function gauge(x, y, w, h, v, cell, t, label) {
-    var n = 3, gap = 5, cw = (w - gap * (n - 1)) / n;
-    for (var i = 0; i < n; i++) {
-      var f = Math.max(0, Math.min(1, (v - i * cell) / cell)), cx = x + i * (cw + gap);
-      rr(cx, y, cw, h, h / 2); c.fillStyle = 'rgba(10,12,20,0.6)'; c.fill();
-      if (f > 0) {
-        c.save(); rr(cx, y, cw, h, h / 2); c.clip();
-        var full = f >= 0.999;
-        c.fillStyle = full ? (Math.sin(t * 8 + i) > 0 ? '#FF9A2E' : '#FFD23F') : '#FF7A2E';
-        c.fillRect(cx, y, cw * f, h); c.restore();
-      }
-      rr(cx, y, cw, h, h / 2); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+  /** 드리프트 게이지 한 줄 (0~100) + 저장된 부스터 칸 (최대 max 개). 가득 차면 칸이 반짝 */
+  function gauge(x, y, w, h, v, stock, max, t, label, pulse) {
+    var slot = h + 12, gap = 6, bw = w - (slot + gap) * max;
+    rr(x, y, bw, h, h / 2); c.fillStyle = 'rgba(10,12,20,0.6)'; c.fill();
+    var f = Math.max(0, Math.min(1, v / 100));
+    if (f > 0) { c.save(); rr(x, y, bw, h, h / 2); c.clip(); var g = c.createLinearGradient(x, 0, x + bw, 0); g.addColorStop(0, '#FF7A2E'); g.addColorStop(1, '#FFD23F'); c.fillStyle = g; c.fillRect(x, y, bw * f, h); c.restore(); }
+    rr(x, y, bw, h, h / 2); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
+    for (var i = 0; i < max; i++) {
+      var sx = x + bw + gap + i * (slot + gap), sy = y + h / 2 - slot / 2, on = i < stock;
+      rr(sx, sy, slot, slot, 8); c.fillStyle = on ? (pulse > 0 && i === stock - 1 ? '#FFFFFF' : '#3DB8FF') : 'rgba(10,12,20,0.6)'; c.fill();
+      c.lineWidth = 2; c.strokeStyle = on ? '#CFF0FF' : INK; c.stroke();
+      if (on) textOut('»', sx + slot / 2, sy + slot / 2 + 1, slot * 0.7, '#FFFFFF', 'center', 900, 3);
     }
-    if (label) textOut(label, x + w / 2, y - 11, 13, v >= cell ? YEL : 'rgba(255,246,229,0.7)', 'center', 900, 3);
+    if (label) textOut(label, x + w / 2, y - 12, 13, stock > 0 ? '#8FDcFF' : 'rgba(255,246,229,0.75)', 'center', 900, 3);
   }
   function minimap(T, x, y, size, cars, me) {
     var b = T.box, sc = size / Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.86, ox = x + size / 2 - (b.cx) * sc, oy = y + size / 2 - (b.cy) * sc;
