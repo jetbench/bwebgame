@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2A1838">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
+<title>버기 컬러 플로우 · Buggi Color Flow</title>
+<style>
+  /* 브라우저 강제 다크 모드가 구슬 색을 바꾸지 않게: 색 고정 */
+  :root { color-scheme: only light; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #1A0F24;
+    overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #FFF4E8; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="버기 컬러 플로우 게임 화면. 아래 분대 줄의 맨 앞 분대를 누르면 버기 수레가 그림 둘레 컨베이어를 한 바퀴 돌며 바깥쪽에 보이는 같은 색 구슬을 쏩니다. 탄이 남으면 대기칸으로 옵니다. 대기칸 다섯 칸이 가득 차면 실패, 그림을 다 지우면 완성."></canvas>
+<noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+<!-- 일반 script, 전역 window.G. 빌드/모듈/fetch 없음 (file:// 실행 가능). 소리·손맛은 사이트 공용 ../../shared/audio.js · feel.js -->
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/daily-table.js"></script>
+<script src="js/stages.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/share.js"></script>
+<script src="js/storage.js"></script>
+<script src="../../shared/audio.js"></script>
+<script src="../../shared/feel.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/home.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

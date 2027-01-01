@@ -77,7 +77,7 @@ window.BUGGI_GAMES = [
     titleEn: 'Buggi Quest: Level Up',
     desc: '어두운 판타지 핵앤슬래시. 기사·마법사·사냥꾼으로 괴물 무리를 쓸어요. 랜덤 장비·+10 강화·격리 경보·매일 「오늘의 보스」(PC 전용).',
     tags: ['PC 전용', 'RPG', '핵앤슬래시', '다크 판타지', '격리 경보', '오늘의 보스'],
-    version: 'v0.5',
+    version: 'v0.5.1',
     playtime: '한 번 3~5분 · 이어하기',
     href: 'games/06-buggi-quest/index.html',
     preview: 'buggi-quest',
@@ -125,5 +125,19 @@ window.BUGGI_GAMES = [
     preview: 'daily-english',
     thumb: 'games/09-daily-english/assets/thumb.svg',
     daily: '오늘의 상황'
+  },
+  {
+    no: 10,
+    status: 'live',
+    title: '버기 컬러 플로우',
+    titleEn: 'Buggi Color Flow',
+    desc: '밤의 사탕 공장! 버기 수레 분대를 톡 눌러 그림 둘레 컨베이어로 보내면 바깥에 보이는 같은 색 젤리 구슬을 쏙쏙. 남은 분대는 대기칸 5칸으로, 같은 색 3대가 모이면 빅 버기로 자동 합체해 한 줄을 한 번에! 15스테이지와 그림 도감, 매일 「오늘의 버기 그림」.',
+    tags: ['컨베이어 퍼즐', '색 정렬', '빅 버기 합체', '15스테이지', '오늘의 버기 그림'],
+    version: 'v0.1',
+    playtime: '한 판 약 1분',
+    href: 'games/10-color-flow/index.html',
+    preview: 'color-flow',
+    thumb: 'games/10-color-flow/assets/thumb.svg',
+    daily: '오늘의 버기 그림'
   }
 ];

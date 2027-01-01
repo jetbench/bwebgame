@@ -930,6 +930,20 @@
   G.sprites.init(); R.init(cv); resize(); startMenuAnim();
   show('scr-title'); refreshTitle();
   setTimeout(refreshTitle, 400);   // 버기 그림(png) 읽은 뒤 다시
+  // v0.5.1 (스프린트 #23 허브 핫픽스): 허브 「오늘의 보스」 칸은 #daily 로 들어온다.
+  // PC: 저장(캐릭터)이 있으면 이어하기로 들어가 마을 동쪽 「도전의 돌」 옆에 서서 오늘의 보스 창을 연다 (게임 안 돌 → 창과 같은 길, 잠금 우회 없음: Lv 조건 그대로).
+  // 저장이 없으면 첫 화면에 안내. 모바일(손가락만): PC 전용 안내에 「오늘의 보스는 PC에서」 줄을 보여 줌.
+  function enterDaily() {
+    if (touchOnly) { $('pcOnlyDaily').classList.remove('hidden'); return 'pc'; }
+    var sv0 = ST.getSave();
+    if (!sv0) { toast('⚔ 오늘의 보스: 새 모험을 시작해 Lv ' + C.daily.minLv + '부터 마을 동쪽 「도전의 돌」에서 도전해요', 'daily', 5000); return 'nosave'; }
+    S = sv0; startPlay(false);
+    var sp = K.stonePx(); W.p.x = sp.x; W.p.y = sp.y + 60; W.p.ix = W.p.x; W.p.iy = W.p.y; R.resetCam();
+    $('help').classList.add('hidden');
+    setTimeout(openStone, 60);
+    return 'stone';
+  }
+  if (/#daily/.test(location.hash)) G.dailyEntry = enterDaily();
   requestAnimationFrame(function (t) { last = t; loop(t); });
 
   // 테스트 훅: file://·localhost 에서만 (운영 주소에서는 undefined)
