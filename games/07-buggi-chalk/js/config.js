@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3.1',
+    version: 'v0.3.2',
     hubUrl: '../../index.html',
     W: 360, H: 640,
 
@@ -76,6 +76,8 @@
       desk: '#C9A97A', desk2: '#B8955F', shadow: '#5B6B80', eraser: '#E8B4B8', gold: '#FFC94D', bad: '#E0483E', good: '#2F8F5B'
     },
     shakeMax: 1, shakeMs: 120,          // v0.2: 기본 「약하게」 1px (켜기/끄기 토글은 그대로)
+    // (v0.3.2 스프린트 #22) 공용 손맛 shared/feel.js: 포탑 명중 흰 번쩍임 80ms, 큰 처치(큰 별 또는 연속 bigCombo번째) 히트스톱 50ms (상한 60ms, 입력 안 막음)
+    feel: { flashSec: 0.08, stopBig: 0.05, stopMax: 0.06, bigCombo: 4 },
 
     // 3택1 강화 (v0.2): 이 웨이브가 끝나면 카드 3장(축마다 1장, 시드 난수). 시스템형 = 판 전체에 바로
     pickAfter: [2, 4],

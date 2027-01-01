@@ -339,7 +339,7 @@ async function twoTabs(ctx) {
   var m2 = await P.evaluate(function () { return { menu: G.debug.S.menu, phase: G.debug.S.st.phase, pickUi: !!G.debug.S.pickUi }; });
   ok(pb === 1 && m1 && !m2.menu && m2.phase === 'pick' && m2.pickUi, '7번: 카드 단계에도 Ⅱ 단추 · Esc 로 일시정지 열고 닫기 → 카드로 돌아옴 ' + JSON.stringify({ pauseBtn: pb, opened: m1, after: m2 }));
   var v7 = await P.evaluate(function () { return G.CONFIG.version; });
-  ok(v7 === 'v0.3.1', '7번 버전 ' + v7);
+  ok(/^v0\.3\.[1-9]$/.test(v7), '7번 버전 ' + v7 + ' (v0.3.1 이상)');
   ok(P.errs.length === 0, '콘솔 에러 0 (7번)' + (P.errs.length ? ': ' + P.errs.slice(0, 3).join(' | ') : ''));
   await P.close();
 }

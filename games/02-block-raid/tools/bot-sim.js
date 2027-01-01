@@ -28,6 +28,7 @@ process.argv.forEach(function (a, i) {
   console.log('set', kv[0], '=', kv[1]);
 });
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'core.js'), 'utf8'), ctx, { filename: 'core.js' });
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'daily.js'), 'utf8'), ctx, { filename: 'daily.js' });   // (v0.5.1) 오늘의 던전 (DOM 없음)
 var K = G.core, N = K.N, SH = K.SHAPES;
 // --mon id.경로=값 (튜닝용, 회의 #12): 몬스터 수치 바꾸기. 예) --mon dragon.hp=260 --mon dragon.tracks.0.2.v=18
 process.argv.forEach(function (a, i) {
@@ -47,6 +48,11 @@ var FIRST = args.indexOf('--charm-first') >= 0;
 var sti = args.indexOf('--stage'), STAGE = sti >= 0 ? parseInt(args[sti + 1], 10) : 1;
 var HARD = args.indexOf('--hard') >= 0;
 var rfi = args.indexOf('--reso-force'), RFORCE = rfi >= 0 ? args[rfi + 1] : null;   // (v0.5) 3층 특별 선택 고정: reso | charm | heal
+// (v0.5.1) --daily-day N [--daily-from 2027-01-02] : 그날(시작일 + N일)의 「오늘의 던전」 한 판을 판 수만큼 (판 조각 난수는 판마다 다름 = 게임과 같음, 스테이지·부적 제시는 날짜로 고정) → 처음·잘하는 봇 정복률
+var ddi = args.indexOf('--daily-day'), DDAY = ddi >= 0 ? parseInt(args[ddi + 1], 10) : null;
+var dfi = args.indexOf('--daily-from'), DFROM = dfi >= 0 ? args[dfi + 1] : '2027-01-02';
+var DDEF = DDAY != null ? G.daily.def(G.daily.addDays(DFROM, DDAY)) : null;
+if (DDEF) STAGE = DDEF.stage;
 var hpi = args.indexOf('--hp'), HPLV = hpi >= 0 ? parseInt(args[hpi + 1], 10) : 0;   // 시작 HP 강화 단계 (성장 반영 표: --hp 5)   // 고정 방식 바꾸기: 첫 보상만 그 부적, 그 뒤는 봇이 평소대로 고름
 if (FORCE && FORCE !== 'none' && !K.CHARMS[FORCE]) { console.error('없는 부적: ' + FORCE + ' (' + K.CHARM_IDS.join(', ') + ', none)'); process.exit(2); }
 
@@ -160,7 +166,10 @@ var bots = {
 
 function play(botName, seed) {
   var bot = bots[botName], R = mkRand(seed * 2654435761 + 7);
-  var run = K.newRun({ seed: seed, stage: STAGE, hard: HARD, hpLevel: HPLV, unlocked: K.unlockedCharms(STAGE - 1) });
+  // (v0.5.1) 오늘의 던전: 그날 부적 제시가 모두 같으므로, 처음 봇이 늘 첫 카드만 고르면 그날 빌드가 하나로 굳어 「날 운」만 잰다 → 데일리에서는 처음 봇이 카드를 무작위로 고름
+  if (DDEF && botName === 'novice') { bot = Object.create(bot); bot.charm = function (run, R2) { return Math.floor(R2() * run.reward.length); }; }
+  var run = DDEF ? K.newRun({ seed: seed * 7919 + DDEF.seed, stage: DDEF.stage, daily: DDEF, unlocked: K.unlockedCharms(DDEF.stage - 1) })
+    : K.newRun({ seed: seed, stage: STAGE, hard: HARD, hpLevel: HPLV, unlocked: K.unlockedCharms(STAGE - 1) });
   // (v0.4) 어둠의 성: 처음 하는 사람은 안 보이는 칸 때문에 실수가 늘어남
   //  (v0.5) 실수 증가 = 0.2 / (시야 r + 1): r 1 → +0.1 (v0.4 그대로), r 2 → +0.067 (시야가 넓으면 덜 헤맴)
   if (bot.miss != null && K.stageDef(run).dark) { bot = Object.create(bot); bot.miss = Math.min(0.9, bot.miss + 0.2 / (K.stageDef(run).dark.r + 1)); }
@@ -254,6 +263,13 @@ if (args.indexOf('--charm-table') >= 0) {
   tab.expertGapPp = +(Math.max.apply(null, sixE) - Math.min.apply(null, sixE)).toFixed(1);
   console.log('처음 봇 최고-최저 격차 ' + tab.noviceGapPp + 'pp · 잘하는 봇 ' + tab.expertGapPp + 'pp');
   if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify(tab, null, 2)); console.log('저장', JSON_OUT); }
+  process.exit(0);
+}
+if (DDEF) {
+  var dn = summarize('novice'), de = summarize('expert');
+  var dj = { date: DDEF.date, stage: DDEF.stage, seed: DDEF.seed, hp: DDEF.hp, games: GAMES, novice: dn.winPct, expert: de.winPct, noviceReach: dn.reachPct };
+  console.log(DDEF.date + ' 스테이지 ' + DDEF.stage + ' 시드 ' + DDEF.seed + ' | 처음 ' + dn.winPct + '% · 잘함 ' + de.winPct + '%');
+  if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(dj, null, 2));
   process.exit(0);
 }
 if (args.indexOf('--stages') >= 0) {

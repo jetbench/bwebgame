@@ -5,6 +5,7 @@
  * chalk ⑤ 3택1(웨이브 2·4 끝, 3축, 시드 같음, 카드 30vw·44px+, 1.2초 안) ⑥ 지난 몹은 길 유지 · 다시 이으면 복귀 ⑦ 비 금지 구역 365일 0건
  *       ⑧ 진 웨이브 💧 · 분필 100%+ · 비 뒤 취소 문구 · 낮은 점수 승리 win · 결과 빈 곳 톡 tries 그대로 · 흔들림 기본 약하게
  * jig   ⑨ 5번 hasProgress(회전·시간) ⑩ 힌트 다 씀 → 다시 반짝 + 토스트 + 소리 ⑪ v0.1.1
+ * (스프린트 #22) hub·chalk 는 tools/check-all.js 가 대신함 (띠가 8칸으로 바뀜). 인자 없이 돌리면 week,jig 만. 옛 검사는 --only hub,chalk 로 일부러 돌릴 때만.
  * --prod: 운영 주소에서 모든 게임 G.debug === undefined, 페이지 200 */
 'use strict';
 var path = require('path'), fs = require('fs');
@@ -17,7 +18,7 @@ function findChrome() {
 }
 var args = process.argv.slice(2);
 function arg(k) { var i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; }
-var SHOTS = arg('--shots'), ONLY = arg('--only') ? arg('--only').split(',') : null, PROD = arg('--prod');
+var SHOTS = arg('--shots'), ONLY = arg('--only') ? arg('--only').split(',') : ['week', 'jig'], PROD = arg('--prod');
 var ROOT = path.resolve(__dirname, '..'), BASE = 'file:///' + ROOT.replace(/\\/g, '/') + '/';
 var HUB = BASE + 'index.html', CHALK = BASE + 'games/07-buggi-chalk/index.html', JIG = BASE + 'games/05-block-jigsaw/index.html';
 var results = [];

@@ -135,7 +135,8 @@
     };
   }
 
-  function bakeAll() { for (var kind in KINDS) bake(kind); }
+  // (v0.5.1) buggi_safe = 그림 파일 없이 같은 path 로만 구운 버기 (모양·색 같음). 결과 카드 PNG 로 내보낼 때 씀 (file:// 에서 그림 파일을 그리면 캔버스가 막혀 저장이 안 됨)
+  function bakeAll() { for (var kind in KINDS) bake(kind); baked.buggi_safe = baked.buggi; }
 
   function init() {
     bakeAll(); // 먼저 같은 path 로 구워 두고

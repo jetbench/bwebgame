@@ -308,13 +308,14 @@
     if (!g0 || !g0.alive) { m.mode = 'direct'; m.g = null; }
     st.mobs.push(m);
   }
-  function hurt(st, m, dmg, flash) {
+  /** src = 'basic' | 'big' (포탑 명중, v0.3.2 손맛 이벤트용) · 없으면 길·비 피해 */
+  function hurt(st, m, dmg, flash, src) {
     if (m.hp <= 0) return;
     m.hp -= dmg; if (flash) m.hurt = 0.15;
     if (m.hp <= 1e-6) {
       m.hp = 0; st.kills++;
       if (st.firstKillAt < 0) st.firstKillAt = st.time;
-      st.events.push({ type: 'kill', x: m.x, y: m.y, kind: m.kind, color: m.mode === 'path' && m.g ? m.g.color : 'w' });
+      st.events.push({ type: 'kill', x: m.x, y: m.y, kind: m.kind, color: m.mode === 'path' && m.g ? m.g.color : 'w', src: src || null });
     }
   }
   function moveMob(st, m, dt) {
@@ -397,9 +398,9 @@
       sh.life -= dt;
       if (d <= sp + 3) {
         if (TT.splash > 0) {
-          for (j = 0; j < st.mobs.length; j++) { var o = st.mobs[j]; if (o.hp > 0 && dist(o.x, o.y, sh.tx, sh.ty) <= TT.splash) hurt(st, o, TT.dmg, true); }
+          for (j = 0; j < st.mobs.length; j++) { var o = st.mobs[j]; if (o.hp > 0 && dist(o.x, o.y, sh.tx, sh.ty) <= TT.splash) { st.events.push({ type: 'thit', x: o.x, y: o.y, big: true }); hurt(st, o, TT.dmg, true, sh.type); } }
           st.events.push({ type: 'boom', x: sh.tx, y: sh.ty, r: TT.splash });
-        } else if (mm && mm.hp > 0) hurt(st, mm, TT.dmg, true);
+        } else if (mm && mm.hp > 0) { st.events.push({ type: 'thit', x: mm.x, y: mm.y, big: sh.type === 'big' }); hurt(st, mm, TT.dmg, true, sh.type); }   // (v0.3.2) 명중 이벤트: 같은 프레임 번쩍임
         st.shots.splice(s, 1);
       } else if (sh.life <= 0) st.shots.splice(s, 1);
       else { sh.x += dx / d * sp; sh.y += dy / d * sp; }

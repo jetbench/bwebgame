@@ -6,6 +6,7 @@
   function nop() { }
   function p(fn) { return A ? A.play(fn) : nop; }
   var lastScratch = 0;
+  function killSemi(n) { var c = (n | 0) + 1; return window.BuggiFeel ? window.BuggiFeel.comboSemi(c, 2, 7) : Math.min(7, Math.max(0, c - 1)); }
   // (v0.3) 분필 사각: 획이 길어질수록 음이 올라감 (최대 +4반음). k = 0~1
   var scratch = p(function (tone, noise, k) { var up = Math.pow(2, 4 * (k || 0) / 12); noise(0.07, 0.07 + Math.random() * 0.04, (2400 + Math.random() * 1800) * up, 2.5); });
   G.audio = {
@@ -36,7 +37,11 @@
     shot: p(function (tone, noise, kind) { if (kind === 'big') { tone('sine', 300, 180, 0.12, 0.06); } else tone('triangle', 1300, 1000, 0.04, 0.025); }),
     boom: p(function (tone, noise) { noise(0.12, 0.12, 900, 1.5); }),
     /** 처치: 연속 처치면 한 칸(반음)씩 올림. n = 연속 번호 0~ */
-    kill: p(function (tone, noise, n) { var k = Math.pow(2, Math.min(12, n || 0) / 12); noise(0.05, 0.1, 3000, 2); tone('triangle', 880 * k, 1320 * k, 0.08, 0.06); }),
+    /** (v0.3.2) 연속 처치 콤보 음: 공용 ../../shared/feel.js comboSemi — 두 번째 연속 처치부터 +1반음, 최대 +7 (n = 연속 번호 0~ → 콤보 n+1) */
+    killSemi: killSemi,
+    kill: p(function (tone, noise, n) { var k = Math.pow(2, killSemi(n) / 12); noise(0.05, 0.1, 3000, 2); tone('triangle', 880 * k, 1320 * k, 0.08, 0.06); }),
+    /** (v0.3.2) 포탑 명중 「톡」 (아주 작게, 70ms 에 한 번) */
+    thit: p(function (tone, noise, big) { noise(0.03, big ? 0.08 : 0.05, big ? 1800 : 3600, 3); }),
     hit: p(function (tone, noise) { noise(0.2, 0.22, 400, 1); tone('square', 180, 110, 0.18, 0.05); }),
     place: p(function (tone, noise) { noise(0.04, 0.12, 1800, 3); tone('triangle', 660, 990, 0.08, 0.07); }),
     go: p(function (tone) { tone('triangle', 587.33, 587.33, 0.1, 0.08); tone('triangle', 880, 880, 0.14, 0.08, 0.1); }),

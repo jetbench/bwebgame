@@ -719,6 +719,16 @@
     c.font = '900 12px ' + FONT; return { s: s, w: c.measureText(s).width };
   }
 
+  /** 미리보기 한 줄 그리기 (y = 글자 가운데) */
+  function previewLine(run, y) {
+    var nx = nextPreview(run);
+    if (!nx) return;
+    var bx = 180 - (nx.w + 22) / 2;
+    c.fillStyle = P.junk; c.strokeStyle = P.ink; c.lineWidth = 2; c.beginPath(); c.rect(bx, y - 8, 16, 16); c.fill(); c.stroke();   // 회색 방해 블록 아이콘
+    iconJunk(bx + 8, y, 7);
+    text(nx.s, bx + 22, y, 12, P.paper, 'left', 900);
+  }
+
   var GOLD = '#ffd84a';
   var FAMCOL = { red: P.fire, blue: P.shield, green: P.leaf };
   // (v0.5) 3층 특별 선택 카드용 한 줄 설명 (큰 아이콘 + 한 줄)
@@ -735,10 +745,12 @@
     var run = S.run;
     overlayBg();
     paper(14, 86, 332, 480, 20, P.night);
-    text('3층 클리어! 특별 선택', 180, 116, 22, P.lantern, 'center', 900, 4);
-    text('하나만 골라요 · 금색 = 가진 부적과 공명(효과 +' + Math.round(C.reso.bonus * 100) + '%)', 180, 142, 11, P.paper, 'center', 800);
-    var y0 = 160;
-    if (S.friendJoined) { paper(30, 156, 300, 28, 9, P.yellow); text('노란 버기 구출! 도움 스킬 1회', 180, 170, 12, P.ink, 'center', 900); y0 = 192; }
+    text('3층 클리어! 특별 선택', 180, 112, 22, P.lantern, 'center', 900, 4);
+    // (v0.5.1) 일반 가게처럼 「+별사탕」 (회의 #24: 공명 화면에만 빠져 있었음)
+    if (S.lastStars) { iconStar(150, 137, 8); text('+' + S.lastStars + ' 별사탕', 194, 138, 13, P.lantern, 'center', 900); }
+    text('하나만 골라요 · 금색 = 가진 부적과 공명(효과 +' + Math.round(C.reso.bonus * 100) + '%)', 180, 158, 11, P.paper, 'center', 800);
+    var y0 = 176;
+    if (S.friendJoined) { paper(30, 170, 300, 26, 9, P.yellow); text('노란 버기 구출! 도움 스킬 1회', 180, 183, 12, P.ink, 'center', 900); y0 = 206; }
     // 지금 가진 부적 (작게, 색 점으로 공명 짝 보이기)
     if (run.charms.length) {
       text('가진 부적', 24, y0 + 8, 10, '#aab4dd', 'left', 800);
@@ -779,8 +791,9 @@
       c.globalAlpha = 1;
     });
     var full = run.charms.length >= run.slots;
-    if (full) text('부적 칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, 533, 10, '#ff9aa3', 'center', 700);
-    text('고르면 HP +' + C.healBetweenFloors + ' 더 회복하고 4층으로 (4층은 더 세요!)', 180, 551, 11, '#aab4dd', 'center', 700);
+    if (full) text('부적 칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, 521, 10, '#ff9aa3', 'center', 700);
+    previewLine(run, 536);   // (v0.5.1) 다음 층 미리보기 (일반 가게와 같은 줄)
+    text('고르면 HP +' + C.healBetweenFloors + ' 더 회복하고 4층으로 (4층은 더 세요!)', 180, 553, 11, '#aab4dd', 'center', 700);
   }
 
   function rewardScreen(S) {
@@ -816,14 +829,7 @@
     }
     var full = run.charms.length >= run.slots;
     if (full) text('칸이 가득: 가장 오래된 「' + K.CHARMS[run.charms[0]].name + '」과 바꿔요', 180, y0 + 264, 11, '#ff9aa3', 'center', 700);
-    // v0.3 (회의 #12): 다음 층 보스와 그 방해 블록 미리보기 한 줄
-    var nx = nextPreview(run);
-    if (nx) {
-      var bx = 180 - (nx.w + 22) / 2;
-      c.fillStyle = P.junk; c.strokeStyle = P.ink; c.lineWidth = 2; c.beginPath(); c.rect(bx, 524, 16, 16); c.fill(); c.stroke();   // 회색 방해 블록 아이콘
-      iconJunk(bx + 8, 532, 7);
-      text(nx.s, bx + 22, 532, 12, P.paper, 'left', 900);
-    }
+    previewLine(run, 532);   // v0.3 (회의 #12): 다음 층 보스와 그 방해 블록 미리보기 한 줄
     text('HP +' + C.healBetweenFloors + ' 회복하고 ' + (run.floor + 1) + '층으로', 180, 551, 12, '#aab4dd', 'center', 700);
   }
 
@@ -832,6 +838,7 @@
     text('버기', 180, 96, 26, P.lantern, 'center', 900, 5);
     text('블록 레이드', 180, 134, 40, P.paper, 'center', 900, 6);
     text('Buggi Block Raid', 180, 166, 13, '#aab4dd', 'center', 700);
+    dailyBtn(S);   // (v0.5.1) 오늘의 던전
     var shOn = G.settings.shake === 'on'; // 시작 화면에서도 흔들림 켜기/끄기
     button(S, 'shakeToggle', 120, 46, 120, 24, '흔들림 ' + (shOn ? '켬' : '끔'), { size: 12, r: 13, fill: shOn ? P.lantern : P.paper });
     // 무대
@@ -866,6 +873,7 @@
   }
 
   function overScreen(S) {
+    if (S.dailyInfo) { dailyOver(S); return; }
     var o = S.overInfo, win = S.screen === 'win';
     overlayBg();
     paper(26, 130, 308, 360, 20, P.night);
@@ -888,6 +896,137 @@
     if (o.stars) { text('이번 판 클리어 보상 ★ +' + o.stars, 180, y + 63, 13, P.lantern, 'center', 800); }
     button(S, 'retry', 46, 418, 166, 54, '다시 하기', { size: 21 });
     button(S, 'map', 220, 418, 94, 54, '지도', { size: 17, fill: P.paper });
+  }
+
+
+  // ───── (v0.5.1) 오늘의 던전 ─────
+  var FAMEMO = { red: '빨강', blue: '파랑', green: '초록' };
+  function dateKo(d) { var a = d.split('-'); return a[0] + '. ' + (+a[1]) + '. ' + (+a[2]) + '.'; }
+  function dailyBtn(S) {
+    var date = G.daily.today(), rec = G.storage.getDaily(date), o = rec.off;
+    var lab = rec.done && o ? '오늘의 던전 ✓ ' + (o.win ? '정복!' : o.floor + '층') : '오늘의 던전 ▶';
+    button(S, 'daily', 84, 178, 192, 34, lab, { size: 15, r: 17, fill: rec.done ? '#bff0cf' : '#FFD166' });
+  }
+  /** 안내 창 (아무 화면에서나 위에) */
+  function dailyCard(S) {
+    var dc = S.dailyCard, def = dc.def, sd = C.stages[def.stage - 1], a = Math.min(1, dc.t / 0.2), rec = dc.rec;
+    overlayBg();
+    S.buttons = [];   // 창 밖 버튼은 안 눌림
+    c.save(); c.globalAlpha = a; c.translate(0, (1 - a) * 16);
+    paper(22, 118, 316, 408, 20, sd.theme.arena);
+    c.fillStyle = sd.theme.accent; rr(22, 118, 316, 10, 5); c.fill();
+    text('오늘의 던전', 180, 156, 26, '#FFD166', 'center', 900, 4);
+    text(dateKo(dc.date) + ' · 모두 같은 던전', 180, 184, 12, '#d5dae8', 'center', 800);
+    stageIcon(sd.id, 92, 222, 16, S.time);
+    text('스테이지 ' + def.stage, 120, 212, 11, '#aab4dd', 'left', 800);
+    text(sd.name, 120, 232, 20, P.paper, 'left', 900, 3);
+    for (var r = 0; r < 2; r++) { ruleIcon(sd.rules[r][0], 52, 270 + r * 28, 10, S.time); text(sd.rules[r][1], 70, 271 + r * 28, 12, P.paper, 'left', 800); }
+    text('강화 없이 · 부적 가게도 모두 같아요', 180, 334, 12, sd.theme.accent, 'center', 800, 3);
+    var y = 364;
+    if (rec.done && rec.off) {
+      paper(44, y - 16, 272, 50, 12, '#fff1b8');
+      text('오늘 공식 기록: ' + (rec.off.win ? '정복! ⭐' + rec.off.stars : rec.off.floor + '층' + (rec.off.quit ? ' (중간에 나감)' : '')), 180, y, 14, P.ink, 'center', 900);
+      text('지금부터는 연습 판이에요', 180, y + 20, 11, '#4a5262', 'center', 800);
+    } else if (dc.cont) {
+      text('하던 ' + (dc.cont.daily.official ? '공식' : '연습') + ' 판이 있어요 · ' + dc.cont.floor + '층', 180, y + 4, 14, P.lantern, 'center', 900, 3);
+    } else if (dc.official) {
+      text('첫 판만 공식 기록! 그 뒤는 연습', 180, y + 4, 15, P.lantern, 'center', 900, 3);
+    } else text('공식 판을 시작했어요 · 지금은 연습', 180, y + 4, 13, P.paper, 'center', 800, 3);
+    if (dc.noSave) {
+      paper(40, 404, 280, 38, 10, '#3a1d2e');
+      text('이 브라우저는 기록을 저장하지 못해요', 180, 417, 12, '#ffb3ba', 'center', 900);
+      text('(시크릿 창 등) · 닫으면 오늘 기록이 사라져요', 180, 432, 10, '#ffb3ba', 'center', 700);
+    }
+    button(S, 'dailyGo', 44, 456, 180, 52, dc.cont ? '이어하기' : rec.done ? '연습하기' : '출발!', { size: 20, fill: '#FFD166' });
+    button(S, 'dailyClose', 232, 456, 84, 52, '닫기', { size: 16, fill: P.paper });
+    c.restore();
+  }
+  /** 데일리 판 결과 (패배·정복) */
+  function dailyOver(S) {
+    var o = S.dailyInfo, sd = C.stages[o.stage - 1];
+    overlayBg();
+    paper(24, 104, 312, 446, 20, P.night);
+    c.fillStyle = sd.theme.accent; rr(24, 104, 312, 10, 5); c.fill();
+    text('오늘의 던전 · ' + (o.official ? '공식 기록' : '연습 판'), 180, 136, 14, o.official ? '#FFD166' : '#aab4dd', 'center', 900);
+    if (o.win) {
+      G.sprites.draw(c, 'buggi', 130, 244, Math.sin(S.time * 4) * 0.08, 1, 0.9);
+      G.sprites.draw(c, 'ybuggi', 230, 244, -Math.sin(S.time * 4) * 0.08, 1, 0.9);
+      text('던전 정복!', 180, 168, 28, P.lantern, 'center', 900, 5);
+    } else {
+      G.sprites.draw(c, 'buggi', 180, 244, 0.25, 1, 0.9);
+      text(o.quit ? '중간에 나갔어요' : '쓰러졌어요', 180, 168, 26, P.paper, 'center', 900, 5);
+    }
+    floorBars(150, 306, 50, 5, o, 14);
+    text(sd.name + ' ' + (o.win ? '5층 정복' : o.floor + '층까지') + ' · 최고 콤보 ' + o.combo, 180, 326, 14, P.paper, 'center', 800);
+    var rs = o.reso.length ? '공명: ' + o.reso.map(function (id) { return K.CHARMS[id].name; }).join(' · ') : '공명 없음';
+    text(rs, 180, 348, 12, o.reso.length ? '#ffd84a' : '#aab4dd', 'center', 800);
+    for (var k = 0; k < 3; k++) iconStar(150 + k * 30, 376, 10, k < o.stars ? P.lantern : 'rgba(255,255,255,.18)');
+    if (o.saved === false) text('저장이 안 돼 이 기록은 남지 않아요', 180, 404, 11, '#ff9aa3', 'center', 800);
+    else if (!o.official && o.rec && o.rec.off) text('공유는 오늘 공식 기록(' + (o.rec.off.win ? '정복' : o.rec.off.floor + '층') + ')으로 해요', 180, 404, 11, '#aab4dd', 'center', 700);
+    button(S, 'dailyCopy', 40, 424, 136, 50, '공유 글 복사', { size: 15, fill: '#FFD166' });
+    button(S, 'dailyCardShow', 184, 424, 136, 50, '결과 카드', { size: 15, fill: '#FFD166' });
+    button(S, 'dailyAgain', 40, 484, 136, 50, '연습 한 판', { size: 15, fill: P.paper });
+    button(S, 'title', 184, 484, 136, 50, '처음으로', { size: 15, fill: P.paper });
+  }
+  /** 층 막대 5개: 깬 층 #FFD166, 쓰러진 층 반투명, 못 간 층 흐림. (x0, 바닥 y, 가장 큰 높이, 칸 수, 결과, 막대 너비) */
+  function floorBars(x0, yb, hMax, n, o, bw) {
+    var gap = bw * 0.8, tot = n * bw + (n - 1) * gap, sx = 180 - tot / 2;
+    for (var f = 1; f <= n; f++) {
+      var h = hMax * (0.35 + 0.65 * f / n), x = sx + (f - 1) * (bw + gap);
+      var done = o.win || f < o.floor, died = !o.win && f === o.floor;
+      rr(x, yb - h, bw, h, Math.min(6, bw / 3));
+      c.fillStyle = done ? C.daily.cardBar : died ? 'rgba(255,209,102,.35)' : 'rgba(255,255,255,.12)'; c.fill();
+      c.lineWidth = 1.5; c.strokeStyle = P.ink; c.stroke();
+    }
+  }
+  /** 결과 카드 360×480 을 ctx 에 그림 (share.js 가 오프스크린 캔버스로 부름). 타사 요소 없음: 글·도형·이 게임 아이콘·버기 그림만 */
+  function drawCard(ctx, o) {
+    var keep = c; c = ctx;
+    try {
+      var W = C.daily.cardW, H = C.daily.cardH, sd = C.stages[o.stage - 1];
+      c.fillStyle = C.daily.cardBg; c.fillRect(0, 0, W, H);
+      c.fillStyle = sd.theme.accent; c.fillRect(0, 0, W, 12);   // 스테이지 강조색 띠
+      c.globalAlpha = 0.12; c.fillRect(0, 12, W, 4); c.globalAlpha = 1;
+      for (var i = 0; i < 18; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.08 + (i % 3) * 0.06) + ')'; c.beginPath(); c.arc((i * 97) % W, 24 + (i * 53) % (H - 60), 1 + (i % 2), 0, 7); c.fill(); }
+      text('버기 블록 레이드', 180, 46, 24, P.paper, 'center', 900, 4);
+      text('오늘의 던전 · ' + dateKo(o.date), 180, 74, 13, '#d5dae8', 'center', 800);
+      c.fillStyle = 'rgba(255,255,255,.07)'; rr(30, 92, 300, 44, 14); c.fill();
+      stageIcon(sd.id, 64, 112, 14, 0);
+      text(sd.name, 92, 114, 18, sd.theme.accent, 'left', 900, 3);
+      text(o.win ? '정복!' : o.floor + '층', 316, 114, 22, C.daily.cardBar, 'right', 900, 3);
+      // 층 막대
+      floorBars(0, 262, 100, 5, o, 30);
+      for (var f = 1; f <= 5; f++) text(f + '층', 180 - (5 * 30 + 4 * 24) / 2 + (f - 1) * 54 + 15, 278, 11, '#aab4dd', 'center', 800);
+      // 공명 부적
+      text('공명 부적', 40, 312, 12, '#aab4dd', 'left', 800);
+      if (o.reso.length) o.reso.slice(0, 4).forEach(function (id, k) {
+        var x = 64 + k * 56; c.beginPath(); c.arc(x, 346, 22, 0, 7); c.fillStyle = '#ffe58a'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffd84a'; c.stroke();
+        iconCharm(id, x, 346, 13); famDot(K.CHARMS[id].fam, x + 17, 328, 5);
+      });
+      else text('없음', 64, 346, 14, '#6b7190', 'left', 800);
+      // 최고 콤보 · 별
+      text('최고 콤보', 40, 396, 12, '#aab4dd', 'left', 800);
+      text(String(o.combo | 0), 40, 424, 30, P.paper, 'left', 900, 4);
+      for (var k2 = 0; k2 < 3; k2++) iconStar(150 + k2 * 34, 414, 13, k2 < o.stars ? C.daily.cardBar : 'rgba(255,255,255,.18)');
+      text('jetbench.github.io/bwebgame', 40, 462, 10, '#6b7190', 'left', 700);
+      G.sprites.draw(c, 'buggi_safe', 306, 470, 0, 1, 0.78);   // 작은 버기 (원본과 같은 path·색, 크기만)
+    } finally { c = keep; }
+  }
+  /** 결과 카드 보기: 0.4초 튀어 오르며 등장 */
+  function cardView(S) {
+    var cv = S.cardView, u = Math.min(1, cv.t / C.daily.popSec);
+    overlayBg();
+    S.buttons = [];
+    var sc = G.settings.reduce ? 1 : (u < 1 ? 0.6 + 0.4 * (1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2)) : 1);   // easeOutBack
+    var w = 288, h = 384, x = 36, y = 52;
+    c.save(); c.translate(x + w / 2, y + h / 2); c.scale(sc, sc); c.globalAlpha = Math.min(1, 0.3 + u);
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(-w / 2 + 4, -h / 2 + 6, w, h);
+    c.drawImage(cv.canvas, -w / 2, -h / 2, w, h);
+    c.lineWidth = 3; c.strokeStyle = P.ink; c.strokeRect(-w / 2, -h / 2, w, h);
+    c.restore();
+    text('360×480 결과 카드', 180, 452, 11, '#aab4dd', 'center', 700);
+    button(S, 'cardSave', 40, 468, 180, 52, '그림 저장', { size: 18, fill: '#FFD166' });
+    button(S, 'cardClose', 228, 468, 92, 52, '닫기', { size: 16, fill: P.paper });
   }
 
   // ───── (v0.4) 스테이지 지도 ─────
@@ -1072,6 +1211,8 @@
     }
     c.restore();
     if (S.omen) omenVignette(S);
+    if (S.dailyCard) dailyCard(S);
+    if (S.cardView) cardView(S);
     if (S.confirm) confirmBox(S);
     if (S.settingsOpen) settings(S);
     G.fx.drawFlash(c, C.W, C.H);
@@ -1102,7 +1243,7 @@
   }
 
   G.render = {
-    init: init, resize: resize, frame: frame, toLogical: toLogical,
+    init: init, resize: resize, frame: frame, toLogical: toLogical, drawCard: drawCard,
     cellCenter: function (i) { return [C.boardX + (i % N + 0.5) * CELL, C.boardY + (((i / N) | 0) + 0.5) * CELL]; },
     colorOf: function (v) { return (COLORS[v] || COLORS[4])[0]; }
   };

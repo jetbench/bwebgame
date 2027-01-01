@@ -23,6 +23,8 @@
     kind: 'free', rc: 'seoul', lic: 1, licRec: store.getLic(), official: false, offId: null, dailyDate: null,
     fovT: null, flameT0: -9, shakeMs: C.shakeMs, kickHold: false
   };
+  // (v0.3.1 스프린트 #22) 공용 손맛 ../../shared/feel.js — 번쩍임만 (히트스톱 상한 0 = 레이싱은 안 멈춤)
+  var FEEL = G.feel = window.BuggiFeel ? window.BuggiFeel.create({ stopMax: 0 }) : { flash: function () { }, flashAlpha: function () { return 0; }, step: function (d) { return d; }, reset: function () { }, stopT: 0 };
   G.main = {};
 
   // ───── 기록 · 메달 · 해금 ─────
@@ -325,6 +327,8 @@
         S.flameT0 = S.time;   // 불꽃 켜는 순간 1.6배 → 200ms 에 돌아옴
         if (d.kick) {   // 순간 부스트 성공 (단계만큼)
           var lv = d.lv || 1, FX = C.fx;
+          // (v0.3.1) 공용 손맛: 발동 그 프레임에 흰 번쩍임(단계별 세기) + 단계 음. 히트스톱 없음(레이싱 흐름 유지)
+          FEEL.flash(FX.feelFlash[lv - 1]); S.feelA = FX.feelFlashA[lv - 1]; A.tier(lv); S.lastBoost = { at: performance.now(), lv: lv, frame: G.debug ? G.debug.frames : 0 };
           if (lv === 3) {   // 큰 부스트: 흔들림 4px·180ms + FOV 펀치(120ms 넓게 → 600ms 복귀) + 저음 쿵·바람. 히트스톱·슬로 없음
             A.big(); S.kickFx = 0.6; S.boostFlash = Math.max(S.boostFlash, 0.22); shake(FX.bigShakePx, FX.bigShakeMs, FX.bigShakePx); if (S.shake === 'on') S.fovT = 0;
             pop('큰 부스트!!', C.drift.stageCols[2], 40, 0.85, 0.46);
@@ -402,6 +406,7 @@
     if (S.chainFx) { S.chainFx.t -= dt; if (S.chainFx.t <= 0) S.chainFx = null; }
     if (S.multFx > 0) S.multFx -= dt;
     if (S.boostFlash > 0) S.boostFlash -= dt;
+    FEEL.step(dt);   // (v0.3.1) 번쩍임 줄이기 (히트스톱 없음: 돌려받는 dt 는 안 씀)
     if (S.stockFx > 0) S.stockFx -= dt;
     if (S.kickFx > 0) S.kickFx -= dt;
     if (S.fovT != null) { S.fovT += dt; if (S.fovT > C.fx.bigFovIn + C.fx.bigFovOut) S.fovT = null; }
@@ -430,6 +435,7 @@
     var sx = 0, sy = 0;
     if (S.shakeT > 0 && S.shake === 'on') { var k = S.shakeT / (S.shakeMs / 1000); sx = Math.sin(S.time * 90) * S.shakeA * k; sy = Math.cos(S.time * 77) * S.shakeA * k; }
     if (S.shake === 'on' && S.boostK > 0.05) { sx += Math.sin(S.time * 63) * 1.1 * S.boostK; sy += Math.cos(S.time * 71) * 0.9 * S.boostK; }   // 부스터 잔떨림 (약하게 · 흔들림 끔이면 없음)
+    var SM = C.shakePx; sx = Math.max(-SM, Math.min(SM, sx)); sy = Math.max(-SM, Math.min(SM, sy)); S.lastShake = Math.max(Math.abs(sx), Math.abs(sy));   // (v0.3.1) 흔들림 합계 ≤2px
     if (S.closeup) { var cb = 4.6; R.setCam(me.x - Math.cos(S.camYaw) * cb, me.y - Math.sin(S.camYaw) * cb, 3.0, S.camYaw, 24, baseF, W / 2, H * 0.42); return; }   // 확인용 가까운 카메라 (debug)
     R.setCam(cx, cy, CAM.height, S.camYaw, CAM.pitchDeg, F, W / 2 + sx, H * 0.56 + sy);
   }
@@ -446,6 +452,7 @@
     R.world3d({ cars: cars, fx: S.fx, env: env, me: me });
     R.overlay(env, me.speed, S.boostK || 0);
     if (S.boostFlash > 0) { c.fillStyle = 'rgba(150,220,255,' + (S.boostFlash * 0.6) + ')'; c.fillRect(0, 0, sz.w, sz.h); }
+    var fa = FEEL.flashAlpha(S.feelA || 0.3); if (fa > 0) { c.fillStyle = 'rgba(255,255,255,' + fa.toFixed(3) + ')'; c.fillRect(0, 0, sz.w, sz.h); }   // (v0.3.1) 부스트 발동 흰 번쩍임
   }
 
   // ───── HUD ─────
@@ -770,6 +777,7 @@
     if (!dev) return;
     G.debug = {
       starts: 0,
+      event: function (e) { handleEvent(e); },   // (v0.3.1) 검사용: 게임 이벤트 하나를 화면 처리기로 (부스트 번쩍임·단계 음)
       start: function (city, mode, how) { S.city = city; S.mode = mode; startRace(mode, how || (mode === 'lic' ? 'lic' : 'free')); },
       lic: function (n) { S.lic = n; startRace('lic', 'lic'); },
       daily: function () { startRace('ta', 'daily'); },
