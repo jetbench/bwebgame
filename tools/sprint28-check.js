@@ -194,7 +194,7 @@ if (want('sim')) {
     paths.step = await floatsAfter(async function () { await pf.click('#mAwake'); await pf.waitForTimeout(200); await pf.click('[data-n="0"]'); });
     await pf.waitForTimeout(1000);
     var hasObs = await pf.$('#obsTap'); if (hasObs) { await pf.click('#obsTap'); await pf.waitForTimeout(300); await pf.click('#obsOk'); await pf.waitForTimeout(200); }
-    await pf.evaluate(function () { SV.ui.eventCard('leak'); }); await pf.waitForTimeout(200);
+    await pf.evaluate(function () { SV.ui.eventCard('leak'); }); await pf.waitForTimeout(350);   // (#29) 4번 v0.3.1: 카드 뜬 뒤 300ms 입력 무시
     paths.event = await floatsAfter(async function () { await pf.click('[data-o="1"]'); });
     await pf.click('#mOk'); await pf.waitForTimeout(300);
     var slept = await pf.evaluate(function () { return SV.Sim.canSleep(SV.S); });
@@ -264,14 +264,14 @@ if (want('sim')) {
     check('sleep 동면 점프 ' + sj.sec + '초 (≤1.2) · 날짜 카운터 ' + sj.c0 + ' → ' + sj.c1 + '일째 · 별빛 늘어남 ×' + sj.stretch, !sj.timeout && sj.sec <= 1.2 && sj.c1 === sj.day && sj.c0 < sj.c1 && sj.mono && sj.stretch >= 6, JSON.stringify(sj));
     check('sleep 지나친 관측이 있으면 카운터 옆 회색 #A9B6D8 「놓친 관측 −3」', sj.miss === '놓친 관측 −3' && sj.col === 'rgb(169, 182, 216)', sj.miss + ' ' + sj.col);
     // 깨어난 뒤 사건 카드까지 정리하고 도착
-    for (var g = 0; g < 4; g++) { var o = await ps.$('[data-o="1"]:not([disabled])') || await ps.$('[data-o="0"]'); if (o) { await o.click(); await ps.waitForTimeout(150); var ok2 = await ps.$('#mOk'); if (ok2) { await ok2.click(); await ps.waitForTimeout(200); } } }
+    for (var g = 0; g < 4; g++) { await ps.waitForTimeout(320); var o = await ps.$('[data-o="1"]:not([disabled])') || await ps.$('[data-o="0"]'); if (o) { await o.click(); await ps.waitForTimeout(150); var ok2 = await ps.$('#mOk'); if (ok2) { await ok2.click(); await ps.waitForTimeout(200); } } }
     await shot(ps, 'after-sleep.png');
     // 탭하면 넘어감 + 관측 없는 구간(세레스 출발 전에 먼저 한 칸 깨어 → 남은 칸엔 관측 없음)은 「놓친 관측」 없음
     await orbitAt(ps, 4);
     await ps.click('#bGo'); await ps.waitForTimeout(200);
     await ps.click('#mAwake'); await ps.waitForTimeout(200); await ps.click('[data-n="0"]'); await ps.waitForTimeout(1100);
     var ob2 = await ps.$('#obsTap'); if (ob2) { await ob2.click(); await ps.waitForTimeout(200); await ps.click('#obsOk'); await ps.waitForTimeout(200); }
-    for (var g2 = 0; g2 < 2; g2++) { var o2 = await ps.$('[data-o="1"]:not([disabled])') || await ps.$('[data-o="0"]'); if (o2) { await o2.click(); await ps.waitForTimeout(150); var k2b = await ps.$('#mOk'); if (k2b) { await k2b.click(); await ps.waitForTimeout(200); } } }
+    for (var g2 = 0; g2 < 2; g2++) { await ps.waitForTimeout(320); var o2 = await ps.$('[data-o="1"]:not([disabled])') || await ps.$('[data-o="0"]'); if (o2) { await o2.click(); await ps.waitForTimeout(150); var k2b = await ps.$('#mOk'); if (k2b) { await k2b.click(); await ps.waitForTimeout(200); } } }
     var canS = await ps.$('#bSleep:not([disabled])');
     if (canS) {
       var sk = await ps.evaluate(function () { return new Promise(function (ok) {
@@ -380,13 +380,14 @@ if (want('sim')) {
     var clear6 = function () { try { if (!sessionStorage.getItem('s28g6')) { localStorage.clear(); sessionStorage.setItem('s28g6', '1'); } } catch (e) { /* 무시 */ } };
     var p6 = await open(G6, { pc: true, w: 1280, h: 720, dpr: 1, init: clear6, wait: 900 });
     var ti = await p6.evaluate(function () { return { parts: document.getElementById('tParts').textContent, ver: document.getElementById('verT').textContent, cv: G.CONFIG.version }; });
-    check('g6 첫 화면 「입자 켬」(상태 표시) · 버전 글자 = 실제 버전 ' + ti.cv, ti.parts === '입자 켬' && ti.ver.indexOf(ti.cv + ' ·') === 0 && ti.cv === 'v0.6.1', JSON.stringify(ti));
+    check('g6 첫 화면 「입자 켬」(상태 표시) · 버전 글자 = 실제 버전 ' + ti.cv, ti.parts === '입자 켬' && ti.ver.indexOf(ti.cv + ' ·') === 0 && /^v0\.6\.\d+$/.test(ti.cv), JSON.stringify(ti));
     await p6.click('#tParts'); await p6.waitForTimeout(100);
     var t2 = await p6.evaluate(function () { return document.getElementById('tParts').textContent; });
     check('g6 누르면 「입자 끔」', t2 === '입자 끔', t2);
     await p6.click('#tParts');
     var html6 = fs.readFileSync(path.join(ROOT, 'games/06-buggi-quest/index.html'), 'utf8');
-    check('g6 index.html 버전 글자 기본값 = v0.6.1 (JS 전에도 맞음)', /id="verT">v0\.6\.1 ·/.test(html6));
+    var cfg6 = /version: '(v[\d.]+)'/.exec(fs.readFileSync(path.join(ROOT, 'games/06-buggi-quest/js/config.js'), 'utf8'))[1];   // (#29) v0.6.2 부터 실제 버전과 비교
+    check('g6 index.html 버전 글자 기본값 = config ' + cfg6 + ' (JS 전에도 맞음)', html6.indexOf('id="verT">' + cfg6 + ' ·') >= 0);
     await p6.evaluate(function () { G.debug.start('knight'); G.debug.region(0); G.debug.W().p.hp = 1e6; }); await p6.waitForTimeout(500);
     // (a) 걷는 중 끌림: 몹 무리 오른쪽, 왼쪽으로 도망 → 끌림이 거의 0 · 멈추면 다시 끌림 · 프레임당 변화 ≤2px
     var cw = await p6.evaluate(function () { return new Promise(function (ok) {
@@ -473,7 +474,7 @@ if (want('sim')) {
   if (PROD) {
     var pp = await open(PROD.replace(/\/?$/, '/') + 'games/04-star-voyage/', { wait: 1500 });
     var st4 = await pp.evaluate(function () { return { v: SV.VERSION, hook: typeof SV.ui.obs, G: typeof window.G }; });
-    check('prod 4번 열림 · ' + st4.v + ' · 시험 훅 없음 · G.debug 없음', st4.v === 'v0.3' && st4.hook === 'undefined' && st4.G === 'undefined', JSON.stringify(st4));
+    check('prod 4번 열림 · ' + st4.v + ' · 시험 훅 없음 · G.debug 없음', /^v0\.3(\.\d+)?$/.test(st4.v) && st4.hook === 'undefined' && st4.G === 'undefined', JSON.stringify(st4));
     await pp.ctx.close();
   }
   await browser.close();

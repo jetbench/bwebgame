@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="only light">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#EEF0EA">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
+<title>버기 스포츠 대회 · Buggi Sports Cup</title>
+<style>
+  :root { color-scheme: only light; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #EEF0EA;
+    overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #game { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #1F2A6B; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="버기 스포츠 대회 게임 화면. 높이뛰기는 꾹 눌러 달리다가 선에서 손을 떼 발을 구르고, 공중에서 한 번 더 탭하면 몸을 젖힙니다. 달리기는 왼쪽·오른쪽을 박자 링에 맞춰 번갈아 탭합니다. 컬링은 돌을 뒤로 당겼다 놓아 던지고, 미끄러지는 동안 화면을 문질러 스위핑합니다."></canvas>
+<noscript>이 게임은 JavaScript가 필요합니다.</noscript>
+<!-- 일반 script, 전역 window.G. 빌드/모듈/fetch 없음 (file:// 실행 가능). 소리·손맛은 사이트 공용 ../../shared/audio.js · feel.js -->
+<script src="js/config.js"></script>
+<script src="js/events/highjump.js"></script>
+<script src="js/events/sprint.js"></script>
+<script src="js/events/curling.js"></script>
+<script src="js/meet.js"></script>
+<script src="js/daily.js"></script>
+<script src="js/storage.js"></script>
+<script src="../../shared/audio.js"></script>
+<script src="../../shared/feel.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/home.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

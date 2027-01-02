@@ -5,7 +5,7 @@
   'use strict';
   var SV = window.SV = window.SV || {};
 
-  SV.VERSION = 'v0.3';
+  SV.VERSION = 'v0.3.1';
   SV.KEYS = { save: 'buggi4_save', prev: 'buggi4_prev', dex: 'buggi4_dex', crew: 'buggi4_crew', shake: 'buggi4_shake', mute: 'buggi4_mute', best: 'buggi4_best', seen: 'buggi4_seen', stickers: 'buggi4_stickers' };
 
   /* 하루 자원 변화 (0~100 눈금). 봇으로 맞춘 값 — docs/star-voyage-bot-report.md */

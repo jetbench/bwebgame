@@ -11,7 +11,7 @@
  * feel    shared/feel.js: 8번 부스트 발동 같은 프레임 번쩍임 · 1·2·3단 음 서로 다름 · 히트스톱 없음 · 흔들림 ≤2px · 흔들림 끔 존중
  * bot     2번 곡선(시드 1·4242·9001·7 평균: 처음 봇 단조·인접 ≥2pp · 잘하는 봇 얼음 ≤82% · 전 스테이지 ≥50%) · 오늘의 던전 30일 처음 봇 편차 ≤15pp
  * regress 8번 기존 검사(play-check · v03-check, 8번은 v0.4 6도시) · 봇(bot-sim) · tools/sprint24-check.js(8번 v0.4 · 6·2번 버그 재현) ·
- *         (#25) tools/sprint25-check.js · (#26) tools/sprint26-check.js · (#27) tools/sprint27-check.js · (#28) tools/sprint28-check.js · 9번 play-check · 9번 unit-test · bot-sim 종료 코드 0
+ *         (#25) tools/sprint25-check.js · (#26) tools/sprint26-check.js · (#27) tools/sprint27-check.js · (#28) tools/sprint28-check.js · (#29) tools/sprint29-check.js · 11번 bot-sim · 9번 play-check · 9번 unit-test · bot-sim 종료 코드 0
  * --prod: 운영 허브·2·8번 200 · G.debug 없음 */
 'use strict';
 var path = require('path'), fs = require('fs'), cp = require('child_process');
@@ -31,7 +31,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 var results = [];
 function check(name, ok, info) { results.push([name, !!ok]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
 function want(n) { return !ONLY || ONLY.indexOf(n) >= 0; }
-var GAMES_DIR = ['01-sky-raid', '02-block-raid', '03-buggi-dig', '04-star-voyage', '05-block-jigsaw', '06-buggi-quest', '08-city-drift', '09-daily-english'];   // 7·10번은 2027-01-03 종료 (빈 번호)
+var GAMES_DIR = ['01-sky-raid', '02-block-raid', '03-buggi-dig', '04-star-voyage', '05-block-jigsaw', '06-buggi-quest', '08-city-drift', '09-daily-english', '11-buggi-sports'];   // 7·10번은 2027-01-03 종료 (빈 번호) · 11번 = 스프린트 #29 (허브 「오늘」 띠는 아직 7칸)
 
 /** games/list.js 를 node 에서 읽기 */
 function listJs() { var ctx = {}; require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'games/list.js'), 'utf8'), { window: ctx }); return ctx.BUGGI_GAMES; }
@@ -391,6 +391,8 @@ function runNode(file, a, timeout) {
       ['스프린트 26 (9번 v0.2 점등·조기 종료·표하슬핑·콤보·주간 도장·공유 · 8번 v0.4.2)', 'tools/sprint26-check.js'],
       ['스프린트 27 (6번 v0.6 카메라·분위기·처치 손맛·무력화 정예·첫 대장 · 저장 보존)', 'tools/sprint27-check.js'],
       ['스프린트 28 (4번 v0.3 관측 순간·스티커·떠오름·위기 컷인·동면 점프 · 6번 v0.6.1 · 9번 v0.2.2)', 'tools/sprint28-check.js'],
+      ['스프린트 29 (11번 버기 스포츠 대회 v0.1 · 6번 번쩍임 ≤3Hz · 4번 동면 헛클릭)', 'tools/sprint29-check.js'],
+      ['11번 bot-sim (봇 3종·상한·대안 입력·컬링 1만 샷·데일리)', 'games/11-buggi-sports/tools/bot-sim.js'],
       ['9번 play-check (모의 인식·읽어 주기)', 'games/09-daily-english/tools/play-check.js'],
       ['9번 단위 시험 (KST · 장면 순환 고정)', 'games/09-daily-english/tools/unit-test.js']].forEach(function (t) {
       var r = runNode(t[1], []), tail = r.out.trim().split('\n').slice(-1)[0];

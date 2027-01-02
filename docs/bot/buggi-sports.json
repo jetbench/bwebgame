@@ -1,0 +1,266 @@
+{
+ "n": 1000,
+ "events": {
+  "hj": {
+   "rand": {
+    "gold": 0,
+    "silverUp": 0,
+    "bronzeUp": 0.3,
+    "mean": 0.871,
+    "median": 1.1
+   },
+   "novice": {
+    "gold": 1,
+    "silverUp": 14.2,
+    "bronzeUp": 63.4,
+    "mean": 1.387,
+    "median": 1.39
+   },
+   "good": {
+    "gold": 53.9,
+    "silverUp": 96.3,
+    "bronzeUp": 100,
+    "mean": 1.554,
+    "median": 1.57
+   }
+  },
+  "sp": {
+   "rand": {
+    "gold": 0,
+    "silverUp": 0,
+    "bronzeUp": 0.4,
+    "mean": 14.15,
+    "median": 14.166
+   },
+   "novice": {
+    "gold": 0,
+    "silverUp": 1.6,
+    "bronzeUp": 63.8,
+    "mean": 12.72,
+    "median": 12.701
+   },
+   "good": {
+    "gold": 41.6,
+    "silverUp": 100,
+    "bronzeUp": 100,
+    "mean": 10.38,
+    "median": 10.37
+   }
+  },
+  "cu": {
+   "rand": {
+    "gold": 0.3,
+    "silverUp": 1,
+    "bronzeUp": 7.5,
+    "mean": 1.052,
+    "median": 0
+   },
+   "novice": {
+    "gold": 14.5,
+    "silverUp": 45,
+    "bronzeUp": 73.5,
+    "mean": 5.095,
+    "median": 5
+   },
+   "good": {
+    "gold": 61.5,
+    "silverUp": 91,
+    "bronzeUp": 98.2,
+    "mean": 7.983,
+    "median": 8
+   }
+  }
+ },
+ "checks": [
+  {
+   "name": "hj 처음 봇 동메달 이상 60~75%",
+   "ok": true,
+   "info": "63.4%"
+  },
+  {
+   "name": "hj 잘함 봇 금 35~70%",
+   "ok": true,
+   "info": "53.9%"
+  },
+  {
+   "name": "hj 무작위 봇 < 처음 봇 < 잘함 봇 (평균)",
+   "ok": true,
+   "info": "0.871 / 1.387 / 1.554"
+  },
+  {
+   "name": "sp 처음 봇 동메달 이상 60~75%",
+   "ok": true,
+   "info": "63.8%"
+  },
+  {
+   "name": "sp 잘함 봇 금 35~70%",
+   "ok": true,
+   "info": "41.6%"
+  },
+  {
+   "name": "sp 무작위 봇 < 처음 봇 < 잘함 봇 (평균)",
+   "ok": true,
+   "info": "14.15 / 12.72 / 10.38"
+  },
+  {
+   "name": "cu 처음 봇 동메달 이상 60~75%",
+   "ok": true,
+   "info": "73.5%"
+  },
+  {
+   "name": "cu 잘함 봇 금 35~70%",
+   "ok": true,
+   "info": "61.5%"
+  },
+  {
+   "name": "cu 무작위 봇 < 처음 봇 < 잘함 봇 (평균)",
+   "ok": true,
+   "info": "1.052 / 5.095 / 7.983"
+  },
+  {
+   "name": "달리기 자동 클릭(초당 30회) 기록 = 사람 한계(초당 10회) 기록 (차 ≤0.05초) · 초당 60회도 더 빠르지 않음 (상한 작동)",
+   "ok": true,
+   "info": "10회 14.641초 · 12회 15.662 · 30회 14.641 · 60회 15.662"
+  },
+  {
+   "name": "달리기 박자 맞춘 처음 봇이 마구 연타(10회/초)보다 0.8초 넘게 빠름",
+   "ok": true,
+   "info": "처음 12.72초 vs 연타 14.641초"
+  },
+  {
+   "name": "달리기 상한: 초당 30회 입력 중 받은 입력 간격 ≥ 1/12초",
+   "ok": true,
+   "info": "무효 322회"
+  },
+  {
+   "name": "달리기 꾹 누르기 리듬 vs 좌우 탭 메달 차 ≤10pp (novice)",
+   "ok": true,
+   "info": "동+ 63.8 / 69.8 · 금 0 / 0"
+  },
+  {
+   "name": "달리기 꾹 누르기 리듬 vs 좌우 탭 메달 차 ≤10pp (good)",
+   "ok": true,
+   "info": "동+ 100 / 100 · 금 41.6 / 42.8"
+  },
+  {
+   "name": "달리기 신호 전 입력 = 부정 출발 경고 1번 (다시 출발) · 두 번째는 무시",
+   "ok": true,
+   "info": "{\"warned\":true,\"phase\":\"set\"}"
+  },
+  {
+   "name": "컬링 1만 샷 터널링 0 (세부 스텝, 충돌 5648번)",
+   "ok": true,
+   "info": "터널 0 · 최대 세부 스텝 1 · 최대 겹침 3.48px"
+  },
+  {
+   "name": "컬링 모든 돌 20초 안 정지",
+   "ok": true,
+   "info": "최대 3.21초"
+  },
+  {
+   "name": "대회 한 판 ≤3분 (처음 봇, 결과 화면 4초·조준 2.5초씩 더함)",
+   "ok": true,
+   "info": "중앙 75.0초 · 최대 83.7초"
+  },
+  {
+   "name": "재시작(종목 init) ≤1초 (node 평균)",
+   "ok": true,
+   "info": "0.005ms"
+  },
+  {
+   "name": "봇 세션당 재시도 평균 ≥3 (아깝게 놓친 순간 루프 모형)",
+   "ok": true,
+   "info": "6.00번"
+  },
+  {
+   "name": "데일리 같은 날 = 같은 조건·시드·라이벌 기록",
+   "ok": true
+  },
+  {
+   "name": "데일리 30일 조건 ≥4가지 (하루 하나만 바뀜)",
+   "ok": true,
+   "info": "{\"bigCurl\":5,\"fastBeat\":4,\"slowIce\":4,\"fastIce\":6,\"tail\":4,\"highBar\":5,\"head\":2}"
+  },
+  {
+   "name": "이모지 한 줄 공유 형식",
+   "ok": true,
+   "info": "버기 컵 1/3 🦘1.57m🥇 🏃11.20🥈 🥌4점🥉"
+  },
+  {
+   "name": "KST 날짜 (UTC 14:59 → 같은 날 · 15:00 → 다음 날)",
+   "ok": true
+  },
+  {
+   "name": "상표 금지어(대회 상표 낱말 3가지) 0건",
+   "ok": true,
+   "info": ""
+  }
+ ],
+ "mash": {
+  "10": 14.641,
+  "12": 15.662,
+  "30": 14.641,
+  "60": 15.662
+ },
+ "alt": {
+  "novice": {
+   "tap": {
+    "gold": 0,
+    "silverUp": 1.6,
+    "bronzeUp": 63.8,
+    "mean": 12.72,
+    "median": 12.701
+   },
+   "hold": {
+    "gold": 0,
+    "silverUp": 2.5,
+    "bronzeUp": 69.8,
+    "mean": 12.641,
+    "median": 12.628
+   },
+   "diffBronze": 6,
+   "diffGold": 0
+  },
+  "good": {
+   "tap": {
+    "gold": 41.6,
+    "silverUp": 100,
+    "bronzeUp": 100,
+    "mean": 10.38,
+    "median": 10.37
+   },
+   "hold": {
+    "gold": 42.8,
+    "silverUp": 100,
+    "bronzeUp": 100,
+    "mean": 10.374,
+    "median": 10.366
+   },
+   "diffBronze": 0,
+   "diffGold": 1.2
+  }
+ },
+ "curling": {
+  "shots": 10000,
+  "tunnel": 0,
+  "maxSlideSec": 3.21,
+  "maxOverlapPx": 3.48,
+  "maxSub": 1,
+  "hits": 5648
+ },
+ "meetSec": {
+  "median": 75,
+  "max": 83.7
+ },
+ "restartMs": 0.005,
+ "retryAvg": 6,
+ "daily": {
+  "bigCurl": 5,
+  "fastBeat": 4,
+  "slowIce": 4,
+  "fastIce": 6,
+  "tail": 4,
+  "highBar": 5,
+  "head": 2
+ }
+}

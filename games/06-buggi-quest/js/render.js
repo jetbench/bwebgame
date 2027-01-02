@@ -298,8 +298,9 @@
     if (fx.flashF > 0) { fx.flashF = 0; fx.flashN = (fx.flashN || 0) + 1; ctx.save(); ctx.globalAlpha = C.flashA; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, VW, VH); ctx.restore(); }
     ctx.restore();
   }
-  /** (v0.6.1) 흰 번쩍임 1프레임 요청. 흔들림 끔(움직임 줄이기 포함)이면 켜지지 않음 · 0.25초 안 거듭 요청은 무시(깜빡임 반복 방지) */
-  function flash() { if (G.state.shake !== 'on') return false; var t = performance.now(); if (t - (fx.flashAt || -1e9) < 250) return false; fx.flashAt = t; fx.flashF = 1; return true; }
+  /** (v0.6.1) 흰 번쩍임 1프레임 요청. 흔들림 끔(움직임 줄이기 포함)이면 켜지지 않음 · (v0.6.2) 「입자 끔」(효과 끄기)에서도 꺼짐 ·
+   *  0.35초 안 거듭 요청은 무시 → 최대 약 2.9Hz (접근성 ≤3Hz, v0.6.1 은 250ms = 4Hz 였음) */
+  function flash() { if (G.state.shake !== 'on') return false; if (G.state.parts === 'off') return false; var t = performance.now(); if (t - (fx.flashAt || -1e9) < (C.flashGapMs || 350)) return false; fx.flashAt = t; fx.flashF = 1; return true; }
 
   function drawItem(it, S, W) {
     var o, d, sp, x, y;
