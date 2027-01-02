@@ -199,7 +199,7 @@
       var ns = Math.max(0, sp2 - loss - over); c.vx *= ns / sp2; c.vy *= ns / sp2;
     }
 
-    // (v0.4) 제주 옆바람: 구간 안에서 바람 방향으로 가로 가속 (0.6초에 걸쳐 커짐 · 돌풍 ±35%)
+    // (v0.4) 제주 옆바람: 구간 안에서 바람 방향으로 가로 가속 (0.6초에 걸쳐 커짐 · 돌풍 ±config.gim.wind.gust = ±45%)
     if (st.gim === 'wind') {
       c.windK = c.inGim && running ? Math.min(1, c.windK + dt / GM.wind.rampSec) : Math.max(0, c.windK - dt * 3);
       if (c.windK > 0 && c.speed > 2) {
@@ -228,7 +228,8 @@
         if (vn > 1.5 && c.wallT <= 0) { ev(st, 'wall', { v: vn, x: c.x + nr.nx * sg * 1.1, y: c.y + nr.ny * sg * 1.1 }); st.wallHits++; c.wallT = 0.25; }
         if (c.drifting && vn > D.failImpact) failDrift(st, c);
       }
-      if (c.windK > 0.3) { var rub = Math.max(0, 1 - C.gim.wind.rub * dt); c.vx *= rub; c.vy *= rub; }   // (v0.4) 바람에 밀려 돌담에 긁힘
+      // (v0.4) 바람에 밀려 돌담에 긁힘 — (v0.4.1) 바람이 그 벽 쪽으로 밀 때만 (바람 반대쪽 벽에 닿은 건 긁힘 아님)
+      if (c.windK > 0.3 && (c.wx * nr.nx + c.wy * nr.ny) * sg > 0) { var rub = Math.max(0, 1 - C.gim.wind.rub * dt); c.vx *= rub; c.vy *= rub; }
       var hd = angDiff(nr.a, c.a);
       if (Math.abs(hd) > 0.3 && Math.abs(hd) < 2.6) c.a += hd * 0.06;
       c.speed = Math.hypot(c.vx, c.vy);

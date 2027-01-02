@@ -2,7 +2,7 @@
  *  stage(id)      levels.js 한 칸 → {id, name, W, H, cells, hid, key, cols, pic}
  *  assisted(id)   3연패 도움판: 분대 배치 1곳(열 하나)을 더 풀기 쉬운 순서로 (계산 결과를 기억)
  *  dailyPic(date) KST 날짜 → 12×12 좌우 대칭 사탕 무늬 (정수만)
- *  daily(date)    그 그림 + 분대. 후보 여러 개 중 「풀이 봇 통과 + 처음 봇 실패율 25~45%」 인 첫 후보 (모두 같은 판) */
+ *  daily(date)    그 그림 + 분대 (chain 없음 = v0.1 규칙 그대로). 후보 여러 개 중 「풀이 봇 통과 + 처음 봇 실패율 25~45%」 인 첫 후보 (모두 같은 판) */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -19,7 +19,7 @@
       cols = g.cols; keys = g.keys;
       pic = K.parsePic(lv.pic, keys);
     }
-    return { id: lv.id, name: lv.name, W: pic.W, H: pic.H, cells: pic.cells, hid: pic.hid, key: pic.key, cols: cols, keys: keys, pic: lv.pic, tut: lv.tut || '', rest: !!lv.rest, force: lv.force || null, assist: lv.gen ? lv.gen.assist : null };
+    return { id: lv.id, name: lv.name, W: pic.W, H: pic.H, cells: pic.cells, hid: pic.hid, key: pic.key, cols: cols, keys: keys, pic: lv.pic, tut: lv.tut || '', rest: !!lv.rest, force: lv.force || null, assist: lv.gen ? lv.gen.assist : null, chain: lv.chain !== false };   // (v0.2) 스테이지 판 = 연쇄 합체 켬
   }
   function stage(id) {
     if (!cache[id]) { var lv = G.LEVELS.filter(function (l) { return l.id === id; })[0]; if (!lv) return null; cache[id] = build(lv); }
@@ -29,7 +29,7 @@
     if (acache[id] !== undefined) return acache[id];
     var d = stage(id), a = null;
     if (d && d.assist != null) { var q = B.reorder(d, d.assist); if (q) { var cs = d.cols.slice(); cs[d.assist] = q; a = { col: d.assist, cols: cs }; } }   // tools/bot-sim.js --tune 이 고른 열 하나
-    acache[id] = a ? { id: d.id, name: d.name, W: d.W, H: d.H, cells: d.cells, hid: d.hid, key: d.key, cols: a.cols, keys: d.keys, pic: d.pic, tut: '', rest: d.rest, force: null, assist: a.col } : null;
+    acache[id] = a ? { id: d.id, name: d.name, W: d.W, H: d.H, cells: d.cells, hid: d.hid, key: d.key, cols: a.cols, keys: d.keys, pic: d.pic, tut: '', rest: d.rest, force: null, assist: a.col, chain: d.chain } : null;
     return acache[id];
   }
 

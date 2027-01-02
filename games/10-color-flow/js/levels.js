@@ -1,7 +1,9 @@
-/* 버기 컬러 플로우 — 15스테이지 고정 레벨 (문자열 도트맵, 그림은 전부 자체 도트: 버기 세계 사물).
+/* 버기 컬러 플로우 — 스테이지 고정 레벨 (v0.2: 15개 · 수는 G.LEVELS.length 로만 셈) (문자열 도트맵, 그림은 전부 자체 도트: 버기 세계 사물).
  * 글자: . 빈칸 · o 주황● · s 하늘▲ · y 노랑★ · p 분홍♥ · b 파랑■ · 대문자 = 숨은 색(처음엔 「?」, 바깥에서 보이면 드러남)
  * keys: 열쇠 구슬 [x, y] (1번부터) — 지우면 그 번호로 잠긴 분대가 풀림. 분대: cols(직접 쓴 글) 또는 gen(만들기 값: seed·섞기 d·탄 범위).
- * gen 값은 tools/bot-sim.js --tune 으로 고른 것 (봇 실패율 곡선 톱니형). 탄 합 = 색별 구슬 수 (core.ammoCheck 로 검사). */
+ * gen 값은 tools/bot-sim.js --tune 으로 고른 것 (봇 실패율 곡선 톱니형). 탄 합 = 색별 구슬 수 (core.ammoCheck 로 검사).
+ * (v0.2) 연쇄 반영 다시 고름: early = 가장 안쪽 색 분대를 줄 앞쪽에 · deepN = 그 색을 deepN 대 이상으로 쪼갬 · mix = 벗기기 둘째 색 섞기(기본 30) →
+ *   처음 봇 2연쇄+ 판 30~60% · 8~10 판당 연쇄 ≥1 (docs/bot/color-flow-bot.json). 스테이지 판은 연쇄 켬(stages.js chain), 데일리는 v0.1 규칙. */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -10,15 +12,16 @@
     { id: 1, name: '별빛 사탕', tut: 'first', pic: [
       'bbbbbbbbbb',
       'bbbbbbbbbb',
-      'obboooobbo',
-      'oooooooooo',
-      'oooooooooo',
-      'oooooooooo',
-      'oooooooooo',
-      'obboooobbo',
+      'bboooooobb',
+      'bbooyyoobb',
+      'bboyyyyobb',
+      'bboyyyyobb',
+      'bbooyyoobb',
+      'bboooooobb',
       'bbbbbbbbbb',
       'bbbbbbbbbb'],
-      gen: { seed: 109, d: 100, amin: 8, amax: 12, early: 3, assist: 0 } },
+      // (v0.2) 맛보기 합체: 4번째 줄 끝 무렵 노랑 3대(가운데 별은 주황 고리에 가려 못 쏨 → 대기칸) → 반드시 합체, 그다음 주황이 고리를 벗김
+      cols: 'b16 | b16 | b16 | b16 y4 y4 y4 o12 o12' },
     { id: 2, name: '딸기 컵케이크', tut: 'wait', pic: [
       'ssssppssss',
       'ssppppppss',
@@ -55,7 +58,7 @@
       'bbboooyobbb',
       'bsbooooobsb',
       'sbooooooobs'],
-      gen: { seed: 403, d: 100, amin: 7, amax: 12, early: 3, assist: 1 } },
+      gen: { seed: 426, d: 100, amin: 9, amax: 15, early: 4, deepN: 6, assist: 1 } },
     { id: 5, name: '젤리 유리병', pic: [
       'oobbyyybboo',
       'oobbbbbbboo',
@@ -68,7 +71,7 @@
       'osbbbbbbbso',
       'osbobbobbso',
       'ossssssssso'],
-      gen: { seed: 506, d: 100, amin: 5, amax: 9, early: 3, assist: 0 } },
+      gen: { seed: 503, d: 100, amin: 5, amax: 9, early: 4, deepN: 6, mix: 0, assist: 0 } },
     { id: 6, name: '리본 선물상자', tut: 'hidden', pic: [
       'bbbsbbbbsbbb',
       'bbsssbbsssbb',
@@ -82,7 +85,7 @@
       'bpOOpyypOOpb',
       'bpOOpyypOOpb',
       'sppppyypppps'],
-      gen: { seed: 603, d: 100, amin: 7, amax: 12, early: 3, assist: 3 } },
+      gen: { seed: 602, d: 60, amin: 9, amax: 15, early: 4, deepN: 6, assist: 3 } },
     { id: 7, name: '뛰는 연어', pic: [
       'bbbbbbbbbbbb',
       'bbbbbbssbbbb',
@@ -96,7 +99,7 @@
       'bbbbssbbbbbb',
       'bbbssbbbbbbb',
       'bbbbbbbbbbbb'],
-      gen: { seed: 707, d: 60, amin: 9, amax: 15, early: 3, assist: 0 } },
+      gen: { seed: 703, d: 60, amin: 9, amax: 15, early: 5, deepN: 6, assist: 0 } },
     { id: 8, name: '별사탕', rest: true, pic: [
       'yppppyppppy',
       'ppppyyypppp',
@@ -109,7 +112,7 @@
       'pppyyoyyppp',
       'ppppyyypppp',
       'yppppyppppy'],
-      gen: { seed: 801, d: 0, amin: 3, amax: 6, early: 5, assist: 0 } },
+      gen: { seed: 825, d: 100, amin: 9, amax: 15, early: 6, deepN: 7, assist: 0 } },
     { id: 9, name: '반짝 전구', pic: [
       'bbbbssssbbbb',
       'bbbssyyssbbb',
@@ -123,7 +126,7 @@
       'bbbossssobbb',
       'bbbppppppbbb',
       'bbbossssobbb'],
-      gen: { seed: 903, d: 100, amin: 5, amax: 9, early: 3, assist: 3 } },
+      gen: { seed: 906, d: 30, amin: 7, amax: 12, early: 6, deepN: 7, mix: 60, assist: 0 } },
     { id: 10, name: '금빛 자물쇠', tut: 'lock', pic: [
       'sssssoosssss',
       'sssoooooosss',
@@ -131,13 +134,13 @@
       'ssoossssooss',
       'ssssssssssss',
       'soooooooooos',
-      'syyyyyyyyyys',
+      'syyyybbyyyys',
       'syyybbbbyyys',
-      'syyyybbyyyys',
-      'syyyybbyyyys',
-      'syyyyyyyyyys',
-      'soooooooooos'],
-      gen: { seed: 1010, d: 100, amin: 7, amax: 12, early: 3, locks: 1, assist: 0 } },
+      'syybbbbbbyys',
+      'syybbbbbbyys',
+      'syyybbbbyyys',
+      'soooooooooos'],   // (v0.2) 열쇠 구멍을 키움 (파랑 22개 → 연쇄가 생길 만큼)
+      gen: { seed: 1136, d: 60, amin: 7, amax: 12, early: 5, deepN: 6, locks: 1, assist: 0 } },
     { id: 11, name: '공장 톱니', pic: [
       'pppppbbbppppp',
       'ppppbbbbbpppp',
@@ -152,7 +155,7 @@
       'pppbbbbbbbppp',
       'ppppbbbbbpppp',
       'pppppbbbppppp'],
-      gen: { seed: 1103, d: 100, amin: 3, amax: 6, locks: 1, assist: 0 } },
+      gen: { seed: 1101, d: 30, amin: 5, amax: 9, early: 10, deepN: 12, locks: 1, mix: 0, assist: 0 } },
     { id: 12, name: '하트 젤리', rest: true, pic: [
       'sssssssssssss',
       'sssppsssppsss',
@@ -167,7 +170,7 @@
       'sssspppppssss',
       'ssssspppsssss',
       'sssssspssssss'],
-      gen: { seed: 1201, d: 100, amin: 7, amax: 12, assist: 0 } },
+      gen: { seed: 1202, d: 60, amin: 9, amax: 15, assist: 0 } },
     { id: 13, name: '사탕 로켓', pic: [
       'bbbbbbppbbbbbb',
       'bbbbbppppbbbbb',
@@ -183,7 +186,7 @@
       'bbbbboyyobbbbb',
       'bbbbbboobbbbbb',
       'bbbbbbbbbbbbbb'],
-      gen: { seed: 1306, d: 100, amin: 3, amax: 6, early: 3, locks: 1, assist: 2 } },
+      gen: { seed: 1306, d: 30, amin: 5, amax: 9, early: 3, locks: 1, assist: 0 } },
     { id: 14, name: '사탕 공장 굴뚝', pic: [
       'syysssssssyyss',
       'yyyysssssyyyys',
@@ -199,7 +202,7 @@
       'obbboppppobbbo',
       'obYboppppobYbo',
       'obbboppppobbbo'],
-      gen: { seed: 1443, d: 60, amin: 5, amax: 9, early: 5, locks: 1, assist: 1 } },
+      gen: { seed: 1429, d: 100, amin: 9, amax: 15, locks: 1, mix: 0, assist: 2 } },
     { id: 15, name: '버기 사탕 수레', pic: [
       'ssssssspssssss',
       'sssssssppsssss',
@@ -215,6 +218,6 @@
       'soooooooooooos',
       'ssbbbssssbbbss',
       'ssbbbssssbbbss'],
-      gen: { seed: 1503, d: 100, amin: 7, amax: 12, locks: 1, assist: 0 } }
+      gen: { seed: 1553, d: 100, amin: 7, amax: 12, early: 6, deepN: 7, locks: 1, assist: 0 } }
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

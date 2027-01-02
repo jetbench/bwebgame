@@ -1,6 +1,7 @@
 /* 9번 버기 매일 영어: DOM 없는 순수 규칙 (node 단위 테스트 tools/unit-test.js 가 그대로 씀).
- *  - 날짜: 로컬 날짜 'YYYY-MM-DD', 일 번호 = UTC 자정 기준 일수(서머타임에도 하루 = 1)
- *  - 오늘의 상황: 분류를 돌아가며 섞은 장면 순서표에서 (일 번호 mod 장면 수) 번째 → 같은 날 같은 장면·3문장
+ *  - 날짜: (v0.1.x) 한국 시간(KST, UTC+9) 날짜 'YYYY-MM-DD' — 다른 게임과 같음(기기 시간대 무관), 일 번호 = UTC 자정 기준 일수
+ *  - 오늘의 상황: 순환표 ROT(발표일 2027-01-01 기준 고정). 한 칸 = {from, n}: from 날부터 앞 장면 n 개로 만든 순서표에서 (그날부터 센 일 번호 mod n) 번째.
+ *    첫 칸(from 없음) = v0.1 그대로(장면 126개 · 일 번호 mod 126) → 장면을 끝에 붙여도 오늘·지난 장면 안 바뀜. 새 장면을 쓰려면 새 칸 {from: 미래 날짜, n: 새 개수} 를 붙인다
  *  - 채점: 단어 단위 정렬(LCS) · 대소문자·문장부호 무시 · 축약형·숫자·동음어 정규화
  *  - 출석: 도장 날짜 목록 → 연속·최장·총·배지, 오늘만 찍힘(소급 없음) */
 (function () {
@@ -10,7 +11,9 @@
 
   /* ---------- 날짜 ---------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function dateKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  var KST = 9 * 3600000;
+  /** Date → 한국 시간 날짜 키 (기기 시간대 무관) */
+  function dateKey(d) { var k = new Date(d.getTime() + KST); return k.getUTCFullYear() + '-' + pad(k.getUTCMonth() + 1) + '-' + pad(k.getUTCDate()); }
   function parseKey(k) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || '');
     return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
@@ -57,10 +60,22 @@
       lines: sc.l.map(function (l, j) { return { id: 's' + idx + '-' + j, scene: 's' + idx, partner: l[0], partnerKo: l[1], en: l[2], ko: l[3], tip: l[4], level: levelOf(l[2]) }; })
     };
   }
+  /** (v0.1.x) 장면 순환표: 발표일 기준 고정. 장면을 더 넣을 땐 아래에 { from: 'YYYY-MM-DD'(미래), n: 새 장면 수 } 를 붙인다 (지난 칸은 고치지 않음) */
+  var ROT = [{ from: null, n: 126 }];
+  var subCache = {};
+  function orderN(scenes, n) {   // 앞 장면 n 개만으로 만든 순서표 (같은 배열·같은 n 이면 기억)
+    if (n >= scenes.length) return order(scenes);
+    var k = n, c = subCache[k];
+    if (c && c.src === scenes) return c.list;
+    var list = order(scenes.slice(0, n)); orderCache = null;
+    subCache[k] = { src: scenes, list: list };
+    return list;
+  }
+  function rotFor(key, rots) { rots = rots || ROT; var r = rots[0]; for (var i = 1; i < rots.length; i++) if (rots[i].from && key >= rots[i].from) r = rots[i]; return r; }
   /** 날짜 키 → 오늘의 장면 {id, c, t, d, lines: 3줄} */
-  function dailyScene(key, scenes) {
+  function dailyScene(key, scenes, rots) {
     scenes = scenes || G.SCENES;
-    var o = order(scenes), dn = dayNum(key), n = o.length;
+    var r = rotFor(key, rots), n = Math.min(r.n, scenes.length), o = orderN(scenes, n), dn = dayNum(key) - (r.from ? dayNum(r.from) : 0);
     return sceneInfo(o[((dn % n) + n) % n], scenes);
   }
   function dailyPick(key, scenes) { return dailyScene(key, scenes).lines; }
@@ -203,7 +218,7 @@
   }
 
   G.core = {
-    LEVELS: LEVELS, dateKey: dateKey, parseKey: parseKey, dayNum: dayNum, addDays: addDays,
+    LEVELS: LEVELS, ROT: ROT, rotFor: rotFor, dateKey: dateKey, parseKey: parseKey, dayNum: dayNum, addDays: addDays,
     dailyPick: dailyPick, dailyScene: dailyScene, sceneInfo: sceneInfo, sceneById: sceneById, order: order, levelOf: levelOf, byId: byId, tokens: tokens, grade: grade, gradeBest: gradeBest, starsFor: starsFor, numWords: numWords,
     streakInfo: streakInfo, badges: badges, canStamp: canStamp, addStamp: addStamp, monthGrid: monthGrid
   };

@@ -72,6 +72,7 @@
     start: function (opt) {
       opt = opt || {};
       if (!SR) { if (opt.onError) opt.onError('unsupported'); return false; }
+      if (cur) cur._stale = true;   // (v0.1.x) 새 인식을 시작하면 이전 인식기는 「지난 것」: 늦게 오는 onresult/onerror/onend 가 새 화면을 건드리지 않게
       this.stop();
       var r, gotFinal = false, ended = false;
       try {
@@ -80,6 +81,7 @@
       } catch (e) { if (opt.onError) opt.onError('unsupported'); return false; }
       cur = r;
       r.onresult = function (ev) {
+        if (r._stale) return;
         var interim = '', finals = null;
         for (var i = ev.resultIndex || 0; i < ev.results.length; i++) {
           var res = ev.results[i];
@@ -91,10 +93,11 @@
         if (finals && finals.length && !gotFinal) { gotFinal = true; if (opt.onResult) opt.onResult(finals); try { r.stop(); } catch (e) { /* 무시 */ } }
         else if (interim && opt.onInterim) opt.onInterim(interim);
       };
-      r.onerror = function (ev) { if (ev.error === 'aborted') return; if (opt.onError) opt.onError(ev.error || 'error'); };
+      r.onerror = function (ev) { if (r._stale || ev.error === 'aborted') return; if (opt.onError) opt.onError(ev.error || 'error'); };
       r.onend = function () {
         if (ended) return; ended = true;
         if (cur === r) cur = null;
+        if (r._stale) return;
         if (opt.onEnd) opt.onEnd(gotFinal);
       };
       try { r.start(); } catch (e) { cur = null; if (opt.onError) opt.onError('start'); return false; }

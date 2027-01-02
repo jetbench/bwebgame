@@ -45,6 +45,18 @@
       }
     }
     seq.sort(function (a, b) { return a.t - b.t || a.c - b.c; });
+    // (v0.2) deepN: 가장 안쪽 색 분대를 deepN 대 이상이 되게 반씩 쪼갬 (연쇄 판: 빅 버기 + 같은 색 2대가 다시 모이게). 값이 없으면 v0.1 과 똑같이 만듦 (데일리 불변)
+    var deepFix = 0;
+    if (p.deepN) {
+      deepFix = deepest(seq);
+      var guard2 = 0;
+      while (seq.filter(function (s) { return s.c === deepFix; }).length < p.deepN && guard2++ < 20) {
+        var big = null; seq.forEach(function (s) { if (s.c === deepFix && s.n >= 4 && (!big || s.n > big.n)) big = s; });
+        if (!big) break;
+        var h = big.n >> 1; big.n -= h; seq.push({ c: big.c, n: h, first: big.first, t: big.t + 0.5 });
+      }
+      seq.sort(function (a, b) { return a.t - b.t || a.c - b.c; });
+    }
     // 섞기: d 번, 가까운 둘을 바꿈
     var order = seq.map(function (s, i) { return i; });
     // d = 섞는 세기 (%): 자리마다 d% 확률로 아무 자리와 바꿈 (0 = 이상 순서 그대로, 100 = 완전히 섞음)
@@ -54,10 +66,7 @@
     }
     // early = 가장 안쪽(가장 늦게 지워지는) 색 분대 몇 대를 줄 맨 앞쪽으로 → 처음엔 못 쏘고 대기칸에 모임 → 같은 색 3대 합체로 뚫는 판
     if (p.early) {
-      var late = [0, 0, 0, 0, 0, 0], cnt = [0, 0, 0, 0, 0, 0];
-      seq.forEach(function (s, i) { late[s.c] += s.t; cnt[s.c]++; });
-      var deep = 0, dv = -1;
-      for (var c3 = 1; c3 <= 5; c3++) if (cnt[c3] >= 2 && late[c3] / cnt[c3] > dv) { dv = late[c3] / cnt[c3]; deep = c3; }
+      var deep = deepFix || deepest(seq);
       var picks = [];
       order.forEach(function (si) { if (seq[si].c === deep && picks.length < p.early) picks.push(si); });
       order = order.filter(function (si) { return picks.indexOf(si) < 0; });
@@ -76,6 +85,13 @@
       if (cand.length) cand[rint(r, Math.min(cand.length, 4))].lock = L;
     }
     return { cols: cols, keys: keys, seq: seq.map(function (s) { return s.c; }), order: order };
+  }
+  /** 가장 안쪽(평균으로 가장 늦게 지워지는) 색 — 분대 2대 이상인 색 중 */
+  function deepest(seq) {
+    var late = [0, 0, 0, 0, 0, 0], cnt = [0, 0, 0, 0, 0, 0], deep = 0, dv = -1;
+    seq.forEach(function (s) { late[s.c] += s.t; cnt[s.c]++; });
+    for (var c3 = 1; c3 <= 5; c3++) if (cnt[c3] >= 2 && late[c3] / cnt[c3] > dv) { dv = late[c3] / cnt[c3]; deep = c3; }
+    return deep;
   }
   /** 색 c 분대 하나(탄 n)가 지금 판을 한 바퀴 돌면 몇 개 맞히나 (st 를 바꿈) */
   function lapHits(st, c, n) {
@@ -153,13 +169,14 @@
       moves.push(a.k.charAt(0) + a.i);
       K.act(st, a);
     }
-    return { win: st.status === 'win', why: st.why, taps: st.taps, peak: st.peak, merges: st.merges, ticks: st.tick, left: st.left, moves: moves };
+    return { win: st.status === 'win', why: st.why, taps: st.taps, peak: st.peak, merges: st.merges, ticks: st.tick, left: st.left, moves: moves, chainMax: st.chainMax | 0, chains: st.chains | 0 };
   }
   /** 실패율(%) — 정수 시드 seed0.. 에서 n 판 */
   function rate(def, bot, n, seed0, o) {
-    var f = 0, m = 0, ticks = 0, taps = 0;
-    for (var i = 0; i < n; i++) { var g = play(def, bot, (seed0 || 1) + i * 7919, o); if (!g.win) f++; if (g.merges > 0) m++; ticks += g.ticks; taps += g.taps; }
-    return { fail: Math.round(f * 100 / n), merge: Math.round(m * 100 / n), ticks: Math.round(ticks / n), taps: Math.round(taps / n), n: n };
+    var f = 0, m = 0, ticks = 0, taps = 0, c2 = 0, ch = 0, stk = 0;
+    for (var i = 0; i < n; i++) { var g = play(def, bot, (seed0 || 1) + i * 7919, o); if (!g.win) f++; if (g.why === 'stuck') stk++; if (g.merges > 0) m++; if (g.chainMax >= 2) c2++; ch += g.chains; ticks += g.ticks; taps += g.taps; }
+    // (v0.2) c2 = 2연쇄 이상이 나온 판 % · chains = 판당 평균 연쇄(2연쇄 이상 합체) 수 · stuck = 막혀서 진 판 % (연쇄 없는 판 정의면 c2·chains = 0)
+    return { fail: Math.round(f * 100 / n), merge: Math.round(m * 100 / n), ticks: Math.round(ticks / n), taps: Math.round(taps / n), n: n, c2: Math.round(c2 * 100 / n), chains: +(ch / n).toFixed(2), stuck: Math.round(stk * 100 / n) };
   }
 
   /** 풀이 탐색: 좋은 수 먼저 깊이 우선 + 같은 판 기억. budget = 살펴볼 판 수 상한 */
@@ -177,6 +194,7 @@
       for (var i = 0; i < a.length; i++) {
         var s2 = K.clone(st); s2.ev = null; K.act(s2, a[i]);
         if (s2.status === 'fail') continue;
+        if (o.noChain && s2.chains > 0) continue;   // (v0.2) 연쇄를 한 번도 안 일으키는 수순만 (연쇄 안 노려도 풀리는가)
         kids.push({ a: a[i], s: s2, v: score1(st, s2) });
       }
       kids.sort(function (x, y) { return y.v - x.v; });

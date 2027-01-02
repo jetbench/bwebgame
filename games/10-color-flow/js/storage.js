@@ -18,6 +18,7 @@
   function json(key, def) { try { var o = JSON.parse(rawGet(key) || 'null'); return o == null ? def : o; } catch (e) { return def; } }
   try { var t = '__buggi10_t'; window.localStorage.setItem(t, '1'); window.localStorage.removeItem(t); } catch (e) { blocked = true; }
 
+  function prevDay(date) { var a = String(date).split('-'), t = Date.UTC(+a[0], +a[1] - 1, +a[2]) - 86400000, d = new Date(t); return d.getUTCFullYear() + '-' + (d.getUTCMonth() < 9 ? '0' : '') + (d.getUTCMonth() + 1) + '-' + (d.getUTCDate() < 10 ? '0' : '') + d.getUTCDate(); }
   G.storage = {
     blocked: function () { return blocked; },
     /** 별: {스테이지: 1~3} */
@@ -58,10 +59,24 @@
     /** 오늘의 버기 그림 {date, tries, done, ok, taps, free, left} — 그날 것만. done = 공식 첫 판이 끝남, tries = 시작한 판 수 */
     getDaily: function (date) {
       var o = json(K.daily, null);
-      if (o && o.date === date) return { date: date, tries: Math.max(0, o.tries | 0), done: !!o.done, ok: !!o.ok, taps: o.taps | 0, free: o.free | 0, left: o.left | 0, prac: o.prac || null };
+      if (o && o.date === date) return { date: date, tries: Math.max(0, o.tries | 0), done: !!o.done, ok: !!o.ok, taps: o.taps | 0, free: o.free | 0, left: o.left | 0, prac: o.prac || null, quit: !!o.quit };
       return { date: date, tries: 0, done: false, ok: false, taps: 0, free: 0, left: 0, prac: null };
     },
     setDaily: function (d) { try { return rawSet(K.daily, JSON.stringify(d)); } catch (e) { return false; } },
+    /** (v0.2) 저장된 데일리 기록 그대로 (날짜 상관없이) — 어제 판 정리 때 더 새 기록을 덮지 않으려고 */
+    getDailyAny: function () { var o = json(K.daily, null); return o && typeof o === 'object' ? o : null; },
+    /** (v0.2) 연속 도장 {last: 'YYYY-MM-DD', n} — 공식 판을 끝낸 날 찍음. 어제 찍었으면 n+1, 아니면 1. 지난날 소급 없음(v0.2 부터 셈) */
+    stamp: function (date) {
+      var o = json(K.streak, null); if (!o || typeof o !== 'object') o = { last: '', n: 0 };
+      if (o.last === date) return o.n | 0;
+      o.n = o.last && o.last === prevDay(date) ? (o.n | 0) + 1 : 1; o.last = date;
+      rawSet(K.streak, JSON.stringify(o)); return o.n;
+    },
+    /** 오늘(date) 기준 이어지는 연속 도장 수: 마지막 도장이 오늘이나 어제면 n, 아니면 0 */
+    streak: function (date) { var o = json(K.streak, null); if (!o || !o.last) return 0; return o.last === date || o.last === prevDay(date) ? (o.n | 0) : 0; },
+    /** (v0.2) 스테이지 최고 연쇄 {best, st} */
+    getChainBest: function () { var o = json(K.chain, null); return o && (o.best | 0) >= 2 ? { best: o.best | 0, st: o.st | 0 } : null; },
+    setChainBest: function (n, st) { var o = this.getChainBest(); if (!o || n > o.best) rawSet(K.chain, JSON.stringify({ best: n | 0, st: st | 0 })); },
     isOnboarded: function () { return rawGet(K.onboard) === '1'; },
     setOnboarded: function () { return rawSet(K.onboard, '1'); }
   };

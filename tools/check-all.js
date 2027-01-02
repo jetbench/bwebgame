@@ -11,12 +11,12 @@
  * feel    shared/feel.js: 7번 포탑 명중 같은 프레임 번쩍임 · 연속 처치 반음 +1…+7 · 큰 처치 히트스톱 ≤60ms 중에도 입력(일시정지 단추) 됨 ·
  *         8번 부스트 발동 같은 프레임 번쩍임 · 1·2·3단 음 서로 다름 · 히트스톱 없음 · 흔들림 ≤2px · 흔들림 끔 존중
  * bot     2번 곡선(시드 1·4242·9001·7 평균: 처음 봇 단조·인접 ≥2pp · 잘하는 봇 얼음 ≤82% · 전 스테이지 ≥50%) · 오늘의 던전 30일 처음 봇 편차 ≤15pp
- * g10     10번 버기 컬러 플로우 v0.1: 360/375/390px 잘림·넘침 없음·터치 ≥44px · 첫 입력 ≤3초 · 196구슬+분대 40대 p95 ≤20ms·≥50fps ·
+ * g10     10번 버기 컬러 플로우 v0.2 (v0.1 항목 + 위기 0.8초 · 실패 「구슬 N개 남음」): 360/375/390px 잘림·넘침 없음·터치 ≥44px · 첫 입력 ≤3초 · 196구슬+분대 40대 p95 ≤20ms·≥50fps ·
  *         연타 10번 → 1대 · 컨베이어 가득 거부(소리·흔들림) · 빅 버기 합체(쿵·히트스톱 ≤90ms 중 입력) · 손맛 수치 · 위기 심장박동 · 색 5개+모양 ·
  *         새로 고침 복원 10/10 · 탭 숨김 일시정지 · 소리 꺼도 「남은 구슬 N개」 · 1스테이지 실시간 30초 클리어 · 오늘의 버기 그림(KST·저장 후 tries++·연습·공유 3줄) ·
  *         허브 카드·「오늘」 10번 칸 · 6번 #daily (모바일 PC 안내 / PC 도전의 돌)
  * regress 7·8번 기존 검사(play-check · v03-check, 8번은 v0.4 6도시) · 봇(bot-sim) · tools/sprint24-check.js(8번 v0.4 · 10·6·2·7번 버그 재현) ·
- *         10번 합체 단위 시험·bot-sim 종료 코드 0
+ *         (#25) tools/sprint25-check.js · 10번 합체 단위 시험 · daily-same(데일리 v0.1 불변) · 9번 unit-test · bot-sim 종료 코드 0
  * --prod: 운영 허브·2·7·8·10번 200 · G.debug 없음 */
 'use strict';
 var path = require('path'), fs = require('fs'), cp = require('child_process');
@@ -482,9 +482,9 @@ function runNode(file, a, timeout) {
       });
     });
     await shot(pm, 'g10-bigbuggi-375');
-    check('g10 3스테이지 빅 버기 합체: 낮은 쿵 · 히트스톱 ≤90ms · 히트스톱 중 입력 됨 · 줄 구슬 팝', mg.merges >= 1 && mg.thud >= 1 && mg.stopMax > 0 && mg.stopMax <= 0.09 && mg.menu && mg.born, JSON.stringify(mg));
+    check('g10 3스테이지 빅 버기 합체: 낮은 쿵 · 히트스톱 ≤60ms(v0.2) · 히트스톱 중 입력 됨 · 줄 구슬 팝', mg.merges >= 1 && mg.thud >= 1 && mg.stopMax > 0 && mg.stopMax <= 0.06 && mg.menu && mg.born, JSON.stringify(mg));
     var fx = await pm.evaluate(function () { var f = G.CONFIG.fx; return { grow: f.bigGrow, back: f.bigBack, sc: f.bigScale, gap: f.lineGap, squash: f.squash, drops: f.drops, recoil: f.recoil, rpx: f.recoilPx, pulse: f.pulse, shake: G.CONFIG.shakeMax }; });
-    check('g10 손맛 수치: 1.4배 120ms → 탄성 320ms · 줄 20ms 간격 · 찌그러짐 60ms · 방울 180ms · 반동 4px 80ms · 위기 0.6초 · 흔들림 ≤2px', fx.sc === 1.4 && fx.grow === 0.12 && fx.back === 0.32 && fx.gap === 0.02 && fx.squash === 0.06 && fx.drops === 0.18 && fx.recoil === 0.08 && fx.rpx === 4 && fx.pulse === 0.6 && fx.shake <= 2, JSON.stringify(fx));
+    check('g10 손맛 수치: 1.4배 120ms → 탄성 320ms · 줄 20ms 간격 · 찌그러짐 60ms · 방울 180ms · 반동 4px 80ms · 위기 0.8초(v0.2) · 흔들림 ≤2px', fx.sc === 1.4 && fx.grow === 0.12 && fx.back === 0.32 && fx.gap === 0.02 && fx.squash === 0.06 && fx.drops === 0.18 && fx.recoil === 0.08 && fx.rpx === 4 && fx.pulse === 0.8 && fx.shake <= 2, JSON.stringify(fx));
     var hb = await pm.evaluate(function () {
       return new Promise(function (res) {
         var S = G.debug.S, n = 0, oh = G.audio.heart; G.audio.heart = function () { n++; return oh.apply(this, arguments); };
@@ -493,7 +493,7 @@ function runNode(file, a, timeout) {
         setTimeout(function () { G.audio.heart = oh; res({ beats: n }); }, 1300);
       });
     });
-    check('g10 대기칸 4칸 참 → 0.6초 주기 심장박동 (1.3초에 2번 이상)', hb.beats >= 2, JSON.stringify(hb));
+    check('g10 대기칸 4칸 참 → 0.8초 주기 심장박동 (1.3초에 2번 이상)', hb.beats >= 2, JSON.stringify(hb));
     var pal = await pm.evaluate(function () { var C = G.CONFIG; return { hex: C.colors.slice(1).map(function (c) { return c.hex + c.shape; }), pal: C.palette }; });
     check('g10 색: 오카베-이토 5색 + 모양 (초록 없음)', pal.hex.join(',') === '#E69F00circle,#56B4E9tri,#F0E442star,#CC79A7heart,#0072B2square', pal.hex.join(','));
     check('g10 합체·심장 콘솔 에러 0', pm.errs.length === 0, pm.errs.join(' | '));
@@ -533,11 +533,11 @@ function runNode(file, a, timeout) {
         setTimeout(function () {
           var cv = document.querySelector('canvas').getContext('2d'), got = [], of = cv.fillText;
           cv.fillText = function (s) { got.push(String(s)); return of.apply(this, arguments); };
-          requestAnimationFrame(function () { cv.fillText = of; res({ muted: G.audio.isMuted(), left: st.left, txt: got.filter(function (s) { return /남은 구슬|다시/.test(s); }), retry: S.buttons.some(function (b) { return b.id === 'retry'; }), at: S.result && +(S.result.at - t0).toFixed(2) }); });
+          requestAnimationFrame(function () { cv.fillText = of; res({ muted: G.audio.isMuted(), left: st.left, txt: got.filter(function (s) { return /구슬|다시/.test(s); }), retry: S.buttons.some(function (b) { return b.id === 'retry'; }), at: S.result && +(S.result.at - t0).toFixed(2) }); });
         }, 1100);
       });
     });
-    check('g10 소리 끔에도 실패 화면 「남은 구슬 N개」 · 1초 안에 다시 하기', mute.txt.some(function (s) { return s.indexOf('남은 구슬 ' + mute.left + '개') >= 0; }) && mute.retry && mute.at <= 1, JSON.stringify(mute));
+    check('g10 소리 끔에도 실패 화면 「구슬 N개 남음」(v0.2) · 1초 안에 다시 하기', mute.txt.some(function (s) { return s.indexOf('구슬 ' + mute.left + '개 남음') >= 0; }) && mute.retry && mute.at <= 1, JSON.stringify(mute));
     await pq.ctx.close();
 
     // 5) 1스테이지 30초 안에 클리어 (풀이 수순을 진짜 실시간으로)
@@ -636,7 +636,10 @@ function runNode(file, a, timeout) {
     [['7번 play-check', 'games/07-buggi-chalk/tools/play-check.js'], ['7번 bot-sim', 'games/07-buggi-chalk/tools/bot-sim.js'],
       ['8번 play-check', 'games/08-city-drift/tools/play-check.js'], ['8번 v03-check', 'games/08-city-drift/tools/v03-check.js'], ['8번 bot-sim', 'games/08-city-drift/tools/bot-sim.js'],
       ['스프린트 24 (8번 v0.4 6도시·열림 사슬·핀·오늘의 도시·여권·기믹 · 10·6·2·7번 버그 재현)', 'tools/sprint24-check.js'],
-      ['10번 합체 단위 시험', 'games/10-color-flow/tools/unit-merge.js'], ['10번 bot-sim (15스테이지·데일리 30일)', 'games/10-color-flow/tools/bot-sim.js']].forEach(function (t) {
+      ['스프린트 25 (10번 v0.2 연쇄 연출·버그 4건 · 8번 v0.4.1 · 9번 v0.1.1)', 'tools/sprint25-check.js'],
+      ['10번 합체 단위 시험 (v0.1 규칙 + v0.2 연쇄)', 'games/10-color-flow/tools/unit-merge.js'], ['10번 데일리 = v0.1 그대로 (370일 판·봇·풀이 지문)', 'games/10-color-flow/tools/daily-same.js'],
+      ['9번 단위 시험 (KST · 장면 순환 고정)', 'games/09-daily-english/tools/unit-test.js'],
+      ['10번 bot-sim (스테이지 연쇄·곡선·데일리 30일)', 'games/10-color-flow/tools/bot-sim.js']].forEach(function (t) {
       var r = runNode(t[1], []), tail = r.out.trim().split('\n').slice(-1)[0];
       check('regress ' + t[0] + ' (종료 코드 0)', r.code === 0, tail);
     });
