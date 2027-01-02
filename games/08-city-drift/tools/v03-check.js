@@ -7,7 +7,7 @@
  *  5 Shift 꾹 재시작 꼼수 없음 (떼었다 눌러야 다시 시작)
  *  6 단계형 부스트 (1·2·3단, 3단 큰 부스트 연출 · 회색 연기) — 봇 지표 표는 bot-sim.js --table
  *  7 면허 5개 자동 운전으로 통과 · 면허 ①② → 도쿄 열림 · 오늘의 도시 첫 판만 공식 · 중간 이탈 = 공식 판 소모 · 두 탭 · 자정 넘김(?devnow) · 공유 글 · 허브 띠 8번 칸
- *  8 7번 버그 3건 (두 탭 공식 판 · 일시정지 중 빈 곳 톡 · 카드 단계 일시정지)
+ *  8 (7번 버그 3건 — 2027-01-03 7번 게임 종료로 뺌)
  *  9 file:// + Pages 경로(로컬 서버 /bwebgame/) 콘솔 에러 0 · 360×640 · 390×844 · 1280×800 · 재시작 ≤1초
  * 실행: node games/08-city-drift/tools/v03-check.js [--shots docs/city-drift-shots] [--json docs/bot/city-drift-v03-check.json] */
 'use strict';
@@ -30,7 +30,7 @@ var args = process.argv.slice(2);
 function arg(k, d) { var i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; }
 var ROOT = path.resolve(__dirname, '../../..');
 var FILE = 'file:///' + ROOT.replace(/\\/g, '/');
-var GAME = FILE + '/games/08-city-drift/index.html', HUB = FILE + '/index.html', G7 = FILE + '/games/07-buggi-chalk/index.html';
+var GAME = FILE + '/games/08-city-drift/index.html', HUB = FILE + '/index.html';
 var SHOTS = path.resolve(ROOT, arg('--shots', 'docs/city-drift-shots'));
 var JSON_OUT = arg('--json', null);
 var fails = 0, report = { items: [] };
@@ -293,7 +293,7 @@ async function daily(ctx, base, tag) {
 }
 
 async function twoTabs(ctx) {
-  console.log('── 두 탭 (8번 · 7번)');
+  console.log('── 두 탭 (8번)');
   var A = await fresh(ctx, GAME + '?devnow=2027-01-03', { width: 1280, height: 800 });
   await clearAll(A);
   await A.evaluate(function () { localStorage.setItem('buggi8_onboard', '1'); G.debug.setOnboarded(); G.debug.daily(); });
@@ -306,42 +306,6 @@ async function twoTabs(ctx) {
   var ra = await A.evaluate(function () { var r = G.debug.result(); return { official: r.official, d: JSON.parse(localStorage.getItem('buggi8_daily')) }; });
   ok(!bOff && fin && !ra.official && ra.d.best === 0, '8번: 탭 A 공식 판 중 탭 B 가 시작 → A 의 공식 판 소모(연습으로 끝남), B 도 연습 ' + JSON.stringify({ bOfficial: bOff, aOfficial: ra.official, best: ra.d.best }));
   await A.close(); await B.close();
-  // 7번
-  var P = await fresh(ctx, G7 + '?devnow=2027-01-03', { width: 390, height: 844 });
-  await clearAll(P);
-  await P.evaluate(function () { G.debug.start(true); });
-  var Q = await fresh(ctx, G7 + '?devnow=2027-01-03', { width: 390, height: 844 });
-  await Q.waitForTimeout(300);
-  await Q.evaluate(function () { G.debug.start(true); }); await Q.waitForTimeout(100);
-  var qOff = await Q.evaluate(function () { return G.debug.S.official; });
-  // 탭 P 판 끝내기 (길 없이 빨리 감기 → 짐)
-  await P.evaluate(function () { var s = G.debug.S.st; for (var i = 0; i < 40 && !s.over; i++) { G.debug.press('go'); G.debug.ff(20); if (s.phase === 'pick') G.debug.pick(0); } });
-  await P.waitForTimeout(200);
-  var rp = await P.evaluate(function () { var r = G.debug.S.result; return { over: G.debug.S.st.over, official: r && r.official, d: JSON.parse(localStorage.getItem('buggi7_daily')) }; });
-  ok(!qOff && rp.over && rp.official === false && rp.d.best === 0 && rp.d.off && rp.d.off.quit, '7번: 탭 A 공식 판 중 탭 B 시작 → live 다시 확인, A 는 연습으로 끝남(공식 미리보기 없음) ' + JSON.stringify({ qOfficial: qOff, aOfficial: rp.official, best: rp.d.best }));
-  await Q.close();
-  // 7번 일시정지 빈 곳 톡 · 카드 단계 일시정지
-  await P.evaluate(function () { G.debug.start(false); }); await P.waitForTimeout(200);
-  await P.evaluate(function () { G.debug.press('pause'); }); await P.waitForTimeout(100);
-  var sc = await P.evaluate(function () { return G.debug.toScreen(180, 590); });
-  await P.mouse.click(sc[0], sc[1]); await P.waitForTimeout(150);
-  ok(await P.evaluate(function () { return G.debug.S.menu && G.debug.S.paused; }), '7번: 일시정지 중 빈 곳 톡 → 그대로 일시정지');
-  var rsm = await P.evaluate(function () { var b = G.debug.S.buttons.filter(function (x) { return x.id === 'resume'; })[0]; return G.debug.toScreen(b.x + b.w / 2, b.y + b.h / 2); });
-  await P.mouse.click(rsm[0], rsm[1]); await P.waitForTimeout(120);
-  ok(await P.evaluate(function () { return !G.debug.S.menu && !G.debug.S.paused; }), '7번: 「▶ 계속하기」 로 재개');
-  await P.evaluate(function () { var s = G.debug.S.st; s.phase = 'pick'; s.pick = { after: 2, cards: G.debug.K.pickCards(s, 2) }; s.events.push({ type: 'pick', after: 2 }); });
-  await P.waitForTimeout(500);
-  var pb = await P.evaluate(function () { return G.debug.S.buttons.filter(function (x) { return x.id === 'pause'; }).length; });
-  await P.keyboard.press('Escape'); await P.waitForTimeout(120);
-  var m1 = await P.evaluate(function () { return G.debug.S.menu; });
-  await P.screenshot({ path: path.join(SHOTS, 'v03-11-chalk-pick-pause.png') });
-  await P.keyboard.press('Escape'); await P.waitForTimeout(120);
-  var m2 = await P.evaluate(function () { return { menu: G.debug.S.menu, phase: G.debug.S.st.phase, pickUi: !!G.debug.S.pickUi }; });
-  ok(pb === 1 && m1 && !m2.menu && m2.phase === 'pick' && m2.pickUi, '7번: 카드 단계에도 Ⅱ 단추 · Esc 로 일시정지 열고 닫기 → 카드로 돌아옴 ' + JSON.stringify({ pauseBtn: pb, opened: m1, after: m2 }));
-  var v7 = await P.evaluate(function () { return G.CONFIG.version; });
-  ok(/^v0\.3\.[1-9]$/.test(v7), '7번 버전 ' + v7 + ' (v0.3.1 이상)');
-  ok(P.errs.length === 0, '콘솔 에러 0 (7번)' + (P.errs.length ? ': ' + P.errs.slice(0, 3).join(' | ') : ''));
-  await P.close();
 }
 
 async function hub(ctx) {

@@ -1,6 +1,6 @@
 /* 스프린트 #26 확인 — 9번 v0.2 「말하는 손맛」 (실시간 단어 점등 · 100% 조기 종료 · 단어 연습 · 표하슬핑 반응 · 이어 말하기 콤보 · 금색 도장 ·
- * 주간 도장 · 버기가 지켜줌 · 이모지 공유 · 키 e.code) + 8번 v0.4.2 (데일리 새 기록·고스트) + 10번 v0.2.1 (v0.1 이어하기 · 저장 막힘 실패 카운트)
- * 실행: node tools/sprint26-check.js [--only g9,g9w,g8,g10] [--shots docs/sprint26-shots]
+ * 주간 도장 · 버기가 지켜줌 · 이모지 공유 · 키 e.code) + 8번 v0.4.2 (데일리 새 기록·고스트) (10번 항목은 2027-01-03 게임 종료로 뺌)
+ * 실행: node tools/sprint26-check.js [--only g9,g9w,g8] [--shots docs/sprint26-shots]
  * 준비: tools/check-all.js 와 같음 (PW_CORE=.../node_modules/playwright-core, 크롬은 %LOCALAPPDATA%/ms-playwright 자동)
  * 음성 인식은 가짜 SpeechRecognition (window.__rec 로 중간·최종 결과를 직접 보냄), 읽어 주기는 가짜 speechSynthesis (onboundary 안 줌 = 크롬 Google 음성 흉내) */
 'use strict';
@@ -21,7 +21,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 var results = [];
 function check(name, ok, info) { results.push([name, !!ok]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
 function want(n) { return !ONLY || ONLY.indexOf(n) >= 0; }
-var DE = BASE + 'games/09-daily-english/index.html', CF = BASE + 'games/10-color-flow/index.html', DRIFT = BASE + 'games/08-city-drift/index.html';
+var DE = BASE + 'games/09-daily-english/index.html', DRIFT = BASE + 'games/08-city-drift/index.html';
 
 /* 가짜 인식기: 시작하면 window.__rec = 그 인식기. __emit(text, final) 로 결과를 보냄 · stop() = 최종 없이 onend (멈춤 버튼) */
 var MOCK = function (opt) {
@@ -329,48 +329,6 @@ var MOCK = function (opt) {
     check('g8 오늘·과거 데일리 도시 표 불변 (config.js 버전 줄만 · daily.js 그대로)', (ch.length === 0 || ch.length === 2) && ch.every(function (l) { return /version: 'v0\.4\.[12]'/.test(l); }), ch.join(' / '));
     check('g8 콘솔 에러 0', p8.errs.length === 0, p8.errs.join(' | '));
     await p8.ctx.close();
-  }
-
-  // ───────── 10번 v0.2.1 ─────────
-  if (want('g10')) {
-    var ON10 = { buggi10_onboard: '1', buggi10_stars: { 1: 3, 2: 3, 3: 3, 4: 2 } };
-    // v0.1 저장 판 (chainMax 없음) → 폐기 · 새로 시작 안내. 판 모양은 v0.2 판을 하나 만들어 연쇄 필드를 지운 것 (페이지가 다시 저장하지 않게 새 창에 심음)
-    var p0 = await open(CF, 375, 667, seed('v0', ON10), { mock: false, wait: 900 });
-    var oldRun = await p0.evaluate(function () {
-      var D = G.debug; D.start(5); D.S.menu = false; D.S.lockUntil = 0; D.tap('col0'); D.save();
-      var run = JSON.parse(localStorage.getItem('buggi10_run')); delete run.st.chainMax; delete run.st.chain; delete run.st.chains; return run;
-    });
-    await p0.ctx.close();
-    var sv = JSON.parse(JSON.stringify(ON10)); sv.buggi10_run = oldRun;
-    var pv = await open(CF, 375, 667, seed('v1', sv), { mock: false, wait: 900 });
-    var v2 = await pv.evaluate(function () { var S = G.debug.S; return { screen: S.screen, hasRun: S.hasRun, run: localStorage.getItem('buggi10_run') }; });
-    await pv.evaluate(function () { G.debug.press('play'); });
-    await pv.waitForTimeout(200);
-    var v3 = await pv.evaluate(function () { var S = G.debug.S; return { screen: S.screen, id: S.meta && S.meta.id, taps: S.st && S.st.taps, chain: S.st && ('chainMax' in S.st), toast: S.toast && S.toast.text }; });
-    check('g10 (하) v0.1 이어하기 판(연쇄 필드 없음) → 복원 안 함 · 폐기 · 「이어하기」 안 뜸', oldRun.st.taps > 0 && v2.screen === 'title' && !v2.hasRun && v2.run === null, JSON.stringify(v2));
-    check('g10 (하) 「시작」 → 새 판 + 「예전 버전(v0.1) 판은 … 새로 시작해요」 안내', v3.screen === 'play' && v3.taps === 0 && v3.chain && /v0\.1/.test(v3.toast || ''), JSON.stringify(v3));
-    check('g10 v0.1 판 불러오기 콘솔 에러 0', pv.errs.length === 0, pv.errs.join(' | '));
-    await pv.waitForTimeout(150);
-    await shot(pv, 'g10-v01-run-discarded-375');
-    await pv.ctx.close();
-    // 저장 막힘 기기: 「처음부터 다시」 실패 카운트를 메모리로라도 셈
-    var blockLS = function () { try { var P = Storage.prototype; P.setItem = function () { throw new Error('QuotaExceededError'); }; } catch (e) { /* 무시 */ } };
-    var pb = await open(CF, 375, 667, blockLS, { mock: false, wait: 900 });
-    async function pr(id) { var ok = await pb.evaluate(function (i) { return G.debug.press(i); }, id); await pb.waitForTimeout(90); return ok; }
-    async function tapCol(c) { await pb.evaluate(function (c) { var D = G.debug, S = D.S; S.menu = false; S.lockUntil = 0; S.lastTap = null; D.tap(c); }, c); await pb.waitForTimeout(250); }
-    var bl = { blocked: await pb.evaluate(function () { G.debug.start(2); return G.storage.blocked(); }) };
-    await pb.waitForTimeout(120);
-    await tapCol('col0'); bl.taps = await pb.evaluate(function () { return G.debug.S.st.taps; });
-    bl.p1 = (await pr('pause')) && (await pr('retry'));
-    bl.f1 = await pb.evaluate(function () { return G.storage.getFails(2); });
-    await tapCol('col1');
-    bl.p2 = (await pr('pause')) && (await pr('retry'));
-    bl.f2 = await pb.evaluate(function () { return G.storage.getFails(2); });
-    check('g10 (하) 저장 막힘 기기: 「처음부터 다시」 실패 카운트 메모리로 셈 (1 → 2)', bl.blocked && bl.taps > 0 && bl.p1 && bl.p2 && bl.f1 === 1 && bl.f2 === 2, JSON.stringify(bl));
-    check('g10 저장 막힘 콘솔 에러 0', pb.errs.length === 0, pb.errs.join(' | '));
-    await pb.ctx.close();
-    var core = fs.readFileSync(path.join(ROOT, 'games/10-color-flow/js/core.js'), 'utf8'), cfg = fs.readFileSync(path.join(ROOT, 'games/10-color-flow/js/config.js'), 'utf8');
-    check('g10 (하) core.js 주석 = 실제 값 (빅 = chainBig 2대 몫 → 빅 + 같은 색 1대) · 값 chainBig: 2 그대로', /빅 \+ 같은 색 1대 = 3대 몫/.test(core) && !/빅 \+ 같은 색 2대 = 다음 합체/.test(core) && /chainBig: 2,/.test(cfg));
   }
 
   await browser.close();

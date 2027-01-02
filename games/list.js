@@ -1,5 +1,6 @@
 /* 게임 목록 (허브가 읽는다). fetch/JSON 대신 일반 script 라서 file:// 로 열어도 동작한다.
- * 새 게임 추가: games/NN-이름/ 폴더를 만들고 아래 배열에 한 줄 추가. 경로는 모두 상대 경로. */
+ * 새 게임 추가: games/NN-이름/ 폴더를 만들고 아래 배열에 한 줄 추가. 경로는 모두 상대 경로.
+ * 7번(분필길 수비대)·10번(컬러 플로우)은 2027-01-03 종료 — 빈 번호로 둠(다시 쓰지 않음, 옛 주소엔 안내 페이지만). */
 window.BUGGI_GAMES = [
   {
     no: 1,
@@ -85,20 +86,6 @@ window.BUGGI_GAMES = [
     daily: '오늘의 보스'
   },
   {
-    no: 7,
-    status: 'live',
-    title: '버기 분필길 수비대',
-    titleEn: 'Buggi Chalk Guard',
-    desc: '손가락으로 분필 길을 그으면 낙서 몹이 그 길로만 와요! 길 옆에 별 스티커를 붙여 버기 집을 지키고, 1턴 전에 예고된 비가 지울 곳을 피해 다시 그어요. 빨강·파랑 크레용이 겹치면 보라. 매일 모두 같은 「오늘의 비 예보」.',
-    tags: ['길 긋기 디펜스', '비 예보', '크레용', '오늘의 비 예보'],
-    version: 'v0.3.3',
-    playtime: '한 판 약 2분',
-    href: 'games/07-buggi-chalk/index.html',
-    preview: 'buggi-chalk',
-    thumb: 'games/07-buggi-chalk/assets/thumb.svg',
-    daily: '오늘의 비 예보'
-  },
-  {
     no: 8,
     status: 'live',
     title: '버기 시티 드리프트 (가제)',
@@ -125,19 +112,5 @@ window.BUGGI_GAMES = [
     preview: 'daily-english',
     thumb: 'games/09-daily-english/assets/thumb.svg',
     daily: '오늘의 상황'
-  },
-  {
-    no: 10,
-    status: 'live',
-    title: '버기 컬러 플로우',
-    titleEn: 'Buggi Color Flow',
-    desc: '밤의 사탕 공장! 버기 수레 분대를 톡 눌러 그림 둘레 컨베이어로 보내면 바깥에 보이는 같은 색 젤리 구슬을 쏙쏙. 남은 분대는 대기칸 5칸으로, 같은 색 3대가 모이면 빅 버기로 자동 합체해 한 줄을 한 번에! 빅 버기에 같은 색이 또 모이면 연쇄 ×2·×3. 15스테이지와 그림 도감, 매일 「오늘의 버기 그림」.',
-    tags: ['컨베이어 퍼즐', '색 정렬', '빅 버기 연쇄 합체', '15스테이지', '오늘의 버기 그림'],
-    version: 'v0.2.1',
-    playtime: '한 판 약 1분',
-    href: 'games/10-color-flow/index.html',
-    preview: 'color-flow',
-    thumb: 'games/10-color-flow/assets/thumb.svg',
-    daily: '오늘의 버기 그림'
   }
 ];

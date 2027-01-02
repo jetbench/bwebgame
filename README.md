@@ -9,6 +9,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - **게임**: `games/NN-이름/` 폴더마다 하나. 모든 경로는 상대 경로(`/bwebgame/` 하위와 file:// 둘 다 동작)
 - `docs/` 설계 문서와 회의 결정(`GDD.md`, `CHANGELOG.md`)
 - `archive/` 폐기한 게임 보관(「먹실 홉」, 「와르르 버기 스쿼드」)
+- **종료한 게임**(2027-01-03): 7번 「버기 분필길 수비대」 · 10번 「버기 컬러 플로우」 — 코드·도구는 지웠고(git 기록에 남음) 옛 주소엔 종료 안내 페이지만. 7·10은 빈 번호로 두고 다른 게임 번호·저장 키는 바꾸지 않는다.
 
 ## 게임 목록
 | 번호 | 게임 | 경로 |
@@ -19,10 +20,10 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 04 | 버기 별길 항해 (Buggi Star Voyage) v0.2 | `games/04-star-voyage/index.html` |
 | 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1.1 | `games/05-block-jigsaw/index.html` |
 | 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.3 | `games/06-buggi-quest/index.html` |
-| 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.2 | `games/07-buggi-chalk/index.html` |
+| 07 | ~~버기 분필길 수비대~~ — 2027-01-03 종료 (빈 번호) | `games/07-buggi-chalk/index.html` = 종료 안내 페이지 |
 | 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.4.1 | `games/08-city-drift/index.html` |
 | 09 | 버기 매일 영어 (Buggi Daily English) v0.1.1 | `games/09-daily-english/index.html` |
-| 10 | 버기 컬러 플로우 (Buggi Color Flow) v0.2 | `games/10-color-flow/index.html` |
+| 10 | ~~버기 컬러 플로우~~ — 2027-01-03 종료 (빈 번호) | `games/10-color-flow/index.html` = 종료 안내 페이지 |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -55,12 +56,6 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - **조작**: 끌기 = 걷기(가상 조이스틱), 손 떼면 자동 공격, 오른쪽 아래 원 = 스킬, 분홍 원 = 한 방, 왼쪽 하늘색 원 = 이동기. PC: WASD/클릭 이동, 1·2·3·4 (J·K·L·;) 스킬, U 스킬 창(7개 중 4칸 + 변형), R 한 방, X/Shift 이동기, Q 딸기 물약, E 하늘 물약, G 바람·용기 물약, H 귀환 두루마리, T 바람길 두루마리, V 흉내 두루마리, N 지도, B 가방, M 소리, F/Space 쉼터·도전의 돌, Esc 일시정지.
 - 설계: `docs/buggi-quest-design.md`. 월드 BFS 검사: `node games/06-buggi-quest/tools/world-check.js`, 봇: `node games/06-buggi-quest/tools/bot-sim.js 3 --min 100 --json docs/bot/buggi-quest.json` (`--first10 40` 처음 10분, `--enhcheck` 강화 확률 1만 회, `--daily` 오늘의 보스), 브라우저 확인: `node games/06-buggi-quest/tools/check.js --shots docs/buggi-quest-shots`.
 
-## 07 · 버기 분필길 수비대
-손가락으로 그은 분필 길을 낙서 몹이 따라 오는 길 긋기 디펜스. 굴뚝(왼쪽) → 버기 집(오른쪽), 길 옆에 별 스티커(연사·큰 탄)를 붙여 막는다. 분필은 한 자루(화면 폭 × 1.6, 웨이브마다 40% 충전)라 어디서 구불릴지가 판단. 1턴 전에 빗금 원으로 예고된 비가 그 자리 분필을 지우고(지운 만큼 분필 반환), 몹은 끊긴 곳에서 집으로 곧장 온다. 크레용 빨강(따끔)·파랑(느릿), 둘이 겹치면 보라. 6웨이브 약 2분, 매일 모두 같은 「오늘의 비 예보」(KST, 이모지 공유 글).
-
-- **조작**: ● 분필 끝에서 끌어 긋기(터치는 펜 끝이 손가락 34px 위), 아래 「★ 별」 → 길 옆 톡 = 별 붙이기, 「↶ 취소」 웨이브당 1번, 「▶ 바로 시작」, 웨이브 2·4 뒤 강화 카드 3장 중 1장(1·2·3 키). PC: Space/Enter 시작, Z 취소, 1·2·3 크레용, T 모드, Esc/P 일시정지, M 소리.
-- 설계: `docs/GDD.md` 7번, 봇: `node games/07-buggi-chalk/tools/bot-sim.js --json docs/bot/chalk-bot-v02.json`, 실제 입력 확인: `node games/07-buggi-chalk/tools/play-check.js --shots docs/chalk-shots`.
-
 ## 08 · 버기 시티 드리프트 (가제)
 버기 카트로 서울 밤 한강 다리·비 오는 도쿄 네온 고가·뉴욕 바둑판 거리(실제 지도가 아닌 오리지널 코스)를 달리는 기울어진 추적 시점 레이싱. 코너에서 Shift 드리프트로 게이지를 모으면 부스터 저장(최대 2개), 드리프트를 뗀 순간 가속 키를 다시 누르면 순간 부스트, 1.2초 안에 이어 가면 배수 ×5까지. 도시 레이스(AI 4대)·타임 어택(내 고스트)·드리프트 챌린지, 첫 판 1바퀴 그 뒤 2바퀴(약 1분), 서울 → 도쿄 → 뉴욕 해금.
 
@@ -72,12 +67,6 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: 🔊 듣기 / 🐢 천천히 / 단어 톡 = 그 단어만, 버기 말풍선 🔊 = 상대 대사 다시, 🎤 따라 말하기(누를 때만 마이크 권한). PC: L 듣기, S 천천히, B 버기 대사, Space·R 말하기, Enter 다음, Esc 뒤로, M 소리.
 - 설계: `docs/GDD.md` 9번, 상황 은행 `games/09-daily-english/js/scenes.js`(끝에만 붙이기), 단위 테스트 `node games/09-daily-english/tools/unit-test.js`(은행·결정성·채점·출석 63항목), 화면 확인 `node games/09-daily-english/tools/play-check.js`(인식·읽어 주기 목, 스샷 `docs/daily-english-shots/`).
-
-## 10 · 버기 컬러 플로우
-점 그림 둘레를 도는 컨베이어에 색 분대(버기 + 색 수레)를 올려, 바깥에 드러난 같은 색 구슬부터 지워 그림을 완성하는 퍼즐. 한 바퀴 돌고 탄이 남으면 대기칸(5칸)으로, 대기칸에 같은 색 3대가 모이면 0.3초 뒤 빅 버기로 자동 합체해 한 줄을 통째로 지운다. (v0.2) 스테이지에서는 빅 버기가 2대 몫 → 빅 + 같은 색 1대가 또 모이면 연쇄 ×2·×3 (오늘의 버기 그림은 v0.1 규칙 그대로). 15스테이지(? 구슬·잠긴 분대), 별·도감, 매일 바뀌는 「오늘의 버기 그림」(첫 판 공식, 3줄 공유).
-
-- **조작**: 분대 줄·대기칸 톡. PC: 1~4 = 열, Q W E R T = 대기칸, P·Esc 일시정지, M 소리.
-- 설계: `docs/GDD.md` 10번, 봇: `node games/10-color-flow/tools/bot-sim.js --json docs/bot/color-flow-bot.json`(`--tune 5,6` 으로 스테이지 값 찾기), 합체 단위 시험 `node games/10-color-flow/tools/unit-merge.js`, 데일리 v0.1 불변 `node games/10-color-flow/tools/daily-same.js`, 데일리 표 `node games/10-color-flow/tools/daily-table.js 2027-01-01 365`, 화면 확인 `node tools/check-all.js --only g10`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-03 · 7번 「버기 분필길 수비대」 · 10번 「버기 컬러 플로우」 종료 (허브 v0.3.0)
+- **[결정]** 주인 지시(2027-01-03): 두 게임 삭제 — 이유 「재미없음」. 7·10은 **빈 번호**로 두고 다른 게임 번호·저장 키(`buggiN_`)는 그대로.
+- **[허브]** `games/list.js` 에서 7·10번 카드 뺌(플레이 가능 8개). 「오늘」 띠 9칸 → 7칸(1·2·3·5·6·8·9, 641px 이상 4칸 × 2줄 + 복사, 420px 이하 2칸 × 4줄) · 복사 글 ✏️·🍬 줄 · 새해 도장 소급 · 첫 주 카드 「분필길 수비대」 최고 기록 줄 뺌. `buggi7_*`·`buggi10_*` 는 더 안 읽음(기기에 남은 값은 건드리지 않음).
+- **[옛 주소]** `games/07-buggi-chalk/index.html` · `games/10-color-flow/index.html` = 「이 게임은 종료됐어요」 + 🏠 게임랜드로 가기 버튼만 있는 안내 페이지(noindex).
+- **[지움]** 두 게임 폴더(코드·에셋·전용 도구 bot-sim/play-check/unit-merge/daily-same 등), `docs/chalk-shots/`, `docs/bot/chalk-bot*.json`·`color-flow-*.json`, 두 게임 스크린샷(sprint17/22~26 shots, city-drift-shots 의 7번 컷), `tools/sprint19-check.js`(7번 전용).
+- **[시험]** `tools/smoke.js` 7번 줄 뺌. `tools/check-all.js`: g10 묶음·feel 7번·regress 7·10번 항목 뺌, 6번 #daily 는 hub 로 옮김, 띠 7칸 · 7·10번 링크/이름/공유 줄 없음 · 종료 안내 페이지 확인 추가. `sprint17-check`(hub·chalk 묶음 지움, 첫 주 카드에 7번 줄 없음) · `sprint18-check`(7번 키 검사) · `sprint24-check`(g10·g7) · `sprint25-check`·`sprint26-check`(g10) · `games/08-city-drift/tools/v03-check.js`(7번 두 탭·일시정지) 정리.
+- **[문서]** README 게임 표 · GDD 7·10번 절을 종료 안내로 줄임(전체 설계는 git 기록) · CONVENTIONS 저장 키 표 7·10 = 예약.
+
 ## 2027-01-02 · 스프린트 #28 · 4번 버기 별길 항해 v0.3 「깨어서 보는 우주」 + 6번 v0.6.1 · 9번 v0.2.2
 - **[4번 관측 순간·스티커]** 깨어서 지날 때만 만나는 관측 순간 6종(혜성 꼬리 · 화성 먼지 폭풍 · 소행성대 반짝임 · 달을 가진 소행성 이다 · 목성 오로라 · 유로파 얼음 분수, 근거 `docs/star-voyage-facts.md`). 탭 = 스티커(96px 원형 · 흰 4px · 외곽선 #10151C 2px · −8° 320ms) → 항해 일지 6칸(`buggi4_stickers`, 미획득 실루엣). 동면으로 건너뛰면 놓침 + 날짜 카운터 옆 회색 「놓친 관측 −n」. 결과 화면 「스티커 n/6」 · 자랑 글(이모지 3줄). 자원 보상 없음.
 - **[4번 봇]** smart(늘 동면) 완주 97.5% · 스티커 1.00/판 · 새 mixed(섞어 쓰기) 2.20/판(2장+ 95.9%, 완주 73.4%) · kid 2.53/판. awake·smart·avg 도달률 v0.2 그대로(관측은 난수 안 씀).
