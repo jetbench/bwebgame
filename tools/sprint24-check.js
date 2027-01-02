@@ -1,5 +1,5 @@
-/* 스프린트 #24 확인 — 8번 v0.4 (6도시 · 열림 사슬 · 핀 · 오늘의 도시 · 여권 · 꼬리 색 · 반음 · 기믹) + 버그 묶음 재현 시험 (10·6·2·7번)
- * 실행: node tools/sprint24-check.js [--only g8,finish,fps,g10,g6,g2,g7] [--shots docs/sprint24-shots]
+/* 스프린트 #24 확인 — 8번 v0.4 (6도시 · 열림 사슬 · 핀 · 오늘의 도시 · 여권 · 꼬리 색 · 반음 · 기믹) + 버그 묶음 재현 시험 (6·2번; 7·10번 항목은 2027-01-03 게임 종료로 뺌)
+ * 실행: node tools/sprint24-check.js [--only g8,finish,fps,g6,g2] [--shots docs/sprint24-shots]
  * 준비: tools/check-all.js 와 같음 (PW_CORE=.../node_modules/playwright-core, 크롬은 %LOCALAPPDATA%/ms-playwright 자동) */
 'use strict';
 var path = require('path'), fs = require('fs');
@@ -215,58 +215,6 @@ var OPEN = { buggi8_best: { seoul: { race: 3 }, tokyo: { race: 3 }, newyork: { r
     }
   }
 
-  // ───────── 10번 v0.1.1 ─────────
-  var CF = BASE + 'games/10-color-flow/index.html';
-  var init10 = function () { try { if (!sessionStorage.getItem('g10')) { localStorage.clear(); localStorage.setItem('buggi10_onboard', '1'); sessionStorage.setItem('g10', '1'); } } catch (e) { /* 무시 */ } };
-  if (want('g10')) {
-    // (a) 한글 입력 상태 자판: keydown 의 key 가 'Process'/'ㅔ'/'ㅡ' 여도 code 로 동작
-    var k = await open(CF, 1280, 720, init10, { wait: 800, touch: false });
-    var kr = await k.evaluate(function () {
-      var S = G.debug.S; G.debug.start(1);
-      function kd(code, key) { window.dispatchEvent(new KeyboardEvent('keydown', { code: code, key: key, bubbles: true })); }
-      var b0 = S.st.belt.length, c0 = S.st.cols[0].length;
-      kd('Digit1', 'Process');                       // 한글 IME 조합 중 keydown.key = 'Process'
-      var moved = S.st.belt.length > b0 || S.st.cols[0].length < c0;
-      var m0 = G.audio.isMuted ? G.audio.isMuted() : null; kd('KeyM', 'ㅡ'); var m1 = G.audio.isMuted ? G.audio.isMuted() : null; kd('KeyM', 'ㅡ');
-      kd('KeyP', 'ㅔ'); var menu = S.menu; kd('Escape', 'Escape'); var menu2 = S.menu;
-      // 옛 e.key 방식이면 동작 안 하는 키: 'ㅂ'(Q) → 대기칸 0
-      return { moved: moved, mute: [m0, m1], menu: menu, menu2: menu2 };
-    });
-    check('g10 (a) 한글 입력 상태 자판 (code Digit1/key Process → 분대 출발 · KeyP/ㅔ → 메뉴 · KeyM/ㅡ → 소리)', kr.moved && kr.menu === true && kr.menu2 === false && kr.mute[0] !== kr.mute[1], JSON.stringify(kr));
-    await k.ctx.close();
-    // (b) 3스테이지 합체 튜토리얼 중 새로 고침 → 손가락 안내 다시
-    var t = await open(CF, 375, 667, init10, { wait: 800 });
-    var tb = await t.evaluate(function () { G.debug.start(3); var S = G.debug.S; G.debug.save(); return { tut: S.tut && S.tut.kind, finger: S.finger }; });
-    await t.reload(); await t.waitForTimeout(900);
-    var ta = await t.evaluate(function () { var S = G.debug.S; return { screen: S.screen, id: S.meta && S.meta.id, tut: S.tut && S.tut.kind, finger: S.finger, hint: S.hint && S.hint.text }; });
-    check('g10 (b) 3스테이지 합체 튜토리얼 중 새로 고침 → 손가락 안내 다시 (' + tb.finger + ' → ' + ta.finger + ')', ta.screen === 'play' && ta.id === 3 && ta.tut === 'merge' && !!ta.finger && ta.finger === tb.finger, JSON.stringify(ta));
-    await shot(t, 'g10-tut-refresh-375');
-    await t.ctx.close();
-    // (c) 공식 데일리 「처음부터 다시」 → 확인 창 · 아니요 = 그대로 · 나가기 규칙 하나 (게임랜드/처음으로 = 저장하고 나감)
-    var c = await open(CF, 375, 667, init10, { wait: 800 });
-    // 단추는 매 프레임 다시 만들어짐 → 누를 때마다 한 프레임 이상 기다림
-    async function pr10(id) { var ok = await c.evaluate(function (id) { return G.debug.press(id); }, id); await c.waitForTimeout(80); return ok; }
-    await c.evaluate(function () { var D = G.debug; D.daily(); D.tap('col0'); D.step(30); });
-    await c.waitForTimeout(80);
-    var c0 = await c.evaluate(function () { var S = G.debug.S; return { taps: S.st.taps, off: S.meta.official }; });
-    await pr10('pause'); var prRetry = await pr10('retry');
-    var asked = await c.evaluate(function () { return !!G.debug.S.confirm; });
-    await shot(c, 'g10-confirm-375');
-    await pr10('confirmNo');
-    var kept = await c.evaluate(function (t0) { var S = G.debug.S; return !S.confirm && S.st.taps === t0 && S.meta.official; }, c0.taps);
-    await pr10('retry'); await pr10('confirmYes');
-    var after = await c.evaluate(function () { var S = G.debug.S; return { official: S.meta.official, taps: S.st.taps, tries: JSON.parse(localStorage.getItem('buggi10_daily') || '{}').tries }; });
-    // 게임랜드·처음으로 = 같은 규칙(저장하고 나감): 연습 판에서 「처음으로」 → 데일리 칸에 저장 · 스테이지 칸은 안 건드림
-    await c.evaluate(function () { G.debug.tap('col1'); }); await c.waitForTimeout(80);
-    await c.evaluate(function () { localStorage.removeItem('buggi10_run_daily'); }); var pz1 = await pr10('pause'), pz2 = await pr10('select');
-    var sv = await c.evaluate(function () { var r = JSON.parse(localStorage.getItem('buggi10_run_daily') || 'null'); return { saved: !!r && r.meta.mode === 'daily', stageSlot: localStorage.getItem('buggi10_run'), screen: G.debug.S.screen }; });
-    var cc = { off: c0.off, pressed: prRetry, asked: asked, kept: kept, after: after, savedTitle: sv.saved && pz2 && sv.screen === 'select', stageSlot: sv.stageSlot, screen: sv.screen };
-    check('g10 (c) 공식 데일리 「처음부터 다시」 → 확인 창 · 「아니요」면 판 그대로', cc.off && cc.asked && cc.kept, JSON.stringify(cc));
-    check('g10 (c) 확인하면 공식 판 소모(다음은 연습) · 메뉴 「스테이지 고르기」도 저장하고 나감(게임랜드·처음으로와 같은 규칙) · 데일리가 스테이지 이어 하기 칸 안 덮음', cc.after.official === false && cc.savedTitle && !cc.stageSlot, JSON.stringify(cc.after) + ' stageSlot ' + cc.stageSlot);
-    check('g10 콘솔 에러 0', c.errs.length === 0, c.errs.join(' | '));
-    await c.ctx.close();
-  }
-
   // ───────── 6번 처치 히트스톱 ─────────
   if (want('g6')) {
     var p6 = await open(BASE + 'games/06-buggi-quest/index.html', 1280, 720, function () { try { if (!sessionStorage.getItem('s6')) { localStorage.clear(); sessionStorage.setItem('s6', '1'); } } catch (e) { /* 무시 */ } }, { touch: false, wait: 900 });
@@ -316,27 +264,6 @@ var OPEN = { buggi8_best: { seoul: { race: 3 }, tokyo: { race: 3 }, newyork: { r
     check('g2 시작 직후 새로 고침 → 이어 하기 판 있음 · tries 1', r2.run && r2.tries === 1, JSON.stringify(r2));
     check('g2 콘솔 에러 0', p2.errs.length === 0, p2.errs.join(' | '));
     await p2.ctx.close();
-  }
-
-  // ───────── 7번 일시정지 중 명중 번쩍임 유지 ─────────
-  if (want('g7')) {
-    var p7 = await open(BASE + 'games/07-buggi-chalk/index.html', 375, 667, function () { try { if (!sessionStorage.getItem('s7')) { localStorage.clear(); localStorage.setItem('buggi7_onboard', '1'); sessionStorage.setItem('s7', '1'); } } catch (e) { /* 무시 */ } }, { wait: 900 });
-    var h7 = await p7.evaluate(function () { return new Promise(function (ok) {
-      var D = G.debug, S = D.S; D.start();
-      setTimeout(function () {
-        S.hitFx.push({ x: 180, y: 300, t: 0.08, max: 0.08, big: true });
-        D.press('pause');
-        var t0 = S.hitFx.length, tv = S.hitFx[S.hitFx.length - 1].t;
-        setTimeout(function () {
-          var mid = S.hitFx.length, mv = S.hitFx.length ? S.hitFx[S.hitFx.length - 1].t : 0;
-          D.press('resume');
-          setTimeout(function () { ok({ paused: [t0, mid], t: [tv, mv], after: S.hitFx.filter(function (h) { return h.x === 180 && h.y === 300; }).length }); }, 400);
-        }, 600);
-      }, 500);
-    }); });
-    check('g7 일시정지 0.6초 동안 명중 번쩍임 그대로 (남은 시간 ' + h7.t.map(function (v) { return v.toFixed(3); }).join(' → ') + ') · 다시 하면 사라짐', h7.paused[1] >= 1 && Math.abs(h7.t[0] - h7.t[1]) < 1e-6 && h7.after === 0, JSON.stringify(h7));
-    check('g7 콘솔 에러 0', p7.errs.length === 0, p7.errs.join(' | '));
-    await p7.ctx.close();
   }
 
   await browser.close();

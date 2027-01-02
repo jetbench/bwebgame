@@ -1,6 +1,6 @@
 /* 회의 #19 (스프린트 #18) 완료 기준 자동 확인 (file://, 헤드리스 Chromium). 준비물은 tools/smoke.js 와 같음 (PW_CORE, CHROME).
  * 실행: node tools/sprint18-check.js [--shots docs/buggi-quest-shots] [--only keys,hit,hook,drop,dark,perf]
- * keys  ① 한글 입력 흉내(key='ㅂ', code='KeyQ'): 6번 Q W E R · I · C · T · X · Space 통과 · 입력 칸 타이핑은 무시 · 7번 Z · T · M
+ * keys  ① 한글 입력 흉내(key='ㅂ', code='KeyQ'): 6번 Q W E R · I · C · T · X · Space 통과 · 입력 칸 타이핑은 무시
  * hit   ② 타격 정지 = 맞은 몹 그림만, 실제 시간 ≤50ms · 계산은 멈추지 않음(게임 시간 ≈ 실제 시간 → 이동 입력 유실 0) · 흔들림 실제 시간 · 흰 실루엣 번쩍
  * hook  ③ 새 캐릭터: 들판에 나서면 매복 예고 → 졸개 12+ · 정예 1 · T 한 방에 8마리+ · 첫 정예 = 영웅 이상 확정 · 격리 안 됨
  * drop  ④ 드롭 신호 3겹 (일반 조용 · 희귀 작은 소리 · 영웅 소리+짧은 빛기둥 · 전설 전용 소리+긴 빛기둥+0.1초 정지) · 데미지 숫자 8개 + 「×N 합계」 · 경보 2단계 Lv4
@@ -19,7 +19,7 @@ var args = process.argv.slice(2);
 function arg(k) { var i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; }
 var SHOTS = arg('--shots'), ONLY = arg('--only') ? arg('--only').split(',') : null;
 var ROOT = path.resolve(__dirname, '..'), BASE = 'file:///' + ROOT.replace(/\\/g, '/') + '/';
-var Q6 = BASE + 'games/06-buggi-quest/index.html', CH7 = BASE + 'games/07-buggi-chalk/index.html';
+var Q6 = BASE + 'games/06-buggi-quest/index.html';
 var results = [];
 function check(name, ok, info) { results.push([name, !!ok]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  — ' + info : '')); }
 function run(n) { return !ONLY || ONLY.indexOf(n) >= 0; }
@@ -62,20 +62,6 @@ function run(n) { return !ONLY || ONLY.indexOf(n) >= 0; }
     check('(①b) 입력 칸에서 타이핑하면 게임 키로 안 받음', r1.typing, JSON.stringify({ typing: r1.typing }));
     check('(①) 6번 콘솔 에러 0', p.errs.length === 0, p.errs.join(' | '));
     await p.ctx.close();
-    var c = await fresh(390, 844);
-    await c.goto(CH7); await c.waitForTimeout(500);
-    var r7 = await c.evaluate(function (HAN) {
-      function kd(code, key) { window.dispatchEvent(new KeyboardEvent('keydown', { code: code, key: key, bubbles: true })); }
-      var A = G.audio, m0 = A.isMuted(); kd('KeyM', HAN.KeyM); var m1 = A.isMuted(); kd('KeyM', HAN.KeyM);
-      G.debug.start(false); var S = G.debug.S, t0 = S.mode; kd('KeyT', HAN.KeyT); var t1 = S.mode;
-      var hit = 0, pr = G.debug.press; G.debug.press = function () { return pr.apply(this, arguments); };
-      return { mute: m0 !== m1, tmode: t0 !== t1, t0: t0, t1: t1 };
-    }, HAN);
-    // Z: 되돌리기 → 토스트(되돌릴 획 없음) 가 뜨면 키가 먹은 것
-    var rz = await c.evaluate(function (HAN) { var S = G.debug.S; S.toast = null; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ', key: HAN.KeyZ, bubbles: true })); return { toast: S.toast ? (S.toast.s || S.toast.text || JSON.stringify(S.toast)).slice(0, 40) : null }; }, HAN);
-    check('(①c) 7번 한글 상태 M(소리) · T(모드) · Z(되돌리기) 동작', r7.mute && r7.tmode && !!rz.toast, JSON.stringify([r7, rz]));
-    check('(①c) 7번 콘솔 에러 0', c.errs.length === 0, c.errs.join(' | '));
-    await c.ctx.close();
   }
 
   // ── hit ② ──
