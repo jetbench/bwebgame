@@ -151,7 +151,8 @@
       res.medal = res.practice ? null : K.medal(city, st.mode, st.mode === 'race' ? st.place : st.mode === 'ta' ? st.finishT : st.score);
       res.coins = K.coinsFor(city, st);
       // 고스트: 같은 도시·모드·바퀴 수의 가장 빠른 기록 (연습 1바퀴 판은 안 남김)
-      if ((st.mode === 'race' || st.mode === 'ta') && full) {
+      // (v0.4.2) 오늘의 도시 판은 도시 고스트(cityId_mode_laps)를 고치지 않음 — 도시 기록표와 같은 이유 (읽어서 같이 달리기는 그대로)
+      if ((st.mode === 'race' || st.mode === 'ta') && full && S.kind !== 'daily') {
         var old2 = store.getGhost(S.ghostKey);
         if (!old2 || st.finishT < old2.t) { store.setGhost(S.ghostKey, { t: +st.finishT.toFixed(2), f: st.rec }); res.ghostSaved = true; }
         res.ghostT = old2 ? old2.t : null;
@@ -168,6 +169,8 @@
         store.setDaily(d);
       }
       S.official = false;
+      // (v0.4.2) 빈 기록표 b={} 에 적어 늘 「새 기록!」 이 뜨던 문제: 데일리 판은 새 기록 표시 안 함 (공식 기록은 첫 판 하나뿐이라 비교 대상 없음)
+      res.newBest = false;
       res.official = !!off; res.date = S.dailyDate; res.share = d.done && d.best > 0 ? d : null;
     }
     S.coins = store.addCoins(res.coins);

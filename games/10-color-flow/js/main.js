@@ -297,7 +297,7 @@
     }
     switch (id) {
       case 'home': leaveRun(); goHome(); break;
-      case 'play': { var run = ST.getRun('stage'); if (run && restore(run)) break; var n = nextStage(); if (n > NST()) S.screen = 'select'; else startStage(n); break; }
+      case 'play': { var run = ST.getRun('stage'); if (run && restore(run)) break; var n = nextStage(); if (n > NST()) S.screen = 'select'; else { startStage(n); if (ST.takeStaleRun()) toast('예전 버전(v0.1) 판은 이어 할 수 없어 새로 시작해요'); } break; }
       case 'daily': openDailyCard(); break;
       case 'select': leaveRun(); S.screen = 'select'; S.st = null; refreshTitle(); break;
       case 'dex': S.screen = 'dex'; break;
@@ -312,7 +312,8 @@
         if (S.meta.mode === 'daily') { quitRun(); startDaily(); }
         else {
           // (v0.1.1) 판 도중 메뉴 「처음부터 다시」도 실패 1번 (3연패 도움이 똑같이 켜짐). 한 번도 안 눌렀으면 안 셈
-          if (!S.result && S.st && S.st.status === 'play') { saveRun(); abandonStage(ST.getRun('stage')); } else ST.clearRun('stage');   // (v0.2) 버리기 규칙 하나 (abandonStage)
+          // (v0.2.1) 저장이 막힌 기기에서도 세도록 저장소를 거치지 않고 지금 판(메모리)으로 셈
+          if (!S.result && S.st && S.st.status === 'play') abandonStage({ st: S.st, meta: S.meta }); else ST.clearRun('stage');   // (v0.2) 버리기 규칙 하나 (abandonStage)
           startStage(S.meta.id);
         }
         break;

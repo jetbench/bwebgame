@@ -11,9 +11,20 @@
     screen: 'home', today: '', scene: null, set: [], idx: 0, mode: 'today', rv: null,
     listening: false, interim: '', result: null, msg: '', msgKind: '',
     micBlocked: ST.getMicBlocked(), selfChosen: false, listened: {}, speakingWord: -1, partnerTalk: false,
-    calY: 0, calM: 0, rvTab: 'date', justStamped: '', recToken: 0
+    calY: 0, calM: 0, rvTab: 'date', justStamped: '', recToken: 0,
+    live: {}, fullT: 0, drill: null, comboNow: 0, comboBroke: false, shareText: ''
   };
+  var F = window.BuggiFeel || null;   // 공용 손맛 모듈 (콤보 반음). 없으면 반음 계산만 직접
+  function comboSemi(n) { return F ? F.comboSemi(n, 2, 7) : n >= 2 ? Math.min(7, n - 1) : 0; }
   var nowOverride = null;
+  // (v0.2) 개발용 시계 (file://·localhost 에서만): ?devnow=YYYY-MM-DD 또는 YYYY-MM-DDTHH:MM (KST) → 그 시각부터 흐름 (다른 게임과 같은 규칙)
+  (function () {
+    try {
+      var L = location, dev = L.protocol === 'file:' || L.hostname === 'localhost' || L.hostname === '127.0.0.1';
+      var m = dev && /[?&]devnow=(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(L.search);
+      if (m) { nowOverride = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 12, m[5] ? +m[5] : 0) - 9 * 3600000); nowOverride.set = Date.now(); }
+    } catch (e) { /* 무시 */ }
+  })();
   function now() { return nowOverride ? new Date(nowOverride.getTime() + (Date.now() - nowOverride.set)) : new Date(); }
   function todayKey() { return C.dateKey(now()); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -43,7 +54,8 @@
   }
   function todayItems() { return rowFor(ST.history(), S.today); }
   function passedCount() { return todayItems().filter(function (it) { return it.passed; }).length; }
-  function info() { return C.streakInfo(ST.stamps(), todayKey()); }
+  /** (v0.2) 연속 = 주 1회 「버기가 지켜줌」 반영 (C.streakGuard: 기존 도장에서 계산, 저장 안 바뀜) */
+  function info() { return C.streakGuard(ST.stamps(), todayKey()); }
   function selfMode() { return !G.rec.supported || S.micBlocked || S.selfChosen; }
   function curSentence() {
     if (S.mode === 'review' && S.rv) return C.byId(S.rv.id);
@@ -78,7 +90,7 @@
     clearTimeout(toastT); toastT = setTimeout(function () { el.classList.add('hide'); }, 2600);
   }
   function stopAll() {
-    S.recToken++;
+    S.recToken++; clearFull(); S.drill = null;
     if (G.rec.listening()) G.rec.abort();
     S.listening = false; S.interim = ''; S.partnerTalk = false;
     G.tts.stop(); S.speakingWord = -1;
@@ -102,8 +114,9 @@
       : n > 0 ? '좋아요, ' + n + '마디 했어요!<small>남은 ' + (3 - n) + '마디도 같이 해요.</small>'
       : !ST.onboarded() ? '안녕! 나는 버기야.<small>내가 먼저 말하면 너는 영어로 대답해 줘. 세 마디 다 하면 출석 도장!</small>'
       : '오늘은 「' + esc(sc.t) + '」 상황이야!<small>내가 먼저 말할게, 영어로 대답해 줘.</small>';
+    var wb = C.weekBoard(ST.stamps(), S.today), guardMark = wb.guardUsed ? ' 🛡️' : '';
     var flame = inf.current > 0
-      ? '<div class="flame" title="연속 출석"><span class="f' + (inf.todayDone ? '' : ' dim') + '">🔥</span><b>' + inf.current + '일</b><br><span>연속' + (inf.todayDone ? '' : ' · 오늘 하면 ' + (inf.current + 1)) + '</span></div>'
+      ? '<div class="flame" title="연속 출석"><span class="f' + (inf.todayDone ? '' : ' dim') + '">🔥</span><b>' + inf.current + '일' + guardMark + '</b><br><span>연속' + (inf.todayDone ? '' : ' · 오늘 하면 ' + (inf.current + 1)) + '</span></div>'
       : '<div class="flame"><span class="f dim">🔥</span><span>연속 0일</span></div>';
     var support = '';
     if (!G.rec.supported) support = '<div class="note"><b>이 브라우저는 음성 인식을 지원하지 않아요.</b> 원어민 발음을 듣고 소리 내어 따라 말한 뒤 「따라 말했어요」를 누르는 <b>스스로 체크</b>로도 출석할 수 있어요. (채점은 크롬·엣지·삼성 인터넷에서 돼요)</div>';
@@ -116,7 +129,9 @@
       '<div class="sit"><span class="sicon">' + cat.icon + '</span><div><b>' + esc(cat.name) + ' · ' + esc(sc.t) + '</b><span>' + esc(sc.d) + '</span></div></div>' +
       '<div class="prog"><div class="dots">' + dots + '</div><div class="count">' + n + '<small>/3</small></div>' + flame + '</div>' +
       (done ? '<div class="stampline">✓ 오늘 출석 도장 찍었어요 · 상황 카드 모음에 넣었어요</div>' : '') +
+      weekStrip(wb, true) +
       '<button class="big" data-act="start">' + (done ? '오늘 대화 다시 연습' : n > 0 ? '이어서 하기 →' : '오늘의 대화 시작 →') + '</button>' +
+      (done ? shareHtml() : '') +
       '</div>' + support +
       '<div class="row menu2"><button class="mid" data-act="cal">📅 출석부</button><button class="mid" data-act="cards">🃏 카드 ' + cardCount() + '</button><button class="mid" data-act="review">📖 복습</button></div>' +
       '<div class="mini">80% 넘게 맞으면 통과(별 1~3) · 세 마디 모두 통과하면 그날 출석<br>지난날은 소급해서 출석할 수 없어요</div>';
@@ -127,8 +142,11 @@
     return sent.en.split(/\s+/).map(function (w, i) {
       var cls = 'w';
       if (res && res.words && res.words[i]) cls += res.words[i].ok ? ' good' : ' bad';
+      else if (S.listening && S.live[i]) cls += ' good live';   // (v0.2) 말하는 동안 맞은 단어 점등 (다시 그려도 유지)
+      if (S.drill && S.drill.i === i) cls += ' drill';
       if (S.speakingWord === i) cls += ' say';
-      return '<button class="' + cls + '" data-act="word" data-i="' + i + '" aria-label="' + esc(w) + ' 읽기">' + esc(w) + '</button>';
+      var lab = res && res.words && res.words[i] && !res.words[i].ok ? ' 틀림 · 눌러서 이 단어만 연습' : res && res.words && res.words[i] ? ' 맞음' : ' 읽기';
+      return '<button class="' + cls + '" data-act="word" data-i="' + i + '" aria-label="' + esc(w) + lab + '">' + esc(w) + '</button>';
     }).join(' ');
   }
   function starsHtml(n) { var s = ''; for (var i = 0; i < 3; i++) s += '<span class="s' + (i < n ? '1' : '0') + '">⭐</span>'; return s; }
@@ -149,19 +167,24 @@
       : '<span class="steps">' + todayItems().map(function (x, i) {
           return '<button class="dot' + (x.passed ? ' ok' : '') + (i === S.idx ? ' cur' : '') + '" data-act="step" data-i="' + i + '" aria-label="' + (i + 1) + '번째 대사' + (x.passed ? ' 통과' : '') + '">' + (x.passed ? '✓' : i + 1) + '</button>';
         }).join('') + '</span>';
-    var head = '<div class="scenehead"><span class="sicon">' + cat.icon + '</span><div class="st"><b>' + esc(sc.t) + '</b><span>' + esc(cat.name) + ' · ' + esc(sc.d) + '</span></div>' + steps + '</div>';
+    var band = review ? '' : bandHtml(todayItems());
+    var head = band + '<div class="scenehead"><span class="sicon">' + cat.icon + '</span><div class="st"><b>' + esc(sc.t) + '</b><span>' + esc(cat.name) + ' · ' + esc(sc.d) + '</span></div>' + steps + '</div>';
     var chat = '<div class="chat">';
     if (!review) { var items = todayItems(); for (var j = 0; j < S.idx; j++) chat += partnerHtml(S.set[j], false) + mineHtml(S.set[j], items[j]); }
     chat += partnerHtml(sent, true) + '</div>';
     var self = selfMode();
     var resHtml = '';
     if (res) {
+      var face = C.reactionFor(res);   // (v0.2) 표하슬핑 반응 (그림 그대로, 위에 아무것도 안 그림)
+      var faceImg = '<img class="face f-' + face.key + '" src="' + face.img + '" alt="표하슬핑 ' + ({ congrats: '축하', good: '좋아요', cheer: '힘내', huh: '엥?' })[face.key] + '" width="96" height="96" data-face="' + face.key + '">';
+      var comboLine = S.comboNow >= 2 ? '<div class="combo">이어 말하기 ×' + C.comboMult(S.comboNow) + (res.self ? ' 🙋' : '') + '</div>'
+        : S.comboBroke ? '<div class="combo off">콤보 끊김 · 띠는 그대로</div>' : '';
       if (res.self) {
-        resHtml = '<div class="result pop"><div class="score pass" style="font-size:30px">스스로 체크 ✓</div><div class="stars">' + starsHtml(1) + '</div><div class="msg">잘했어요! 소리 내어 말한 게 제일 중요해요.</div></div>';
+        resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score pass" style="font-size:28px">스스로 체크 ✓</div><div class="stars">' + starsHtml(1) + '</div>' + comboLine + '<div class="msg">잘했어요! 소리 내어 말한 게 제일 중요해요.</div></div></div>';
       } else {
-        var msg = res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어만 한 번 더 들어 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 들어 보세요.' : '천천히 듣고 다시 해 봐요.';
-        resHtml = '<div class="result pop"><div class="score ' + (res.pass ? 'pass' : 'fail') + '">' + res.score + '%</div>' +
-          '<div class="stars">' + starsHtml(res.stars) + '</div><div class="msg">' + msg + '</div>' +
+        var msg = res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어를 눌러 연습해 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 연습해요.' : '천천히 듣고 다시 해 봐요.';
+        resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score ' + (res.pass ? 'pass' : 'fail') + '">' + res.score + '%</div>' +
+          '<div class="stars">' + starsHtml(res.stars) + '</div>' + comboLine + '<div class="msg">' + msg + '</div></div>' +
           '<div class="said">들린 말: “' + esc(res.said || '') + '”</div></div>';
       }
     }
@@ -192,6 +215,7 @@
       '<div class="card me' + (res && !res.pass && !res.self ? ' shake' : '') + '" id="sentCard">' +
       '<div class="melabel"><span>🙋 내 차례</span><span class="chip ' + sent.level + '">' + LVK[sent.level] + '</span></div>' +
       '<div class="sent" lang="en">' + wordsHtml(sent, res && !res.self ? res : null) + '</div>' +
+      drillHtml(sent) +
       '<p class="ko">' + esc(sent.ko) + '</p>' + resHtml +
       '<p class="tipline">💡 ' + esc(sent.tip) + '</p>' +
       '<div class="row"><button class="mid" data-act="listen" data-rate="0.95"' + (G.tts.supported ? '' : ' disabled') + '>🔊 듣기</button>' +
@@ -201,9 +225,30 @@
       '<div class="heard" id="heard">' + heard + '</div>' +
       (offerSelf ? '<div style="text-align:center"><button class="link" data-act="useself">인식이 잘 안 되나요? 스스로 체크로 하기</button></div>' : '') +
       '</div>' + nextBtn +
+      (!review && passedCount() >= 3 && res ? shareHtml() : '') +
       (it.best && !res ? '<div class="mini">이 대사 최고 ' + it.best + '%' + (it.passed ? ' · 통과' : '') + '</div>' : '');
   }
   function setHeard(t) { var el = document.getElementById('heard'); if (el) el.textContent = t; }
+  /** (v0.2) 상단 띠: 오늘 통과한 줄만큼 노랑으로 참 (실패해도 줄지 않음) + 이어 말하기 콤보 */
+  function bandHtml(items) {
+    var fill = C.bandFill(items), cur = items[S.idx] || {}, combo;
+    if (cur.passed) combo = C.comboAt(items, S.idx);
+    else combo = cur.tries > 0 ? 0 : S.idx > 0 ? C.comboAt(items, S.idx - 1) : 0;
+    var seg = '';
+    for (var i = 0; i < 3; i++) seg += '<i class="' + (i < fill ? 'on' : '') + (items[i] && items[i].first ? ' one' : '') + '"></i>';
+    var lab = combo >= 2 ? '🔥 이어 말하기 ×' + C.comboMult(combo) : combo === 1 ? '한 번에 통과 1' : fill ? '통과 ' + fill + '/3' : '한 번에 통과하면 ×2 · ×3';
+    return '<div class="band' + (combo >= 2 ? ' hot' : '') + '" aria-label="오늘 통과 ' + fill + '/3 · 콤보 ' + combo + '"><div class="segs">' + seg + '</div><span>' + lab + '</span></div>';
+  }
+  /** (v0.2) 빨간 단어 연습 칸 (점수·도장 안 바뀜) */
+  function drillHtml(sent) {
+    var d = S.drill; if (!d) return '';
+    var canMic = G.rec.supported && !S.micBlocked;
+    var st = d.st === 'ok' ? '<b class="dok">✓ 좋아요! 「' + esc(d.w) + '」</b>' : d.st === 'no' ? '<b class="dno">✗ 다시 한 번' + (d.heard ? ' · 들린 말 “' + esc(d.heard) + '”' : '') + '</b>' : d.st === 'listen' ? '● 「' + esc(d.w) + '」 만 말해요…' : '「' + esc(d.w) + '」 만 듣고 말해 봐요';
+    return '<div class="drillbox" role="group" aria-label="단어 연습"><div class="dt">🎯 단어 연습 <small>점수·도장은 그대로</small></div><div class="ds">' + st + '</div>' +
+      '<div class="row"><button class="mid" data-act="dlisten"' + (G.tts.supported ? '' : ' disabled') + '>🔊 ' + esc(d.w) + '</button>' +
+      (canMic ? '<button class="mid dmic' + (d.st === 'listen' ? ' on' : '') + '" data-act="dmic">🎤 ' + (d.st === 'listen' ? '멈춤' : '말하기') + '</button>' : '') +
+      '<button class="mid dclose" data-act="dclose" aria-label="연습 닫기">✕</button></div></div>';
+  }
 
   /** 버기(상대) 대사 읽기 — 줄에 들어올 때 한 번 자동, 🔊 로 다시 */
   function playPartner() {
@@ -241,26 +286,85 @@
     var ws = app.querySelectorAll('.w');
     for (var i = 0; i < ws.length; i++) ws[i].classList.toggle('say', i === k);
   }
+  function wordAt(i) { var w = curSentence().en.split(/\s+/)[i]; return w ? w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, '') : ''; }
+  /** 단어 탭: 빨간 단어(채점 후 틀림)면 연습 칸을 열고 그 단어만 읽어 줌 · 아니면 그 단어만 읽기 */
+  function tapWord(i) {
+    var res = S.result;
+    if (res && !res.self && res.words && res.words[i] && !res.words[i].ok && !S.listening) {
+      if (G.rec.listening()) { S.recToken++; G.rec.abort(); }
+      S.drill = { i: i, w: wordAt(i), st: '', heard: '' };
+      render(); sayWord(i);
+      return;
+    }
+    sayWord(i);
+  }
+  function drillMic() {
+    var d = S.drill; if (!d) return;
+    if (d.st === 'listen') { G.rec.stop(); return; }
+    G.tts.stop(); hiWord(-1);
+    var tok = ++S.recToken, done = false;
+    d.st = 'listen'; d.heard = ''; render();
+    function judge(alts) {
+      if (done || tok !== S.recToken || S.drill !== d) return; done = true;
+      var ok = alts.some(function (t) { var g = C.grade(d.w, t); return g.words[0] && g.words[0].ok && C.tokens(t).length > 0; });
+      d.st = ok ? 'ok' : 'no'; d.heard = alts[0] || '';
+      render();
+      if (ok) G.sfx.drill(); else G.sfx.fail();
+      if (G.debug) G.debug.drills = (G.debug.drills | 0) + 1;
+    }
+    var ok = G.rec.start({
+      onInterim: function (t) { if (tok !== S.recToken || !S.drill) return; var g = C.grade(d.w, t); if (g.words[0] && g.words[0].ok) { G.rec.stop(); judge([t]); } },
+      onResult: function (alts) { judge(alts); },
+      onError: function () { if (tok !== S.recToken || S.drill !== d) return; if (!done) { done = true; d.st = 'no'; render(); } },
+      onEnd: function (got, last) { if (tok !== S.recToken || S.drill !== d) return; if (!done) { if (last) judge([last]); else { done = true; d.st = ''; render(); } } }
+    });
+    if (!ok) { d.st = ''; render(); }
+  }
   function sayWord(i) {
-    var sent = curSentence(), w = sent.en.split(/\s+/)[i];
+    var w = wordAt(i);
     if (!w) return;
-    w = w.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, '');
     partnerOff(); hiWord(i);
     if (!G.tts.speak(w, { rate: 0.8, onEnd: function () { hiWord(-1); } })) { hiWord(-1); toast('이 브라우저는 읽어 주기를 지원하지 않아요'); }
   }
 
+  function clearFull() { if (S.fullT) { clearTimeout(S.fullT); S.fullT = 0; } }
+  /** (v0.2) 중간 결과마다 단어 LCS 채점 → 맞은 단어 즉시 점등 (소리 없음: 스피커 → 마이크 되먹임 방지). 한 번 켠 단어는 말하는 동안 유지 */
+  function lightLive(text) {
+    var g = C.grade(curSentence().en, text), ws = app.querySelectorAll('.sent .w');
+    for (var i = 0; i < g.words.length; i++) {
+      if (g.words[i].ok && !S.live[i]) S.live[i] = true;
+      if (S.live[i] && ws[i]) ws[i].classList.add('good', 'live');
+    }
+    if (G.debug) G.debug.lastLight = { at: performance.now(), lit: Object.keys(S.live).length, score: g.score };
+    return g;
+  }
   function startMic() {
     if (S.listening) { G.rec.stop(); return; }
     G.sfx.unlock(); G.tts.stop(); hiWord(-1); S.partnerTalk = false;
-    var tok = ++S.recToken, gotResult = false;
-    S.listening = true; S.interim = ''; S.msg = ''; S.msgKind = ''; S.result = null;
-    G.sfx.mic();
-    render();
+    var tok = ++S.recToken, gotResult = false, sent = curSentence();
+    clearFull(); S.drill = null;
+    S.listening = true; S.interim = ''; S.msg = ''; S.msgKind = ''; S.result = null; S.live = {};
+    render();   // (v0.2) 시작음 없음: 말하는 동안엔 불빛만
+    if (G.debug) G.debug.micStarts = (G.debug.micStarts | 0) + 1;
+    function finish(alts) {   // 한 번만 채점 (최종 · 100% 조기 종료 · 멈춤 때 중간 글)
+      if (gotResult || tok !== S.recToken) return;
+      gotResult = true; clearFull(); S.listening = false;
+      onGraded(C.gradeBest(sent.en, alts));
+    }
     var ok = G.rec.start({
-      onInterim: function (t) { if (tok !== S.recToken) return; S.interim = t; setHeard('“' + t + '”'); },
-      onResult: function (alts) { if (tok !== S.recToken) return; gotResult = true; S.listening = false; onGraded(C.gradeBest(curSentence().en, alts)); },
+      onInterim: function (t) {
+        if (tok !== S.recToken || gotResult) return;
+        S.interim = t; setHeard('“' + t + '”');
+        var g = lightLive(t);
+        // (v0.2) 100% 조기 종료: 중간 결과가 100% 로 0.3초 유지되면 멈추고 바로 결과
+        if (g.score >= 100) { if (!S.fullT) S.fullT = setTimeout(function () { S.fullT = 0; if (tok !== S.recToken || gotResult) return; var last = S.interim; G.rec.stop(); if (G.debug) G.debug.early = (G.debug.early | 0) + 1; finish([last]); }, 300); }
+        else clearFull();
+      },
+      onResult: function (alts) { if (tok !== S.recToken) return; finish(alts); },
       onError: function (code) {
-        if (tok !== S.recToken) return;
+        if (tok !== S.recToken || gotResult) return;
+        clearFull();
+        if (S.interim && code !== 'not-allowed' && code !== 'service-not-allowed' && code !== 'audio-capture') { finish([S.interim]); return; }   // 중간 글이 있으면 그걸로 채점
         S.listening = false;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           S.micBlocked = true; ST.setMicBlocked(true); S.msg = '마이크 권한이 막혀 있어요. 스스로 체크로 바꿨어요 (설정에서 허용하면 채점돼요).'; S.msgKind = 'err';
@@ -270,8 +374,10 @@
         else { S.msg = '인식이 잠깐 안 됐어요. 다시 눌러 주세요.'; S.msgKind = 'err'; }
         render();
       },
-      onEnd: function () {
-        if (tok !== S.recToken) return;
+      onEnd: function (got, last) {
+        if (tok !== S.recToken || gotResult) return;
+        var lt = last || S.interim;
+        if (S.listening && lt) { finish([lt]); return; }   // (v0.2) 멈춤 버튼 · 최종 없이 끝남 → 중간 글로 채점 (시도가 사라지지 않게)
         if (S.listening) { S.listening = false; if (!gotResult && !S.msg) { S.msg = '소리가 안 들렸어요. 다시 눌러 말해 봐요!'; S.msgKind = 'warn'; } render(); }
       }
     });
@@ -286,28 +392,48 @@
       it.best = Math.max(it.best | 0, res.score);
       if (!res.pass) it.wrong = true;
     }
-    var wasPassed = it.passed;
-    if (res.pass || res.self) {
+    var wasPassed = it.passed, ok = res.pass || res.self;
+    if (ok) {
       it.stars = Math.max(it.stars | 0, res.self ? 1 : res.stars);
       if (S.mode === 'review') it.fixed = true;
-      else { it.passed = true; if (res.self) it.self = true; }
+      else { it.passed = true; if (res.self) it.self = true; if (!wasPassed && it.tries === 1) it.first = true; }   // (v0.2) 한 번에 통과 = first (덧붙인 칸)
     }
     ST.saveHistory(h);
-    var newCard = (res.pass || res.self) ? maybeCard(h) : null;
-    S.result = res; S.msg = ''; S.msgKind = '';
+    // (v0.2) 이어 말하기 콤보: 오늘 줄을 처음 통과할 때만 계산. 실패 · 다시 해서 통과 = 콤보 숫자만 끊김 (띠는 그대로)
+    S.comboNow = 0; S.comboBroke = false;
+    if (S.mode === 'today') {
+      var items = rowFor(h, S.today);
+      if (ok && !wasPassed) { S.comboNow = it.first ? C.comboAt(items, S.idx) : 0; S.comboBroke = !it.first && S.idx > 0 && C.comboAt(items, S.idx - 1) > 0; }
+      else if (!ok) S.comboBroke = S.idx > 0 && C.comboAt(items, S.idx - 1) > 0;
+    }
+    var newCard = ok ? maybeCard(h) : null;
+    S.result = res; S.msg = ''; S.msgKind = ''; S.drill = null;
     render();
-    if (res.pass || res.self) {
-      G.sfx.pass();
+    if (G.debug) G.debug.resultAt = performance.now();
+    // (v0.2) 소리는 인식이 끝난 뒤: 맞은 단어 순서대로 도레미솔라 팝을 몰아서 → 통과음(콤보 반음 상승) / 부드러운 실패음
+    var hits = res.self ? 0 : (res.words || []).filter(function (w) { return w.ok; }).length, gap = 0.055, after = hits ? Math.round(hits * gap * 1000) + 90 : 0;
+    if (hits) G.sfx.pops(hits, gap);
+    if (G.debug) G.debug.sound = { pops: hits, semi: ok ? comboSemi(S.comboNow) : 0, pass: ok, combo: S.comboNow };
+    if (ok) {
+      var semi = comboSemi(S.comboNow);
+      setTimeout(function () { G.sfx.pass(semi); }, after);
       var n = res.self ? 1 : res.stars;
-      for (var k = 0; k < n; k++) setTimeout(G.sfx.star, 350 + k * 160);
+      for (var k = 0; k < n; k++) setTimeout(G.sfx.star, after + 350 + k * 160);
       var card = document.querySelector('.result');
       showResult(card);
       var r = card ? card.getBoundingClientRect() : null;
-      G.fx.burst(36, r ? r.left + r.width / 2 : null, r ? r.top + 30 : null, true);
+      burstFor(n, res.self, r ? r.left + r.width / 2 : null, r ? r.top + 30 : null);
       if (S.mode === 'today' && !wasPassed) maybeStamp(newCard);
       else if (newCard) setTimeout(function () { toast('새 상황 카드! ' + catOf(newCard.c).icon + ' ' + newCard.t); }, 700);
-    } else { G.sfx.fail(); showResult(document.querySelector('.result')); }
+    } else { setTimeout(G.sfx.fail, after); showResult(document.querySelector('.result')); }
     ST.setOnboarded();
+  }
+  /** (v0.2) 꽃가루: 별 수에 따라 양·색 (별 1 = 초록 조금 · 별 2 = 네 색 · 별 3 = 금색·별 모양 가득) */
+  var PAL = { 1: ['#00E07A', '#D9FBE9', '#FFFFFF'], 2: ['#00E07A', '#FFF200', '#3D7FC2', '#FFFFFF'], 3: ['#FFC94D', '#FFF200', '#00E07A', '#FF9ED2', '#FFFFFF'], gold: ['#FFC94D', '#FFE08A', '#FFF200', '#FFFFFF'] };
+  function burstFor(stars, self, x, y) {
+    if (self || stars <= 1) G.fx.burst(18, x, y, false, PAL[1]);
+    else if (stars === 2) G.fx.burst(38, x, y, true, PAL[2]);
+    else G.fx.burst(70, x, y, true, PAL[3]);
   }
   /** 채점 결과가 화면 밖이면 보이게 (다음 버튼까지) */
   function showResult(el) {
@@ -360,26 +486,34 @@
     }
     var before = ST.stamps();
     if (before.indexOf(k) >= 0) return;
-    var prevBest = C.streakInfo(before, k).best;
+    var prevBest = C.streakGuard(before, k).best, prevWeek = C.weekBoard(before, k).count;
     ST.saveStamps(C.addStamp(before, k, k));
     S.justStamped = k;
+    // (v0.2) 세 마디 모두 한 번에 통과 → 금색 도장 · 「원어민!」 (하루 한 번: buggi9_gold 에 그날이 없을 때만)
+    var gi = C.goldInfo(todayItems()), gold = gi.gold && ST.addGold(k);
+    if (gold && G.debug) G.debug.goldShown = (G.debug.goldShown | 0) + 1;
+    var wb = C.weekBoard(ST.stamps(), k), weekBadge = wb.badge && prevWeek < 5;
     var inf = info(), newBadge = C.badges(inf).filter(function (b) { return b.got && prevBest < b.days; })[0];
-    setTimeout(function () { showStampModal(inf, newBadge, newCard); }, 900);
+    setTimeout(function () { showStampModal(inf, newBadge, newCard, gold ? gi : null, weekBadge ? wb : null); }, 900);
   }
-  function showStampModal(inf, badge, card) {
+  function showStampModal(inf, badge, card, gold, weekB) {
     var m = document.createElement('div');
     m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', '오늘 출석 완료');
-    m.innerHTML = '<div class="card"><div style="font-weight:900;font-size:20px">오늘 대화 세 마디 모두 통과!</div>' +
-      '<div class="bigstamp">출석<small>' + esc(fmtDate(S.today)) + '</small></div>' +
+    m.innerHTML = '<div class="card' + (gold ? ' goldcard' : '') + '"><div style="font-weight:900;font-size:20px">' + (gold ? (gold.self ? '🙋 세 마디 모두 한 번에!' : '🏅 원어민! 세 마디 모두 한 번에!') : '오늘 대화 세 마디 모두 통과!') + '</div>' +
+      '<div class="bigstamp' + (gold ? ' gold' : '') + '">' + (gold ? (gold.self ? '한 번에' : '원어민!') : '출석') + '<small>' + esc(fmtDate(S.today)) + '</small></div>' +
+      (gold && gold.self ? '<div class="mini" style="margin:-4px 0 8px">스스로 체크로 한 번에 · 금색 도장</div>' : '') +
       '<div style="font-size:18px;font-weight:900;margin-bottom:4px">🔥 ' + inf.current + '일 연속</div>' +
+      (weekB ? '<div class="note" style="text-align:center"><b>🗓️ 이번 주 ' + weekB.count + '칸! 주간 배지</b></div>' : '') +
       '<div style="color:#6B6F76;font-size:14px;margin-bottom:12px">최장 ' + inf.best + '일 · 총 ' + inf.total + '일</div>' +
       (card ? '<div class="sc-card got newcard"><span class="ci">' + catOf(card.c).icon + '</span><b>' + esc(card.t) + '</b><span class="cs">새 상황 카드 · ' + cardCount() + '/' + G.SCENES.length + '</span></div>' : '') +
       (badge ? '<div class="note" style="text-align:center;font-size:15px"><span style="font-size:28px">' + badge.icon + '</span><br><b>새 배지 「' + esc(badge.name) + '」!</b> ' + badge.days + '일 연속 출석</div>' : '') +
+      shareHtml() +
       '<div class="row"><button class="mid" data-m="home">처음으로</button><button class="mid on" data-m="cal">출석부 보기</button></div></div>';
     document.body.appendChild(m);
     G.sfx.stamp();
-    G.fx.burst(140, null, null, true);
+    if (gold) { setTimeout(G.sfx.gold, 500); G.fx.burst(160, null, null, true, PAL.gold); } else G.fx.burst(120, null, null, true);
     m.addEventListener('click', function (e) {
+      var sb = e.target.closest('[data-act="share"]'); if (sb) { copyShare(); return; }
       var b = e.target.closest('[data-m]'); if (!b) return;
       G.sfx.tap();
       m.remove();
@@ -391,15 +525,17 @@
   function renderCal() {
     var tk = todayKey(), p = C.parseKey(tk);
     if (!S.calY) { S.calY = p.y; S.calM = p.m; }
-    var stamps = ST.stamps(), set = {}; stamps.forEach(function (k) { set[k] = 1; });
-    var inf = info(), grid = C.monthGrid(S.calY, S.calM);
+    var stamps = ST.stamps(), set = {}, goldSet = {}, gset = {}; stamps.forEach(function (k) { set[k] = 1; });
+    ST.gold().forEach(function (k) { goldSet[k] = 1; });
+    var inf = info(), grid = C.monthGrid(S.calY, S.calM), wb = C.weekBoard(stamps, tk);
+    inf.guarded.forEach(function (k) { gset[k] = 1; });
     var isNow = S.calY === p.y && S.calM === p.m, monthCount = grid.filter(function (k) { return k && set[k]; }).length;
     var cells = WD.map(function (w, i) { return '<div class="wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + w + '</div>'; }).join('') +
       grid.map(function (k) {
         if (!k) return '<div></div>';
-        var d = +k.slice(8), cls = 'day' + (k === tk ? ' today' : '') + (k > tk ? ' future' : '') + (set[k] ? ' stamped' : '');
-        return '<div class="' + cls + '" aria-label="' + d + '일' + (set[k] ? ' 출석' : '') + '">' + d +
-          (set[k] ? '<span class="stp' + (S.justStamped === k ? ' new' : '') + '"><i>' + d + '</i>출석</span>' : '') + '</div>';
+        var d = +k.slice(8), cls = 'day' + (k === tk ? ' today' : '') + (k > tk ? ' future' : '') + (set[k] ? ' stamped' : '') + (gset[k] ? ' guarded' : '');
+        return '<div class="' + cls + '" aria-label="' + d + '일' + (set[k] ? (goldSet[k] ? ' 금색 출석' : ' 출석') : gset[k] ? ' 버기가 지켜줌' : '') + '">' + d +
+          (set[k] ? '<span class="stp' + (goldSet[k] ? ' gold' : '') + (S.justStamped === k ? ' new' : '') + '"><i>' + d + '</i>' + (goldSet[k] ? '금' : '출석') + '</span>' : gset[k] ? '<span class="gd" aria-hidden="true">🛡️</span>' : '') + '</div>';
       }).join('');
     S.justStamped = '';
     var bd = C.badges(inf).map(function (b) {
@@ -410,6 +546,10 @@
       '<div class="stat"><b>🔥' + inf.current + '</b><span>연속 출석' + (inf.current && !inf.todayDone ? '(오늘 전)' : '') + '</span></div>' +
       '<div class="stat"><b>' + inf.best + '</b><span>최장 기록</span></div>' +
       '<div class="stat"><b>' + inf.total + '</b><span>총 출석일</span></div></div></div>' +
+      '<div class="card"><h3>이번 주 도장판 <small class="wsub">월~일 · 5칸이면 주간 배지</small></h3>' + weekStrip(wb, false) +
+      '<div class="mini" style="margin-top:8px">🛡️ 버기가 지켜줌: 한 주에 한 번, 하루 빠져도 🔥연속이 이어져요 (자동)' +
+      (wb.guardUsed ? '<br><b style="color:#3C4047">이번 주 지켜줌 사용 · ' + esc(fmtDate(wb.guardUsed, true)) + '</b>' : '<br>이번 주 지켜줌 남음 1') +
+      ' · 받은 주간 배지 ' + C.weekBadges(stamps) + '개</div>' + shareHtml() + '</div>' +
       '<div class="card"><div class="cal-h"><button class="icon" data-act="pm" aria-label="이전 달">‹</button><b>' + S.calY + '년 ' + S.calM + '월</b>' +
       '<button class="icon" data-act="nm" aria-label="다음 달"' + (isNow ? ' disabled' : '') + '>›</button></div>' +
       '<div class="cal">' + cells + '</div>' +
@@ -451,6 +591,34 @@
       '<div class="mini" style="margin:0 0 4px">복습은 출석과 상관없이 마음껏 연습해요</div>' + body;
   }
 
+  /* ---------- (v0.2) 주간 도장판 · 공유 ---------- */
+  function weekStrip(wb, mini) {
+    var ic = { stamp: '●', guard: '🛡️', miss: '·', today: '○', future: '' };
+    var cells = wb.days.map(function (x) {
+      return '<div class="wk ' + x.state + '" aria-label="' + WD[x.dow] + '요일 ' + ({ stamp: '출석', guard: '버기가 지켜줌', miss: '빠짐', today: '오늘', future: '' })[x.state] + '"><b>' + WD[x.dow] + '</b><span>' + ic[x.state] + '</span></div>';
+    }).join('');
+    return '<div class="week' + (mini ? ' mini' : '') + '"><div class="wks">' + cells + '</div>' +
+      '<div class="wkc">' + (wb.badge ? '🗓️ 주간 배지!' : '이번 주 ' + wb.count + '/7') + (wb.guardUsed ? ' · 🛡️' : '') + '</div></div>';
+  }
+  function curShare() {
+    var items = todayItems(), inf = info(), gold = ST.gold().indexOf(S.today) >= 0;
+    return C.shareText(inf.current, items, S.scene.t, gold);
+  }
+  function shareHtml() {
+    var t = curShare();
+    return '<div class="share"><div class="stx" aria-label="공유 글">' + esc(t) + '</div><button class="mid" data-act="share">📋 자랑 복사</button></div>';
+  }
+  function copyShare() {
+    var t = curShare(); S.shareText = t;
+    if (G.debug) G.debug.lastShare = t;
+    function fallback() {
+      try { var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); toast(ok ? '복사했어요! 친구에게 붙여 넣어 자랑해요' : '글을 길게 눌러 복사해 주세요'); }
+      catch (e) { toast('글을 길게 눌러 복사해 주세요'); }
+    }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(function () { toast('복사했어요! 친구에게 붙여 넣어 자랑해요'); }, fallback); return; } } catch (e) { /* 아래 */ }
+    fallback();
+  }
+
   function render() {
     if (S.screen === 'practice') renderPractice();
     else if (S.screen === 'cal') renderCal();
@@ -472,7 +640,7 @@
     var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     var act = b.getAttribute('data-act');
     G.sfx.unlock();
-    if (act !== 'word' && act !== 'listen' && act !== 'mic' && act !== 'partner') G.sfx.tap();
+    if (act !== 'word' && act !== 'listen' && act !== 'mic' && act !== 'partner' && act !== 'dmic' && act !== 'dlisten') G.sfx.tap();
     if (checkDay() && act !== 'gameland' && act !== 'mute') return;
     switch (act) {
       case 'gameland':
@@ -491,7 +659,11 @@
       case 'nextopen': openToday(null); break;
       case 'partner': playPartner(); break;
       case 'listen': listen(+b.getAttribute('data-rate')); break;
-      case 'word': sayWord(+b.getAttribute('data-i')); break;
+      case 'word': tapWord(+b.getAttribute('data-i')); break;
+      case 'dlisten': if (S.drill) { if (S.drill.st === 'listen') { S.recToken++; G.rec.abort(); S.drill.st = ''; render(); } sayWord(S.drill.i); } break;
+      case 'dmic': drillMic(); break;
+      case 'dclose': if (S.drill && S.drill.st === 'listen') { S.recToken++; G.rec.abort(); } S.drill = null; G.tts.stop(); hiWord(-1); render(); break;
+      case 'share': copyShare(); break;
       case 'mic': startMic(); break;
       case 'self': selfCheck(); break;
       case 'useself': stopAll(); S.selfChosen = true; S.msg = ''; S.msgKind = ''; render(); break;
@@ -509,18 +681,22 @@
         break;
     }
   });
+  /* (v0.2) 키: e.code (한글 입력 상태에서도 같은 자리 키) · 꾹 누름(e.repeat) 무시 · Ctrl/Meta/Alt 조합은 브라우저 몫 */
   document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.querySelector('.modal')) return;
-    var k = e.key;
-    if (k === 'm' || k === 'M') { G.sfx.toggle(); render(); return; }
-    if (S.screen !== 'practice') return;
+    var k = e.code || '';
+    if (!k) { var kk = String(e.key || '').toLowerCase(); k = kk === ' ' ? 'Space' : kk.length === 1 ? 'Key' + kk.toUpperCase() : e.key; }
     var onBtn = e.target && e.target.tagName === 'BUTTON';
-    if (k === 'l' || k === 'L') listen(0.95);
-    else if (k === 's' || k === 'S') listen(0.6);
-    else if (k === 'b' || k === 'B') playPartner();
-    else if ((k === ' ' && !onBtn) || k === 'r' || k === 'R') { e.preventDefault(); var mb = $('[data-act="mic"]') || $('[data-act="self"]'); if (mb && !mb.disabled) mb.click(); }
-    else if (k === 'Enter' && !onBtn) { var nb = $('[data-act="next"]') || $('[data-act="nextopen"]'); if (nb) nb.click(); }
-    else if (k === 'Escape') { var bb = $('.back'); if (bb) bb.click(); }
+    if (e.repeat) { if (k === 'Space' && !onBtn && S.screen === 'practice') e.preventDefault(); return; }
+    if (k === 'KeyM') { G.sfx.toggle(); render(); return; }
+    if (S.screen !== 'practice') return;
+    if (k === 'KeyL') listen(0.95);
+    else if (k === 'KeyS') listen(0.6);
+    else if (k === 'KeyB') playPartner();
+    else if ((k === 'Space' && !onBtn) || k === 'KeyR') { e.preventDefault(); var mb = $('[data-act="mic"]') || $('[data-act="self"]'); if (mb && !mb.disabled) mb.click(); }
+    else if ((k === 'Enter' || k === 'NumpadEnter') && !onBtn) { var nb = $('[data-act="next"]') || $('[data-act="nextopen"]'); if (nb) nb.click(); }
+    else if (k === 'Escape') { if (S.drill) { var dc = $('[data-act="dclose"]'); if (dc) { dc.click(); return; } } var bb = $('.back'); if (bb) bb.click(); }
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { if (S.listening || G.rec.listening()) { stopAll(); render(); } G.tts.stop(); }
@@ -529,6 +705,7 @@
   setInterval(checkDay, 20000);
 
   /* ---------- 시작 ---------- */
+  ['02-huh', '03-cheer', '04-good', '05-congrats'].forEach(function (f) { try { var im = new Image(); im.src = 'assets/' + f + '.png'; } catch (e) { /* 무시 */ } });   // 결과 때 바로 보이게 미리 읽음
   ensureToday();
   render();
   if (location.hash === '#daily') openToday(null);
@@ -546,6 +723,8 @@
       stamps: function () { return ST.stamps(); },
       cards: function () { return ST.cards(); },
       info: info,
+      gold: function () { return ST.gold(); },
+      share: curShare,
       render: render
     };
   }

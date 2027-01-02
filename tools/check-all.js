@@ -16,7 +16,7 @@
  *         새로 고침 복원 10/10 · 탭 숨김 일시정지 · 소리 꺼도 「남은 구슬 N개」 · 1스테이지 실시간 30초 클리어 · 오늘의 버기 그림(KST·저장 후 tries++·연습·공유 3줄) ·
  *         허브 카드·「오늘」 10번 칸 · 6번 #daily (모바일 PC 안내 / PC 도전의 돌)
  * regress 7·8번 기존 검사(play-check · v03-check, 8번은 v0.4 6도시) · 봇(bot-sim) · tools/sprint24-check.js(8번 v0.4 · 10·6·2·7번 버그 재현) ·
- *         (#25) tools/sprint25-check.js · 10번 합체 단위 시험 · daily-same(데일리 v0.1 불변) · 9번 unit-test · bot-sim 종료 코드 0
+ *         (#25) tools/sprint25-check.js · (#26) tools/sprint26-check.js · 9번 play-check · 10번 합체 단위 시험 · daily-same(데일리 v0.1 불변) · 9번 unit-test · bot-sim 종료 코드 0
  * --prod: 운영 허브·2·7·8·10번 200 · G.debug 없음 */
 'use strict';
 var path = require('path'), fs = require('fs'), cp = require('child_process');
@@ -637,6 +637,8 @@ function runNode(file, a, timeout) {
       ['8번 play-check', 'games/08-city-drift/tools/play-check.js'], ['8번 v03-check', 'games/08-city-drift/tools/v03-check.js'], ['8번 bot-sim', 'games/08-city-drift/tools/bot-sim.js'],
       ['스프린트 24 (8번 v0.4 6도시·열림 사슬·핀·오늘의 도시·여권·기믹 · 10·6·2·7번 버그 재현)', 'tools/sprint24-check.js'],
       ['스프린트 25 (10번 v0.2 연쇄 연출·버그 4건 · 8번 v0.4.1 · 9번 v0.1.1)', 'tools/sprint25-check.js'],
+      ['스프린트 26 (9번 v0.2 점등·조기 종료·표하슬핑·콤보·주간 도장·공유 · 8번 v0.4.2 · 10번 v0.2.1)', 'tools/sprint26-check.js'],
+      ['9번 play-check (모의 인식·읽어 주기)', 'games/09-daily-english/tools/play-check.js'],
       ['10번 합체 단위 시험 (v0.1 규칙 + v0.2 연쇄)', 'games/10-color-flow/tools/unit-merge.js'], ['10번 데일리 = v0.1 그대로 (370일 판·봇·풀이 지문)', 'games/10-color-flow/tools/daily-same.js'],
       ['9번 단위 시험 (KST · 장면 순환 고정)', 'games/09-daily-english/tools/unit-test.js'],
       ['10번 bot-sim (스테이지 연쇄·곡선·데일리 30일)', 'games/10-color-flow/tools/bot-sim.js']].forEach(function (t) {

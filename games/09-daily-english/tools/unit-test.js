@@ -135,5 +135,49 @@ var grid = C.monthGrid(2027, 1);
 eq([grid.indexOf('2027-01-01'), grid.length - grid.indexOf('2027-01-01')], [5, 31], '2027년 1월: 1일은 금요일(빈칸 5) · 31일');
 eq(C.monthGrid(2028, 2).filter(Boolean).length, 29, '2028년 2월 29일');
 
+/* ---- (v0.2) 표하슬핑 반응 4구간 ---- */
+function fk(r) { return C.reactionFor(r).key; }
+eq([fk({ score: 100, pass: true }), fk({ score: 99, pass: true }), fk({ score: 80, pass: true }), fk({ score: 79, pass: false }), fk({ score: 50 }), fk({ score: 49 }), fk({ score: 0 })],
+  ['congrats', 'good', 'good', 'cheer', 'cheer', 'huh', 'huh'], '반응: 100 축하 · 80~99 굿 · 50~79 힘내 · 50 미만 엥');
+eq(fk({ self: true, pass: true, score: 0 }), 'good', '스스로 체크 = 굿');
+eq([C.reactionFor({ score: 100 }).img, C.reactionFor({ score: 90, pass: true }).img, C.reactionFor({ score: 60 }).img, C.reactionFor({ score: 10 }).img],
+  ['assets/05-congrats.png', 'assets/04-good.png', 'assets/03-cheer.png', 'assets/02-huh.png'], '그림 파일 05 · 04 · 03 · 02');
+/* ---- (v0.2) 이어 말하기 콤보 ---- */
+function it(p, f, self) { return { passed: p, first: f, self: !!self }; }
+eq([C.comboAt([it(1, 1), it(1, 1), it(1, 1)], 0), C.comboAt([it(1, 1), it(1, 1), it(1, 1)], 1), C.comboAt([it(1, 1), it(1, 1), it(1, 1)], 2)], [1, 2, 3], '한 번에 세 번 → 콤보 1·2·3');
+eq(C.comboAt([it(1, 1), it(1, 0), it(1, 1)], 2), 1, '가운데 다시 해서 통과 → 끊기고 1부터');
+eq(C.comboAt([it(1, 1), it(0, 0), it(0, 0)], 1), 0, '실패 중인 줄 → 0');
+eq([C.comboMult(0), C.comboMult(1), C.comboMult(2), C.comboMult(3)], [0, 0, 2, 3], '배수 표시 ×2 · ×3 (콤보 2부터)');
+eq(C.goldInfo([it(1, 1), it(1, 1), it(1, 1)]), { gold: true, self: false }, '3문장 모두 한 번에 → 금색 도장');
+eq(C.goldInfo([it(1, 1), it(1, 1, 1), it(1, 1)]), { gold: true, self: true }, '스스로 체크 섞임 → 금색 + 별도 표시');
+eq(C.goldInfo([it(1, 1), it(1, 0), it(1, 1)]).gold, false, '하나라도 다시 해서 통과 → 금색 아님');
+eq(C.goldInfo([{ passed: true, tries: 1 }, { passed: true, tries: 1 }, { passed: true, tries: 1 }]).gold, false, 'v0.1 기록(first 없음) → 금색 아님 (소급 없음)');
+eq([C.bandFill([it(1, 1), it(0, 0), it(0, 0)]), C.bandFill([it(1, 1), it(1, 0), it(0, 0)])], [1, 2], '띠 = 통과한 줄 수 (실패해도 안 줄어듦)');
+/* ---- (v0.2) 주간 도장 · 지켜줌 ---- */
+eq([C.weekday('2027-01-04'), C.weekday('2027-01-10'), C.weekday('2027-01-01')], [1, 0, 5], '요일: 1/4 월 · 1/10 일 · 1/1 금');
+eq(C.weekKeys('2027-01-10'), ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'], '일요일의 주 = 그 앞 월~일');
+eq(C.weekKeys('2027-01-11')[0], '2027-01-11', '월요일 경계: 월요일은 새 주 첫 칸');
+eq(C.weekKeys('2027-01-01'), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'], '해를 넘는 주');
+var wb = C.weekBoard(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'], '2027-01-09');
+eq([wb.count, wb.badge, wb.days.map(function (x) { return x.state; }).join()], [5, true, 'stamp,stamp,stamp,stamp,stamp,today,future'], '5칸 → 주간 배지');
+eq(C.weekBoard(['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08'], '2027-01-09').badge, false, '4칸 → 배지 없음');
+var sg = C.streakGuard(['2027-01-04', '2027-01-05', '2027-01-07'], '2027-01-07');
+eq([sg.current, sg.guarded], [3, ['2027-01-06']], '하루 빠짐 → 지켜줌 자동 · 연속 3 (지킨 날은 안 셈)');
+eq(C.streakGuard(['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-09'], '2027-01-09').current, 1, '같은 주 두 번째 빠짐 → 못 지킴');
+eq(C.streakGuard(['2027-01-04', '2027-01-07'], '2027-01-07').current, 1, '이틀 빠짐 → 못 지킴');
+eq(C.streakGuard(['2027-01-09', '2027-01-10', '2027-01-12', '2027-01-13'], '2027-01-13').guarded, ['2027-01-11'], '월요일(새 주) 빠짐 → 그 주 지켜줌');
+var sy = C.streakGuard(['2027-01-11', '2027-01-12'], '2027-01-14');
+eq([sy.current, sy.alive, sy.guarded], [2, true, ['2027-01-13']], '어제 빠지고 오늘 아직 → 지켜줌으로 살아 있음');
+eq(C.streakGuard(['2027-01-11', '2027-01-12'], '2027-01-15').current, 0, '이틀 지나면 끊김');
+eq(C.streakGuard(st, '2027-02-01').current, C.streakInfo(st, '2027-02-01').current, '빠진 날 없으면 기존 연속과 같음');
+eq(C.weekBoard(['2027-01-04', '2027-01-05', '2027-01-07'], '2027-01-07').guardUsed, '2027-01-06', '이번 주 지켜줌 사용 날짜');
+eq(C.weekBadges(['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-11']), 1, '주간 배지 수');
+/* ---- (v0.2) 이모지 공유 ---- */
+var sh = C.shareText(6, [it(1, 1), it(1, 1), it(1, 0)], '카페 주문', false);
+eq(sh, '버기 매일 영어 🔥6일 🟩🟩🟨 — 카페 주문\nhttps://jetbench.github.io/bwebgame/games/09-daily-english/', '공유 글 한 줄 + 주소');
+eq(C.shareCells([it(1, 1), it(0, 0)]), '🟩⬜⬜', '아직 안 한 줄 ⬜');
+ok(/🏅/.test(C.shareText(3, [it(1, 1), it(1, 1), it(1, 1)], 'x', true)), '금색 도장 날 🏅');
+ok(SC.every(function (sc) { return sc.l.every(function (l) { return C.shareText(1, [], sc.t).indexOf(l[2]) < 0; }); }), '공유 글에 문장 원문 없음');
+
 console.log('\n' + (n - fails) + '/' + n + ' 통과' + (fails ? ' · 실패 ' + fails : ''));
 process.exit(fails ? 1 : 0);

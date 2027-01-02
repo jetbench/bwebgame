@@ -197,9 +197,9 @@ var CF = BASE + 'games/10-color-flow/index.html', DRIFT = BASE + 'games/08-city-
     check('g10 스테이지 고르기 콘솔 에러 0', ps.errs.length === 0, ps.errs.join(' | '));
     await ps.ctx.close();
 
-    // 5) (하) 판 복원 실패 → 그 종류만 지움 (데일리 판 남음) · 연습 판 도중 카드 「이어하기」 · 어제 공식 판 「중간에 나감」
+    // 5) (하) 판 복원 실패 → 그 종류만 지움 ((#26) 망가진 v0.2 판 = chainMax 있음 · 없으면 v0.1 판으로 보고 먼저 폐기됨) (데일리 판 남음) · 연습 판 도중 카드 「이어하기」 · 어제 공식 판 「중간에 나감」
     var RUNST = function (date, official) { return { st: { v: 1, taps: 5, left: 40, peak: 2, status: 'play' }, meta: { mode: 'daily', date: date, official: official }, at: 1 }; };
-    var pr5 = await open(CF + '?devnow=2027-01-03T10:00', 375, 667, seed('f', Object.assign({ buggi10_run: { st: { v: 1, status: 'play' }, meta: { mode: 'stage', id: 999 }, at: 5 }, buggi10_run_daily: RUNST('2027-01-03', false), buggi10_daily: { date: '2027-01-03', tries: 2, done: true, ok: true, taps: 20, free: 3, left: 0 } }, ON10)), { wait: 900 });
+    var pr5 = await open(CF + '?devnow=2027-01-03T10:00', 375, 667, seed('f', Object.assign({ buggi10_run: { st: { v: 1, status: 'play', chainMax: 0 }, meta: { mode: 'stage', id: 999 }, at: 5 }, buggi10_run_daily: RUNST('2027-01-03', false), buggi10_daily: { date: '2027-01-03', tries: 2, done: true, ok: true, taps: 20, free: 3, left: 0 } }, ON10)), { wait: 900 });
     var rs = await pr5.evaluate(function () {
       var D = G.debug, S = D.S;
       var out = { stage: localStorage.getItem('buggi10_run'), daily: !!localStorage.getItem('buggi10_run_daily') };

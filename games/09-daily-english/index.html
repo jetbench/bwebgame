@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#FFF6E5">
 <meta name="format-detection" content="telephone=no">
 <link rel="icon" href="assets/buggi.svg" type="image/svg+xml">
-<meta name="game-version" content="v0.1.1">
+<meta name="game-version" content="v0.2">
 <title>버기 매일 영어 · Buggi Daily English</title>
 <style>
   :root {
@@ -78,10 +78,15 @@
   .chip { display: inline-block; font-size: 12.5px; font-weight: 900; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; }
   .chip.easy { background: var(--mint); } .chip.normal { background: var(--sky); } .chip.hard { background: #FFD9EC; }
   .sent { font-size: 25px; font-weight: 800; line-height: 1.45; margin: 12px 0 6px; word-break: keep-all; }
-  .w { display: inline-block; border: none; background: none; font: inherit; padding: 2px 3px; margin: 0 -1px; border-radius: 8px; border-bottom: 2px dotted #C9C2B2; line-height: 1.25; }
+  .w { display: inline-block; position: relative; border: none; background: none; font: inherit; padding: 2px 3px; margin: 0 -1px; border-radius: 8px; border-bottom: 2px dotted #C9C2B2; line-height: 1.25; transition: background-color .12s, color .12s, border-color .12s; }
   .w:active, .w.say { background: var(--yellow); }
-  .w.good { color: #007A43; background: var(--mint); border-bottom-color: var(--green); }
-  .w.bad { color: #B3261E; background: var(--pink); border-bottom-color: var(--red); text-decoration: underline wavy var(--red) 1.5px; text-underline-offset: 5px; }
+  /* (v0.2) 점등: 점선 #C9C2B2 → 민트 #D9FBE9 + #007A43 (0.12초) · 틀림 #FFE1DF + #F0443C · 색만이 아니라 ✓/✗ 표시 */
+  .w.good { color: #007A43; background: #D9FBE9; border-bottom: 2px solid var(--green); }
+  .w.bad { color: #F0443C; background: #FFE1DF; border-bottom: 2px solid var(--red); text-decoration: underline wavy var(--red) 1.5px; text-underline-offset: 5px; }
+  .w.good::after, .w.bad::after { position: absolute; top: -9px; right: -4px; font-size: 11px; font-weight: 900; line-height: 1; padding: 1px 3px; border-radius: 6px; text-decoration: none; }
+  .w.good::after { content: '✓'; color: #fff; background: #007A43; }
+  .w.bad::after { content: '✗'; color: #fff; background: #F0443C; }
+  .w.drill { outline: 3px solid var(--blue); outline-offset: 1px; }
   .ko { font-size: 16px; color: #3C4047; margin: 0 0 14px; }
   .tip { font-size: 12.5px; color: var(--mute); margin: -8px 0 12px; }
   .mic { position: relative; width: 100%; min-height: 76px; border: 2px solid var(--ink); border-radius: 20px; background: var(--red); color: #fff; font-size: 21px; font-weight: 900; box-shadow: 0 4px 0 var(--ink); margin-top: 12px; }
@@ -97,10 +102,48 @@
   .stars .s0 { filter: grayscale(1); opacity: .3; }
   .msg { font-weight: 800; font-size: 16px; margin: 4px 0 10px; }
   .said { font-size: 13.5px; color: var(--mute); word-break: break-word; }
+  /* (v0.2) 표하슬핑 반응 96px (결과 카드 오른쪽 위, 아래에서 12px 올라옴 0.25초) */
+  .card.me .result { position: relative; }
+  .result .face { position: absolute; top: 4px; right: 4px; width: 96px; height: 96px; object-fit: contain; animation: faceUp .25s ease-out both; pointer-events: none; }
+  @keyframes faceUp { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .result .rtop { padding-right: 96px; min-height: 96px; display: flex; flex-direction: column; justify-content: center; }
+  .result .said { margin-top: 2px; }
+  .combo { display: inline-block; margin: 2px auto 0; font-weight: 900; font-size: 15px; background: var(--yellow); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; }
+  .combo.off { background: #EEF0F2; color: #4A4E55; font-size: 12.5px; }
+  .band { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; }
+  .band .segs { flex: 1; display: flex; gap: 4px; height: 14px; }
+  .band .segs i { flex: 1; border: 2px solid var(--ink); border-radius: 7px; background: #FFFDF3; transition: background-color .25s; }
+  .band .segs i.on { background: #FFF200; }
+  .band .segs i.on.one { background: #FFF200; box-shadow: inset 0 0 0 2px #FFC94D; }
+  .band span { font-size: 12.5px; font-weight: 900; white-space: nowrap; }
+  .band.hot span { background: #FFF200; border: 2px solid var(--ink); border-radius: 999px; padding: 1px 8px; }
+  .drillbox { background: #EEF5FF; border: 2px solid var(--blue); border-radius: 14px; padding: 8px 10px; margin: 6px 0 12px; }
+  .drillbox .dt { font-weight: 900; font-size: 14px; }
+  .drillbox .dt small { font-weight: 700; color: var(--mute); font-size: 12px; }
+  .drillbox .ds { font-size: 14px; margin: 4px 0 8px; min-height: 20px; word-break: break-word; }
+  .drillbox .dok { color: #007A43; } .drillbox .dno { color: #F0443C; }
+  .drillbox .mid { min-height: 44px; font-size: 15px; }
+  .drillbox .dmic { background: var(--red); color: #fff; } .drillbox .dmic.on { background: #B3261E; }
+  .drillbox .dclose { flex: 0 0 48px; }
+  /* 주간 도장판 · 공유 */
+  .week { margin: 6px 0 10px; }
+  .week .wks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .wk { text-align: center; border: 2px solid #E0D6BF; border-radius: 10px; padding: 3px 0 4px; background: #FFFDF6; }
+  .wk b { display: block; font-size: 11.5px; color: var(--mute); }
+  .wk span { display: block; font-size: 15px; font-weight: 900; line-height: 20px; height: 20px; color: #C3BCAE; }
+  .wk.stamp { border-color: #E0483E; background: #FFF1EF; } .wk.stamp span { color: #E0483E; }
+  .wk.guard { border-color: var(--blue); background: #EEF5FF; } .wk.guard span { font-size: 13px; }
+  .wk.today { border-color: var(--ink); background: #FFFBE0; } .wk.today span { color: var(--ink); }
+  .week .wkc { text-align: right; font-size: 12.5px; font-weight: 900; margin-top: 4px; }
+  .week.mini { margin: 0 0 12px; }
+  .wsub { font-weight: 700; color: var(--mute); font-size: 12px; }
+  .share { margin: 10px 0 2px; }
+  .share .stx { white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; font-size: 13.5px; font-weight: 700; background: var(--cream); border: 2px dashed #C9C2B2; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; text-align: left; -webkit-user-select: text; user-select: text; }
+  .share .mid { width: 100%; }
   .pop { animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
   @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-  .shake { animation: shk .35s; }
-  @keyframes shk { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .shake { animation: shk .3s; }
+  @keyframes shk { 25% { transform: translateX(-1px); } 75% { transform: translateX(1px); } }   /* (v0.2) 흔들림 ≤1px */
   .link { background: none; border: none; color: var(--blue); font-weight: 800; font-size: 14px; text-decoration: underline; padding: 10px 4px; min-height: 44px; }
   .self { background: var(--yellow); color: var(--ink); }
 
@@ -119,6 +162,9 @@
   .day.today { outline: 2px solid var(--ink); outline-offset: -2px; background: #FFFBE0; }
   .day .stp { position: absolute; inset: 3px; border-radius: 50%; border: 2.5px solid #E0483E; color: #E0483E; display: flex; align-items: center; justify-content: center; flex-direction: column; font-size: 10px; font-weight: 900; line-height: 1; transform: rotate(-12deg); background: rgba(255,225,223,.55); }
   .day .stp i { font-style: normal; font-size: 13px; }
+  .day .stp.gold { border-color: #FFC94D; color: #B07A00; background: rgba(255,232,160,.6); box-shadow: 0 0 0 2px #FFC94D; }
+  .day .gd { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end; font-size: 12px; padding: 2px; }
+  .day.guarded { background: #EEF5FF; }
   .day.stamped { color: transparent; }
   .day .stp.new { animation: stampIn .5s cubic-bezier(.2,1.6,.4,1); }
   @keyframes stampIn { 0% { transform: rotate(-12deg) scale(2.2); opacity: 0; } 100% { transform: rotate(-12deg) scale(1); opacity: 1; } }
@@ -146,9 +192,11 @@
   /* 축하 */
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
   .modal { position: fixed; inset: 0; background: rgba(16,21,28,.45); display: flex; align-items: center; justify-content: center; z-index: 15; padding: 20px; }
-  .modal .card { max-width: 400px; width: 100%; text-align: center; animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
+  .modal .card { max-width: 400px; width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; text-align: center; animation: pop .45s cubic-bezier(.2,1.6,.4,1); }
   .bigstamp { width: 128px; height: 128px; margin: 6px auto 10px; border-radius: 50%; border: 5px solid #E0483E; color: #E0483E; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 26px; transform: rotate(-12deg); animation: stampIn .6s .15s cubic-bezier(.2,1.6,.4,1) both; background: #FFF1EF; }
   .bigstamp small { font-size: 13px; }
+  .bigstamp.gold { border-color: #FFC94D; color: #B07A00; background: #FFF6D6; box-shadow: 0 0 0 4px #FFE9A8; font-size: 24px; }
+  .goldcard { border-color: #FFC94D !important; box-shadow: 0 4px 0 #B07A00, 0 0 0 3px #FFC94D !important; }
   .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; font-weight: 800; font-size: 14.5px; padding: 11px 16px; border-radius: 12px; z-index: 30; max-width: 92vw; text-align: center; }
 
   /* 오늘의 상황 · 대화 */
@@ -207,6 +255,7 @@
 <script src="js/core.js"></script>
 <script src="js/storage.js"></script>
 <script src="../../shared/audio.js"></script>
+<script src="../../shared/feel.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/speech.js"></script>
 <script src="js/fx.js"></script>

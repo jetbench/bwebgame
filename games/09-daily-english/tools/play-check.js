@@ -294,7 +294,7 @@ function seed(stamps, history) {
   page = await newPage(ctx);
   await page.goto(HUB);
   await page.waitForTimeout(1200);
-  var card = await page.$('a[href*="09-daily-english"]');
+  var card = await page.$('a[href="games/09-daily-english/index.html"]') || await page.$('a[href*="09-daily-english"]:not(.dly)');   // 「오늘」 띠(.dly, #daily)가 아닌 게임 카드
   ok(!!card, '허브에 9번 카드 링크');
   if (card) {
     var cardEl = await card.evaluateHandle(function (a) { return a.closest('.card') || a; });
