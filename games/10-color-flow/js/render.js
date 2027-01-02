@@ -218,14 +218,13 @@
 
   function drawWait(S, st, now) {
     var n = K.used(st), crisis = n >= 4 && st.status === 'play';
+    var f = 0.5 + 0.5 * Math.sin(now / C.fx.pulse * Math.PI * 2);
     for (var i = 0; i < C.slots; i++) {
       var r = slotRect(i);
       rr(c, r.x, r.y, r.w, r.h, 12); c.fillStyle = 'rgba(26,15,36,.7)'; c.fill();
-      c.lineWidth = 2; c.strokeStyle = 'rgba(255,244,232,.35)'; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]);
-    }
-    if (crisis) {   // 위기: 빨간 맥동 (0.6초 주기)
-      var f = 0.5 + 0.5 * Math.sin(now / C.fx.pulse * Math.PI * 2), a = slotRect(0), b = slotRect(C.slots - 1);
-      rr(c, a.x - 4, a.y - 4, b.x + b.w - a.x + 8, a.h + 8, 15); c.lineWidth = 3 + f * 2; c.strokeStyle = 'rgba(255,79,94,' + (0.45 + f * 0.55).toFixed(3) + ')'; c.stroke();
+      if (crisis && !st.wait[i]) {   // (v0.2) 위기: 남은 빈칸 하나만 테두리 #FF4F5E 2px, 0.8초 주기 맥박 (점선·밑줄 없음)
+        c.lineWidth = 2; c.strokeStyle = 'rgba(255,79,94,' + (0.35 + f * 0.65).toFixed(3) + ')'; c.stroke();
+      } else { c.lineWidth = 2; c.strokeStyle = 'rgba(255,244,232,.35)'; c.setLineDash([5, 4]); c.stroke(); c.setLineDash([]); }
     }
     txt('대기칸 ' + n + '/' + C.slots, 14, C.waitY - 7, 11, crisis ? P.danger : P.sub, 'left', 800);
     for (var j = 0; j < C.slots; j++) {
@@ -233,10 +232,15 @@
       var rr2 = slotRect(j), v = S.vis[s.id] || (S.vis[s.id] = {}), tx = rr2.x + rr2.w / 2, ty = rr2.y + rr2.h - 8;
       if (v.x == null) { v.x = tx; v.y = ty; }
       v.x += (tx - v.x) * Math.min(1, S.dt * 16); v.y += (ty - v.y) * Math.min(1, S.dt * 16);
-      var sc = 1, sh = 0;
+      var sc = 1, sh = 0, sy = 0, sk = S.suck && S.suck[j];
       if (s.merging) { sh = Math.sin(now * 60) * 1.5; }
+      if (s.merging && sk) {   // (v0.2) 합체 ①: 가운데 칸으로 빨려듦 (0.18초, 작아지며)
+        var tr = slotRect(sk.to), q = Math.max(0, Math.min(1, (now - sk.t0) / sk.dur)), e2 = q * q;
+        sh += (tr.x + tr.w / 2 - v.x) * e2; sc = 1 - 0.35 * e2; sy = -6 * Math.sin(q * Math.PI);
+      }
       if (s.big && v.born != null) { var el = now - v.born; if (el < C.fx.bigGrow) sc = 1 + (C.fx.bigScale - 1) * el / C.fx.bigGrow; else if (el < C.fx.bigGrow + C.fx.bigBack) { var t = (el - C.fx.bigGrow) / C.fx.bigBack; sc = 1 + (C.fx.bigScale - 1) * Math.exp(-5 * t) * Math.cos(t * 9); } }
-      squad(s, v.x + sh, v.y, 46, { scale: sc });
+      squad(s, v.x + sh, v.y + sy, 46, { scale: sc });
+      if (s.big && s.ch >= 2) txt('×' + s.ch, rr2.x + rr2.w - 4, rr2.y + 9, 11, P.gold, 'right', 900);   // 연쇄 번호 (다음 합체는 ×ch+1)
       S.buttons.push({ id: 'wait' + j, x: rr2.x, y: rr2.y, w: rr2.w, h: rr2.h, play: true });
     }
   }
@@ -310,6 +314,7 @@
     drawBoard(S, st, L, now);
     drawWait(S, st, now);
     drawCols(S, st, now);
+    drawChain(S, now);
     drawHint(S, now);
     drawFinger(S, now);
     if (S.toast && now < S.toast.until) {
@@ -317,6 +322,24 @@
       rr(c, 40, 372, 280, 30, 12); c.fillStyle = 'rgba(16,21,28,.88)'; c.fill();
       fitTxt(S.toast.text, 180, 387, 13, P.cream, 270); c.restore();
     }
+  }
+  /** (v0.2) 2연쇄 이상: 금색 #FFC94D 고리 0→90px (0.3초) + 「연쇄 ×n」 28px #FFF4E8 (소리 없이도 보이게) */
+  function drawChain(S, now) {
+    var F = S.chainFx; if (!F) return;
+    var el = now - F.t, T = C.fx.ringT;
+    if (el > T + 0.6) { S.chainFx = null; return; }
+    if (el < T) {
+      var q = el / T;
+      c.save(); c.globalAlpha = 1 - q * 0.7; c.lineWidth = 4 * (1 - q) + 2; c.strokeStyle = P.gold;
+      c.beginPath(); c.arc(F.x, F.y, Math.max(1, C.fx.ringR * q), 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+    var a = el < 0.6 ? 1 : Math.max(0, 1 - (el - 0.6) / T), up = Math.min(1, el / 0.12);
+    c.save(); c.globalAlpha = a;
+    var ty = C.waitY - 26 - 6 * up;
+    c.font = '900 ' + C.fx.chainText + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 5; c.strokeStyle = P.ink; c.strokeText('연쇄 ×' + F.n, 180, ty);
+    c.fillStyle = P.cream; c.fillText('연쇄 ×' + F.n, 180, ty);
+    c.restore();
   }
   function drawResult(S, now) {
     var R = S.result; if (!R || now < R.at) return;
@@ -335,6 +358,7 @@
       } else {
         stars(R.stars, 180, y + 200, 30);
         txt(R.newDex ? '도감 칸이 열렸어요!' : '남은 대기칸 ' + R.free + '칸', 180, y + 232, 13, '#6B5A7A', 'center', 800);
+        if (R.chain >= 2) txt('⛓ 연쇄 ×' + R.chain, 180, y + 54 + 124, 13, '#8A5A00', 'center', 900);
         if (R.next) button(S, 'next', x + 20, y + 250, w - 40, 48, '다음 ▶', { fill: P.gold, size: 19 });
         button(S, 'again', x + 20, y + (R.next ? 304 : 254), 124, 40, '다시', {});
         button(S, 'select', x + w - 144, y + (R.next ? 304 : 254), 124, 40, '스테이지', {});
@@ -342,8 +366,9 @@
     } else {
       txt('아까워요!', 180, y + 40, 26, P.ink);
       txt(R.why === 'stuck' ? '더 쏠 수 있는 분대가 없어요' : '대기칸이 가득 찼어요', 180, y + 76, 14, '#6B5A7A', 'center', 800);
-      txt('남은 구슬 ' + R.left + '개', 180, y + 122, 30, P.danger);
-      txt('조금만 더!', 180, y + 156, 14, '#6B5A7A', 'center', 800);
+      txt('구슬 ' + R.left + '개 남음', 180, y + 122, 30, P.danger);   // (v0.2) 근접 실패 한 줄
+      var pc = R.total ? Math.floor((R.total - R.left) * 100 / R.total) : 0;
+      txt(pc >= 80 ? pc + '% 지웠어요 · 거의 다 왔어요!' : pc + '% 지웠어요 · 조금만 더!', 180, y + 156, 14, '#6B5A7A', 'center', 800);
       button(S, 'retry', x + 20, y + 190, w - 40, 56, S.meta.mode === 'daily' ? '연습 한 판 더' : '바로 다시 ▶', { fill: P.gold, size: 20 });
       button(S, S.meta.mode === 'daily' ? 'share' : 'select', x + 20, y + 256, 124, 44, S.meta.mode === 'daily' ? '📋 복사' : '스테이지', {});
       button(S, 'title', x + w - 144, y + 256, 124, 44, '처음으로', {});
@@ -369,6 +394,15 @@
   function drawConfirm(S) {
     c.fillStyle = 'rgba(16,8,24,.55)'; c.fillRect(0, 0, C.W, C.H);
     panel(34, 210, 292, 250);
+    if (S.confirm.kind === 'replaceRun') {   // (v0.2) 이어하던 스테이지 판이 있는데 다른 스테이지를 고름
+      txt('이어하던 판이 있어요', 180, 246, 20, P.ink);
+      fitTxt(S.confirm.from + '스테이지를 하던 중이에요.', 180, 284, 14, '#6B5A7A', 260);
+      fitTxt(S.confirm.id + '스테이지를 새로 시작하면', 180, 306, 14, '#6B5A7A', 260);
+      fitTxt('하던 판은 실패 1번으로 남아요.', 180, 328, 14, '#6B5A7A', 260);
+      button(S, 'confirmNo', 54, 352, 252, 48, '아니요 (하던 판 그대로)', { fill: P.gold, size: 17 });
+      button(S, 'confirmYes', 54, 406, 252, 40, '네, ' + S.confirm.id + '스테이지 시작', { size: 14 });
+      return;
+    }
     txt('공식 판을 다시 할까요?', 180, 246, 20, P.ink);
     fitTxt('오늘의 공식 판은 한 번뿐이에요.', 180, 284, 14, '#6B5A7A', 260);
     fitTxt('다시 하면 지금 판은 「중간에 나감」으로 남고', 180, 306, 14, '#6B5A7A', 260);
@@ -390,7 +424,7 @@
     c.save(); squad({ c: 4, n: 7 }, px, y0 - cs / 2 + 8, 32, {}); c.restore();
     var y = 352;
     var run = S.hasRun;
-    button(S, 'play', 50, y, 260, 58, run ? '이어하기' : (S.nextStage > 15 ? '스테이지 고르기' : S.nextStage + '스테이지 ' + (S.nextStage === 1 ? '시작' : '이어서')), { fill: P.gold, size: 20 }); y += 68;
+    button(S, 'play', 50, y, 260, 58, run ? '이어하기' : (S.nextStage > G.LEVELS.length ? '스테이지 고르기' : S.nextStage + '스테이지 ' + (S.nextStage === 1 ? '시작' : '이어서')), { fill: P.gold, size: 20 }); y += 68;
     button(S, 'daily', 50, y, 260, 50, '☀ 오늘의 버기 그림' + (S.dailyDone ? ' ✓' : ''), { size: 17 }); y += 60;
     button(S, 'select', 50, y, 126, 46, '스테이지', { size: 15 });
     button(S, 'dex', 184, y, 126, 46, '그림 도감', { size: 15 }); y += 56;
@@ -402,9 +436,9 @@
   function drawSelect(S) {
     button(S, 'title', 12, 12, 96, 44, '◀ 처음', { size: 15 });
     txt('스테이지', 180, 34, 20, P.cream);
-    var st = G.storage.getStars();
-    for (var i = 0; i < 15; i++) {
-      var id = i + 1, col = i % 3, row = (i / 3) | 0, x = 18 + col * 110, y = 70 + row * 110, w = 104, h = 104;
+    var st = G.storage.getStars(), NL = G.LEVELS.length, rowH = NL > 15 ? Math.floor(550 / Math.ceil(NL / 3)) : 110, bh = rowH - 6;
+    for (var i = 0; i < NL; i++) {
+      var id = i + 1, col = i % 3, row = (i / 3) | 0, x = 18 + col * 110, y = 70 + row * rowH, w = 104, h = bh;
       var open = id === 1 || (st[id - 1] | 0) > 0 || (st[id] | 0) > 0, done = (st[id] | 0) > 0, lv = G.LEVELS[i];
       button(S, open ? 'st' + id : 'lockst', x, y, w, h, '', { fill: open ? (done ? '#FFF4E8' : '#F2E3F0') : '#5A4670', dis: !open });
       if (open) {
@@ -418,8 +452,8 @@
     button(S, 'title', 12, 12, 96, 44, '◀ 처음', { size: 15 });
     txt('그림 도감', 180, 34, 20, P.cream);
     var dex = G.storage.getDex();
-    txt(dex.filter(function (k) { return /^\d+$/.test(k); }).length + ' / 15', 340, 34, 13, P.sub, 'right', 800);
-    for (var i = 0; i < 15; i++) {
+    txt(dex.filter(function (k) { return /^\d+$/.test(k); }).length + ' / ' + G.LEVELS.length, 340, 34, 13, P.sub, 'right', 800);
+    for (var i = 0; i < G.LEVELS.length; i++) {
       var id = i + 1, col = i % 3, row = (i / 3) | 0, x = 18 + col * 110, y = 70 + row * 104, have = dex.indexOf(String(id)) >= 0, lv = G.LEVELS[i];
       rr(c, x, y, 104, 98, 14); c.fillStyle = have ? P.cream : 'rgba(26,15,36,.7)'; c.fill(); c.lineWidth = 2; c.strokeStyle = have ? P.ink : 'rgba(255,244,232,.25)'; c.stroke();
       if (have) { miniPic(lv.pic, x + 20, y + 6, 64, false); fitTxt(lv.name, x + 52, y + 84, 12, P.ink, 96); }
@@ -436,11 +470,12 @@
     txt(D.date + ' (한국 시간 0시에 바뀌어요)', 180, 182, 12, '#6B5A7A', 'center', 700);
     if (D.pic) miniPic(D.pic, 180 - 60, 198, 120, !D.rec.done);
     txt('모두 같은 판 · 첫 판만 공식 기록, 그 뒤는 연습', 180, 336, 12, P.ink, 'center', 800);
-    if (D.rec.done) txt('공식 기록: ' + (D.rec.ok ? '완성 · 탭 ' + D.rec.taps + '번 · 대기칸 ' + D.rec.free + '칸 남김' : '남은 구슬 ' + D.rec.left + '개'), 180, 360, 13, P.ink, 'center', 800);
+    if (D.rec.done) txt('공식 기록: ' + (D.rec.ok ? '완성 · 탭 ' + D.rec.taps + '번 · 대기칸 ' + D.rec.free + '칸 남김' : (D.rec.quit ? '중간에 나감 · ' : '') + '남은 구슬 ' + D.rec.left + '개'), 180, 360, 13, P.ink, 'center', 800);
+    if (D.streak >= 1 && !D.noSave && !D.err) txt('🔥 연속 도장 ' + D.streak + '일', 180, 382, 12, '#8A5A00', 'center', 900);
     else txt('도전 ' + D.rec.tries + '번', 180, 360, 13, '#6B5A7A', 'center', 700);
     if (D.noSave) txt('이 브라우저는 기록을 저장하지 못해요 (시크릿 창?)', 180, 382, 11, P.danger, 'center', 800);
     if (D.err) txt('오늘 그림을 만들지 못했어요', 180, 382, 12, P.danger, 'center', 800);
-    button(S, 'dailyGo', 50, 398, 260, 52, D.rec.done ? '연습하기' : (S.dailyMid ? '이어하기' : '도전!'), { fill: P.gold, size: 19, dis: !!D.err });
+    button(S, 'dailyGo', 50, 398, 260, 52, S.dailyMid ? '이어하기' : (D.rec.done ? '연습하기' : '도전!'), { fill: P.gold, size: 19, dis: !!D.err });
     if (D.rec.done) button(S, 'share', 50, 458, 126, 44, '📋 복사', { size: 14 });
     button(S, 'dailyClose', D.rec.done ? 184 : 50, 458, D.rec.done ? 126 : 260, 44, '닫기', { size: 14 });
     if (S.copyMsg && S.now < S.copyMsg.until) { rr(c, 50, 530, 260, 34, 12); c.fillStyle = P.ink; c.fill(); fitTxt(S.copyMsg.text, 180, 547, 14, P.cream, 250); }
@@ -461,10 +496,10 @@
       if (fa > 0) { c.fillStyle = 'rgba(255,255,255,' + fa.toFixed(3) + ')'; c.fillRect(0, 0, C.W, C.H); }
       if (S.result) drawResult(S, now);
       else if (S.menu) drawMenu(S);
-      if (S.confirm) drawConfirm(S);
     } else if (S.screen === 'select') drawSelect(S);
     else if (S.screen === 'dex') drawDex(S);
     else drawTitle(S, now);
+    if (S.confirm) drawConfirm(S);   // (v0.2) 어느 화면에서든 (스테이지 고르기 확인 창)
     if (S.dailyCard) drawDailyCard(S);
     c.restore();
   }

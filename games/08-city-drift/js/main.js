@@ -114,7 +114,8 @@
 
   // ───── 결과 ─────
   function finishRecord() {
-    var st = S.st, city = G.cityById(S.rc), b = bestOf(S.rc), res = { mode: st.mode, newBest: false, kind: S.kind };
+    // (v0.4.1) 오늘의 도시 판은 도시 기록(bestOf → 해금·여권 도장)에 안 셈: 빈 기록표에 적고 버림 → 데일리 기록(buggi8_daily)에만. 이미 딴 해금·도장은 그대로
+    var st = S.st, city = G.cityById(S.rc), b = S.kind === 'daily' ? {} : bestOf(S.rc), res = { mode: st.mode, newBest: false, kind: S.kind };
     if (S.result) return;   // 한 번만 (코인 두 번 지급 금지)
     var wasLocked = G.CITIES.filter(function (x) { return !unlocked(x.id); }).map(function (x) { return x.id; });
     var laps = st.laps, full = laps === C.laps;

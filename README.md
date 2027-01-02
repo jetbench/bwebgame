@@ -20,9 +20,9 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 05 | 버기 블록 직소 (Buggi Block Jigsaw, 가제) v0.1.1 | `games/05-block-jigsaw/index.html` |
 | 06 | 버기 모험단: 레벨업 (Buggi Quest: Level Up) v0.3 | `games/06-buggi-quest/index.html` |
 | 07 | 버기 분필길 수비대 (Buggi Chalk Guard) v0.2 | `games/07-buggi-chalk/index.html` |
-| 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.2 | `games/08-city-drift/index.html` |
-| 09 | 버기 매일 영어 (Buggi Daily English) v0.1 | `games/09-daily-english/index.html` |
-| 10 | 버기 컬러 플로우 (Buggi Color Flow) v0.1 | `games/10-color-flow/index.html` |
+| 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.4.1 | `games/08-city-drift/index.html` |
+| 09 | 버기 매일 영어 (Buggi Daily English) v0.1.1 | `games/09-daily-english/index.html` |
+| 10 | 버기 컬러 플로우 (Buggi Color Flow) v0.2 | `games/10-color-flow/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -74,10 +74,10 @@ Original browser game collection built by the BWebGame team (planner, developer,
 - 설계: `docs/GDD.md` 9번, 상황 은행 `games/09-daily-english/js/scenes.js`(끝에만 붙이기), 단위 테스트 `node games/09-daily-english/tools/unit-test.js`(은행·결정성·채점·출석 63항목), 화면 확인 `node games/09-daily-english/tools/play-check.js`(인식·읽어 주기 목, 스샷 `docs/daily-english-shots/`).
 
 ## 10 · 버기 컬러 플로우
-점 그림 둘레를 도는 컨베이어에 색 분대(버기 + 색 수레)를 올려, 바깥에 드러난 같은 색 구슬부터 지워 그림을 완성하는 퍼즐. 한 바퀴 돌고 탄이 남으면 대기칸(5칸)으로, 대기칸에 같은 색 3대가 모이면 0.3초 뒤 빅 버기로 자동 합체해 한 줄을 통째로 지운다. 15스테이지(? 구슬·잠긴 분대), 별·도감, 매일 바뀌는 「오늘의 버기 그림」(첫 판 공식, 3줄 공유).
+점 그림 둘레를 도는 컨베이어에 색 분대(버기 + 색 수레)를 올려, 바깥에 드러난 같은 색 구슬부터 지워 그림을 완성하는 퍼즐. 한 바퀴 돌고 탄이 남으면 대기칸(5칸)으로, 대기칸에 같은 색 3대가 모이면 0.3초 뒤 빅 버기로 자동 합체해 한 줄을 통째로 지운다. (v0.2) 스테이지에서는 빅 버기가 2대 몫 → 빅 + 같은 색 1대가 또 모이면 연쇄 ×2·×3 (오늘의 버기 그림은 v0.1 규칙 그대로). 15스테이지(? 구슬·잠긴 분대), 별·도감, 매일 바뀌는 「오늘의 버기 그림」(첫 판 공식, 3줄 공유).
 
 - **조작**: 분대 줄·대기칸 톡. PC: 1~4 = 열, Q W E R T = 대기칸, P·Esc 일시정지, M 소리.
-- 설계: `docs/GDD.md` 10번, 봇: `node games/10-color-flow/tools/bot-sim.js --json docs/bot/color-flow-bot.json`(`--tune 5,6` 으로 스테이지 값 찾기), 합체 단위 시험 `node games/10-color-flow/tools/unit-merge.js`, 데일리 표 `node games/10-color-flow/tools/daily-table.js 2027-01-01 365`, 화면 확인 `node tools/check-all.js --only g10`.
+- 설계: `docs/GDD.md` 10번, 봇: `node games/10-color-flow/tools/bot-sim.js --json docs/bot/color-flow-bot.json`(`--tune 5,6` 으로 스테이지 값 찾기), 합체 단위 시험 `node games/10-color-flow/tools/unit-merge.js`, 데일리 v0.1 불변 `node games/10-color-flow/tools/daily-same.js`, 데일리 표 `node games/10-color-flow/tools/daily-table.js 2027-01-01 365`, 화면 확인 `node tools/check-all.js --only g10`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

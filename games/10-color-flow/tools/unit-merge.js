@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 빅 버기 자동 합체 단위 시험: 연속 합체 · 대기칸 가득 찬 순간 합체(실패 판정보다 먼저) · 탄 0 으로 사라짐 · 연쇄 합체 없음
+/* 빅 버기 자동 합체 단위 시험: 연속 합체 · 대기칸 가득 찬 순간 합체(실패 판정보다 먼저) · 탄 0 으로 사라짐 · 연쇄 합체 없음(데일리 = v0.1) · (v0.2) 스테이지 연쇄 합체
    실행: node games/10-color-flow/tools/unit-merge.js  (실패하면 exit 1) */
 'use strict';
 var G = require('./load')(), K = G.core, NS = G.CONFIG.slots;
@@ -80,6 +80,57 @@ function kinds(st) { return st.wait.map(function (w) { return w ? G.CONFIG.lette
   arriving(st, 1, 1);
   run(st, K.MERGE_T + 1);
   ok('주황 탄 1+0+1 = 2 → 2개 지움 → 탄 0 → 사라지고 승리', st.status === 'win' && st.merges === 1 && st.wait.every(function (w) { return !w || w.c !== 1; }), st.status + ' / ' + kinds(st));
+})();
+
+// 4) (v0.2) 연쇄 합체 — 판 정의 chain 이 참일 때만 (스테이지). 빅 버기 = 2대 몫 → 빅 + 같은 색 1대 = 다음 합체 (연쇄 ×2)
+function chainBoard() {
+  var P = K.parsePic(['oooo', 'ssss', 'yyyy', 'yyyy'], []);
+  return K.newGame({ W: P.W, H: P.H, cells: P.cells, hid: P.hid, key: P.key, cols: [[], [], [], []], chain: true });
+}
+(function () {
+  var st = chainBoard();
+  ok('연쇄 판 상태: chain = 1 · chainMax 0', st.chain === 1 && st.chainMax === 0);
+  st.wait[0] = sq(3, 3); st.wait[1] = sq(3, 3);
+  arriving(st, 3, 3);
+  run(st, K.MERGE_T + 1);
+  var big = st.wait.filter(function (w) { return w && w.big; })[0];
+  ok('첫 합체(×1): 노랑 탄 9 − 한 줄 4 = 5 남은 빅 버기 (ch 1)', st.merges === 1 && big && big.c === 3 && big.n === 5 && big.ch === 1 && st.chainMax === 1, kinds(st));
+  var ev0 = st.ev.length;
+  arriving(st, 3, 2);
+  K.step(st);
+  ok('빅 + 같은 색 1대 = 3대 몫 → 모임 시작', st.mq.length === 1, kinds(st));
+  run(st, K.MERGE_T + 1);
+  var m2 = st.ev.slice(ev0).filter(function (e) { return e.t === 'merge'; })[0];
+  ok('연쇄 ×2: 사건 ch 2 · chainMax 2 · chains 1 · 다음 한 줄 지움', m2 && m2.ch === 2 && st.chainMax === 2 && st.chains === 1 && m2.cleared.length === 4, JSON.stringify(m2 && { ch: m2.ch, n: m2.cleared.length }) + ' / ' + kinds(st));
+  var big2 = st.wait.filter(function (w) { return w && w.big; })[0];
+  ok('연쇄 빅 버기: 탄 5 + 2 − 4 = 3 · ch 2 (다음은 ×3)', big2 && big2.n === 3 && big2.ch === 2, kinds(st));
+})();
+(function () {   // 한 줄을 지운 바로 뒤 같은 색이 이미 모여 있으면 곧바로 다음 모임 (기다리는 합체 없이 이어짐)
+  var st = chainBoard();
+  st.wait[0] = sq(3, 4); st.wait[1] = sq(3, 4); st.wait[2] = sq(3, 4); st.wait[3] = sq(3, 4);
+  K.step(st);   // (도착 없이 둔 판: 직접 모임)
+  st.wait.forEach(function (w) { if (w) w.merging = 0; });
+  var ex = K.clone(st); ex.ev = [];
+  // 노랑 3대 모임 → 합체 → 빅(2몫) + 남은 노랑 1대 = 3몫 → 곧바로 다음 모임
+  ex.wait[0].merging = ex.wait[1].merging = ex.wait[2].merging = 1; ex.mq.push({ at: ex.tick + 1, slots: [0, 1, 2] });
+  run(ex, 2);
+  ok('합체 직후 곧바로 다음 모임 (빅 + 남은 같은 색)', ex.merges === 1 && ex.mq.length === 1, kinds(ex));
+  run(ex, K.MERGE_T + 1);
+  ok('곧바로 이어진 합체 = 연쇄 ×2', ex.merges === 2 && ex.chainMax === 2, kinds(ex) + ' max ' + ex.chainMax);
+})();
+(function () {   // 연쇄 판도 꽉 찬 순간엔 실패보다 합체 먼저: 빅(2몫) + 돌아오는 같은 색 1대
+  var st = chainBoard();
+  st.wait = [sq(1, 1), sq(2, 1), sq(1, 1), sq(2, 1), sq(3, 5)]; st.wait[4].big = 1; st.wait[4].ch = 1;
+  arriving(st, 3, 1);
+  K.step(st);
+  ok('연쇄 판 꽉 참: 빅 + 같은 색 1대 → 실패 대신 합체 (×2)', st.status === 'play' && st.merges === 1 && st.chainMax === 2, st.status + ' / ' + kinds(st));
+})();
+(function () {   // 데일리(연쇄 없음) = v0.1: 빅 + 같은 색 2대도 합체 안 함
+  var st = board();
+  st.wait[0] = sq(3, 3); st.wait[1] = sq(3, 3); st.wait[2] = sq(3, 5); st.wait[2].big = 1;
+  arriving(st, 1, 1);
+  K.step(st); run(st, K.MERGE_T + 1);
+  ok('연쇄 없는 판(데일리): 빅 + 같은 색 2대 = 합체 없음 (v0.1 규칙)', st.merges === 0 && st.mq.length === 0 && !st.chain, kinds(st));
 })();
 
 console.log(fails ? '실패 ' + fails + '개' : '합체 단위 시험 모두 통과');

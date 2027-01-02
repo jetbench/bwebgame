@@ -48,9 +48,26 @@ ok(adj === 0, '이웃한 두 날이 같은 분류인 적 없음');
 eq(C.byId(a.lines[1].id).en, a.lines[1].en, 'ID 로 문장 찾기');
 eq(C.sceneById(a.id).t, a.t, 'ID 로 장면 찾기');
 eq(C.dailyScene('2031-06-30').lines.length, 3, '먼 미래 날짜도 3문장');
-// 로컬 날짜 키: 자정 직전·직후
-eq(C.dateKey(new Date(2027, 0, 1, 23, 59, 59)), '2027-01-01', '23:59:59 → 그날');
-eq(C.dateKey(new Date(2027, 0, 2, 0, 0, 0)), '2027-01-02', '00:00:00 → 다음 날');
+// (v0.1.x) 날짜 키 = 한국 시간(KST): 기기 시간대와 상관없이 KST 자정 직전·직후 (UTC 로 만든 시각)
+eq(C.dateKey(new Date(Date.UTC(2027, 0, 1, 14, 59, 59))), '2027-01-01', 'KST 23:59:59 → 그날');
+eq(C.dateKey(new Date(Date.UTC(2027, 0, 1, 15, 0, 0))), '2027-01-02', 'KST 00:00:00 → 다음 날 (UTC 로는 아직 1/1 15:00)');
+eq(C.dateKey(new Date(Date.UTC(2027, 0, 1, 23, 30, 0))), '2027-01-02', '뉴욕 1/1 18:30 인 사람도 KST 1/2');
+// (v0.1.x) 장면 순환 발표일 기준 고정: v0.1 식(섞은 순서표 · 일 번호 mod 126)과 2026-01-01 ~ 2028-12-31 전부 같음 · 장면을 끝에 붙여도 안 바뀜
+(function () {
+  function oldScene(key, scenes) { var o = C.order(scenes), dn = C.dayNum(key), n = o.length; return 's' + o[((dn % n) + n) % n]; }
+  var base = SC.slice(0, 126), more = SC.concat(SC.slice(0, 20).map(function (x) { return { c: x.c, t: x.t + ' 새', d: x.d, l: x.l }; })), bad1 = 0, bad2 = 0, days = 0;
+  for (var k = C.dayNum('2026-01-01'); k <= C.dayNum('2028-12-31'); k++) {
+    var key = C.addDays('2026-01-01', k - C.dayNum('2026-01-01')), want = oldScene(key, base); days++;
+    if (C.dailyScene(key).id !== want) bad1++;
+    if (C.dailyScene(key, more).id !== want) bad2++;
+  }
+  ok(bad1 === 0, days + '일 모두 v0.1 장면과 같음 (오늘 2027-01-02 = ' + C.dailyScene('2027-01-02').id + ')');
+  ok(bad2 === 0, '장면 20개를 끝에 붙여도 ' + days + '일 모두 그대로');
+  var R2 = [{ from: null, n: 126 }, { from: '2027-03-01', n: 146 }];
+  ok(C.dailyScene('2027-02-28', more, R2).id === oldScene('2027-02-28', base) && C.dailyScene('2027-01-02', more, R2).id === oldScene('2027-01-02', base), '새 순환 칸 {from: 2027-03-01} 을 붙여도 그 전날까지 그대로');
+  var seen = {}, rep = 0; for (var i = 0; i < 146; i++) { var id = C.dailyScene(C.addDays('2027-03-01', i), more, R2).id; if (seen[id]) rep++; seen[id] = 1; }
+  ok(rep === 0 && Object.keys(seen).length === 146, '새 순환 칸: 146일에 146장면 한 번씩');
+})();
 eq(C.addDays('2027-01-31', 1), '2027-02-01', '월 경계 +1');
 eq(C.addDays('2027-03-01', -1), '2027-02-28', '2월 말 -1 (평년)');
 eq(C.addDays('2028-03-01', -1), '2028-02-29', '2월 말 -1 (윤년)');

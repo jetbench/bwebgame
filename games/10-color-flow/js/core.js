@@ -7,7 +7,10 @@
  *   왼쪽(아래→위) 행을 왼쪽에서 · 위(왼→오) 열을 위에서 · 오른쪽(위→아래) 행을 오른쪽에서 · 아래(오→왼) 열을 아래에서 본다. 모서리 4칸은 쏘지 않음.
  *   칸마다 한 발: 보이는 맨 바깥 구슬이 같은 색이면 지운다 (탄 -1). 탄 0 = 바로 퇴장, 한 바퀴 돌고 남으면 대기칸으로.
  * 대기칸 5칸이 다 찼는데 돌아올 분대가 있으면 실패 — 단 같은 색 2대가 대기칸에 있으면 실패보다 합체가 먼저.
- * 합체: 대기칸에 같은 색(빅 아님) 3대 → 0.3초(mergeTicks) 뒤 빅 버기 1대(탄 합). 그 색 구슬이 가장 많은 가로/세로 한 줄을 바깥 여부와 상관없이 지움. 연쇄 합체 없음(빅은 다시 합체 안 함). */
+ * 합체: 대기칸에 같은 색(빅 아님) 3대 → 0.3초(mergeTicks) 뒤 빅 버기 1대(탄 합). 그 색 구슬이 가장 많은 가로/세로 한 줄을 바깥 여부와 상관없이 지움.
+ * (v0.2) 연쇄 합체: 판 정의 def.chain 이 참일 때만 (스테이지 판만 · 오늘의 버기 그림은 v0.1 규칙 그대로 = 빅은 다시 합체 안 함).
+ *   빅 버기도 「같은 색 1대」로 센다 → 빅 + 같은 색 2대 = 다음 합체 (연쇄 ×2, ×3 …, 빅의 ch + 1). 한 줄을 지운 바로 뒤에도 모임을 다시 살핀다(곧바로 다음 합체).
+ *   st.chainMax = 그 판 최고 연쇄, st.chains = 2연쇄 이상 합체 수. 규칙 틱(0.3초 모임)은 v0.1 과 같음 */
 (function (root) {
   'use strict';
   var G = root.G = root.G || {};
@@ -66,6 +69,7 @@
       cols: def.cols, ci: [], open: [0],
       wait: [], belt: [], pend: [], mq: [],
       tick: 0, nextId: 1000, taps: 0, peak: 0, status: 'play', why: '', merges: 0, hits: 0,
+      chain: def.chain ? 1 : 0, chainMax: 0, chains: 0,
       total: 0, left: 0, ev: [],
       force: def.force && def.force.length ? def.force.slice() : null   // 튜토리얼: 이 순서로만 누를 수 있음 (3스테이지 첫 합체)
     };
@@ -141,7 +145,9 @@
   function locked(st, s) { return !!(s && s.lock && !st.open[s.lock]); }
   function onBelt(st) { return st.belt.length + st.pend.length; }
   function used(st) { var n = 0; for (var i = 0; i < NS; i++) if (st.wait[i]) n++; return n; }
-  function cp(s) { return { id: s.id, c: s.c, n: s.n, big: s.big ? 1 : 0, lock: 0, pos: -1, et: -1, streak: 0, lh: -99 }; }
+  function cp(s) { var o = { id: s.id, c: s.c, n: s.n, big: s.big ? 1 : 0, lock: 0, pos: -1, et: -1, streak: 0, lh: -99 }; if (s.ch) o.ch = s.ch; return o; }
+  /** 합체에 낄 수 있는 대기칸 분대: v0.1 = 빅 아님 · (v0.2) 연쇄 판 = 빅도 */
+  function mergeable(st, w) { return !!(w && !w.merging && (st.chain || !w.big)); }
 
   /** 탭: k = 'col' | 'wait', i = 열/칸 번호 → {ok, why, id} */
   function tap(st, k, i) {
@@ -197,10 +203,9 @@
     var slot = st.wait.indexOf(null);
     if (slot < 0) while (st.mq.length) resolveMerge(st, st.mq.shift());   // 가득 참: 기다리던 합체를 먼저
     slot = st.wait.indexOf(null);
-    if (slot < 0 && !b.big) {
-      var same = [];
-      for (var i = 0; i < NS; i++) { var w = st.wait[i]; if (w && !w.big && !w.merging && w.c === b.c) same.push(i); }
-      if (same.length >= 2) { doMerge(st, [same[0], same[1]], b); return; }   // 실패 판정보다 합체 먼저
+    if (slot < 0 && (st.chain || !b.big)) {
+      var pick = gatherSlots(st, b.c, units(st, b));
+      if (pick) { doMerge(st, pick, b); return; }   // 실패 판정보다 합체 먼저
     }
     if (slot < 0) { st.status = 'fail'; st.why = 'full'; emit(st, { t: 'fail', why: 'full', id: b.id, c: b.c }); return; }
     st.wait[slot] = b;
@@ -208,12 +213,21 @@
     emit(st, { t: 'arrive', id: b.id, slot: slot });
     checkMerge(st);
   }
+  /** 합체 몫: 보통 1대 = 1 · (v0.2 연쇄 판) 빅 버기 = C.chainBig 대 몫 (3 몫이 모이면 합체) */
+  function units(st, w) { return w.big && st.chain ? (C.chainBig || 1) : 1; }
+  /** 색 c 로 3 몫을 채울 대기칸들 (빅 먼저 = 연쇄를 잇게). have = 이미 있는 몫(돌아오는 분대). 모자라면 null */
+  function gatherSlots(st, c, have) {
+    var same = [], i;
+    for (i = 0; i < NS; i++) { var w = st.wait[i]; if (mergeable(st, w) && w.c === c) same.push(i); }
+    if (st.chain) same.sort(function (a, b) { return (st.wait[b].big ? 1 : 0) - (st.wait[a].big ? 1 : 0) || a - b; });
+    var got = have || 0, out = [];
+    for (i = 0; i < same.length && got < 3; i++) { out.push(same[i]); got += units(st, st.wait[same[i]]); }
+    return got >= 3 ? out.sort(function (a, b) { return a - b; }) : null;
+  }
   function checkMerge(st) {
     for (var c = 1; c <= 5; c++) {
-      var same = [];
-      for (var i = 0; i < NS; i++) { var w = st.wait[i]; if (w && !w.big && !w.merging && w.c === c) same.push(i); }
-      if (same.length >= 3) {
-        same = same.slice(0, 3);
+      var same = gatherSlots(st, c, 0);
+      if (same) {
         same.forEach(function (k) { st.wait[k].merging = 1; });
         st.mq.push({ at: st.tick + MERGE_T, slots: same });
         emit(st, { t: 'gather', slots: same, c: c });
@@ -221,8 +235,9 @@
     }
   }
   function resolveMerge(st, m) {
-    var ss = m.slots.map(function (k) { return st.wait[k]; }).filter(Boolean);
-    if (ss.length < 3) return;
+    var ss = m.slots.map(function (k) { return st.wait[k]; }).filter(Boolean), u = 0;
+    ss.forEach(function (w) { u += units(st, w); });
+    if (ss.length < m.slots.length || u < 3) return;
     m.slots.forEach(function (k) { st.wait[k] = null; });
     bigBuggi(st, ss, m.slots[0], m.slots);
   }
@@ -239,16 +254,19 @@
     return best;
   }
   function bigBuggi(st, ss, slot, from) {
-    var c = ss[0].c, n = 0;
-    ss.forEach(function (s) { n += s.n; });
+    var c = ss[0].c, n = 0, ch = 0;
+    ss.forEach(function (s) { n += s.n; if (s.big) ch = Math.max(ch, s.ch || 1); });
+    ch = st.chain ? ch + 1 : 1;   // (v0.2) 연쇄 번호: 낀 빅의 번호 + 1 (빅이 없으면 1)
     var big = { id: st.nextId++, c: c, n: n, big: 1, lock: 0, pos: -1, et: -1, streak: 0, lh: -99 };
+    if (st.chain) { big.ch = ch; st.chainMax = Math.max(st.chainMax | 0, ch); if (ch >= 2) st.chains = (st.chains | 0) + 1; }
     var line = bestLine(st, c), cleared = [];
     if (line) for (var k = 0; k < line.cells.length && big.n > 0; k++) { removeCell(st, line.cells[k], big.id); big.n--; st.hits++; cleared.push(line.cells[k]); }
     st.merges++;
-    emit(st, { t: 'merge', id: big.id, c: c, slot: slot, from: from, ids: ss.map(function (s) { return s.id; }), line: line ? { dir: line.dir, idx: line.idx } : null, cleared: cleared, n: big.n });
+    emit(st, { t: 'merge', id: big.id, c: c, slot: slot, from: from, ids: ss.map(function (s) { return s.id; }), line: line ? { dir: line.dir, idx: line.idx } : null, cleared: cleared, n: big.n, ch: ch });
     if (big.n > 0) { st.wait[slot] = big; st.peak = Math.max(st.peak, used(st)); }
     else emit(st, { t: 'leave', id: big.id, big: 1 });
     if (st.left <= 0 && st.status === 'play') { st.status = 'win'; emit(st, { t: 'win' }); }
+    else if (st.chain && st.status === 'play' && big.n > 0) checkMerge(st);   // (v0.2) 한 줄을 지운 바로 뒤: 같은 색 3대가 다시 모였으면 곧바로 다음 합체
   }
 
   function idle(st) { return !st.belt.length && !st.pend.length && !st.mq.length; }
@@ -314,6 +332,6 @@
     rng: rng, rint: rint, fnv: fnv, parsePic: parsePic, parseCols: parseCols, colsText: colsText,
     newGame: newGame, ring: ring, target: target, exposed: exposed, exposedCount: exposedCount, bestLine: bestLine,
     tap: tap, step: step, act: act, idle: idle, actions: actions, stuck: stuck, front: front, locked: locked, used: used, onBelt: onBelt,
-    clone: clone, stateKey: stateKey, hash: hash, ammoCheck: ammoCheck, MERGE_T: MERGE_T, RUSH_T: RUSH_T
+    clone: clone, stateKey: stateKey, mergeable: mergeable, hash: hash, ammoCheck: ammoCheck, MERGE_T: MERGE_T, RUSH_T: RUSH_T
   };
 })(typeof window !== 'undefined' ? window : globalThis);
