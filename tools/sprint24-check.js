@@ -95,7 +95,7 @@ var OPEN = { buggi8_best: { seoul: { race: 3 }, tokyo: { race: 3 }, newyork: { r
     });
     check('g8 오늘의 도시: 2026-01-01 ~ 2027-01-02 (' + dd.n + '일) 모두 v0.3 과 같음 · 오늘 = ' + dd.today, dd.bad.length === 0 && dd.today === 'seoul', dd.bad.slice(0, 5).join(','));
     var six = {}; dd.next.slice(0, 6).forEach(function (c) { six[c] = 1; });
-    check('g8 새 로테이션 2027-01-03 부터 6도시 (처음 6일에 6도시 모두)', Object.keys(six).length === 6 && dd.next[0] === 'busan', dd.next.join(','));
+    check('g8 새 로테이션 2027-01-03 부터 6도시 (처음 6일에 6도시 모두)', Object.keys(six).length === 6 && dd.next[0] === 'tokyo', dd.next.join(','));   // (v0.4.1) 1/3 첫 도시 = 도쿄
     await pd.ctx.close();
 
     // 5) 여권: 새 도시 메달 → 도장 (0.4초 쾅) · 저장 · 공유 글 🛂 n/6

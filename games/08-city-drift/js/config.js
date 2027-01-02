@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.4',
+    version: 'v0.4.1',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 
@@ -143,11 +143,12 @@
     paints: ['#00C46A', '#FF5A4E', '#3D8BFF', '#FFD23F', '#F4F1EA', '#2B2F3A', '#FF7AC8', '#8C5BFF'],
 
     // (v0.4) 오늘의 도시 순환: 날짜마다 그날 쓰는 목록(from 이후). 이미 지난 날짜·발표일(2027-01-02)은 v0.3 의 3도시 순환 그대로 → 지난 공식 기록 도시 안 바뀜.
-    //   6도시 순환은 발표일 다음 날(2027-01-03)부터, 그날부터 센 날짜 번호로 (전날 서울 → 첫날 부산: 이틀 연속 같은 도시 없음)
+    //   6도시 순환은 발표일 다음 날(2027-01-03)부터, 그날부터 센 날짜 번호로.
+    //   (v0.4.1) 첫날은 도쿄(부산 헤어핀은 초보에게 어려워 첫 순환 도시로 안 씀 · 전날 1/2 가 서울이라 서울은 이틀 연속이 됨) → 부산은 6번째(1/8)
     daily: { salt: 'buggi-city-drift-daily:', kstOffsetMin: 540, url: 'https://jetbench.github.io/bwebgame/games/08-city-drift/', car: 'kart',
       rotations: [
         { from: null, cities: ['seoul', 'tokyo', 'newyork'], epoch: 0 },
-        { from: '2027-01-03', cities: ['busan', 'tokyo', 'jeju', 'newyork', 'dubai', 'seoul'] }
+        { from: '2027-01-03', cities: ['tokyo', 'jeju', 'newyork', 'dubai', 'seoul', 'busan'] }
       ] },
 
     shakePx: 2, shakeMs: 120,

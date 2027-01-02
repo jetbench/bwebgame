@@ -105,7 +105,7 @@ window.BUGGI_GAMES = [
     titleEn: 'Buggi City Drift',
     desc: '버기 카트로 세계 6도시를 달려요! 서울 밤 한강 다리·비 오는 도쿄·뉴욕 바둑판에 새로 노을 부산 산복도로 헤어핀(드리프트 점수 2배)·제주 돌담 해안 옆바람·두바이풍 사막 모래 코너(차지 1.5배). 방향 + Shift 드리프트 3단 차지 → 뗀 순간 부스트. 메달 따면 월드 투어 여권 도장, 버기 면허 5개, 매일 「오늘의 도시」.',
     tags: ['레이싱', '드리프트', '세계 6도시', '도시 기믹', '월드 투어 여권', '오늘의 도시'],
-    version: 'v0.4',
+    version: 'v0.4.1',
     playtime: '한 판 약 1분',
     href: 'games/08-city-drift/index.html',
     preview: 'city-drift',
