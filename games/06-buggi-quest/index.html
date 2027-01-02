@@ -40,8 +40,8 @@
   .logo small { display: block; font-size: 26px; color: var(--gold); margin-top: 4px; }
   #titleArt { position: absolute; left: 0; top: 190px; width: 360px; height: 230px; }
   .tbtns { position: absolute; left: 40px; right: 40px; top: 432px; display: flex; flex-direction: column; gap: 10px; }
-  .trow { position: absolute; left: 40px; right: 40px; top: 560px; display: flex; gap: 8px; }
-  .trow .btn { flex: 1; }
+  .trow { position: absolute; left: 16px; right: 16px; top: 560px; display: flex; gap: 6px; }
+  .trow .btn { flex: 1; white-space: nowrap; font-size: 12px; padding-left: 2px; padding-right: 2px; letter-spacing: -0.3px; }
   .ver { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; color: #3F5A2E; margin: 0; }
   /* 직업 고르기 */
   #scr-class { background: linear-gradient(#F6E7C8, #E9D5A8); pointer-events: auto; }
@@ -321,7 +321,7 @@
     <div class="logo">버기 모험단<small>레벨업</small></div>
     <button class="home" id="homeT" aria-label="게임랜드로 돌아가기"><img src="../../shared/home.svg" alt=""><span>게임랜드</span></button>
     <div class="tbtns"><button class="btn gold" id="bCont">이어하기</button><button class="btn leaf" id="bNew">새 모험 시작</button></div>
-    <div class="trow"><button class="btn small" id="tMute">소리 켬</button><button class="btn small" id="tShake">흔들림 켬</button><button class="btn small" id="tDark">어둠: 보통</button></div>
+    <div class="trow"><button class="btn small" id="tMute">소리 켬</button><button class="btn small" id="tShake">흔들림 켬</button><button class="btn small" id="tDark">어둠: 보통</button><button class="btn small" id="tParts">입자 켜기</button></div>
     <p class="ver" id="verT">v0.2 · 확률·보상 모두 화면에 공개 · 유료 요소 없음</p>
   </div>
   <div id="scr-class" class="scr">

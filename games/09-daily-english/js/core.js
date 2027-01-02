@@ -250,10 +250,11 @@
   function weekNo(k) { return Math.floor((dayNum(k) + 3) / 7); }
   /** 그 주 월~일 7칸 날짜 키 */
   function weekKeys(k) { var mon = addDays(k, -((weekday(k) + 6) % 7)), out = []; for (var i = 0; i < 7; i++) out.push(addDays(mon, i)); return out; }
-  /** 도장 + 오늘 → 지켜줌 반영 연속. 하루만 빠진 날(앞날 도장 · 다음 날 도장 또는 그 다음 날이 오늘)을 그 주 1번 자동으로 지켜 줌.
-   *  지켜준 날은 연속 일수에 더하지 않음(끊기지만 않음). {current, best, total, todayDone, alive, guarded: [날짜], guardWeek: {주번호: 날짜}} */
+  /** 도장 + 오늘 → 지켜줌 반영 연속. 하루만 빠진 날(앞날 도장 · 다음 날 도장)을 그 주 1번 자동으로 지켜 줌.
+   *  (v0.2.1) 지켜줌은 「확정된」 빈 날에만: 어제 빠지고 오늘 아직이면 어제는 pending (지켜줌을 쓰지 않음, 연속은 살아 있음 — 오늘 하면 그때 지켜줌 사용).
+   *  지켜준 날은 연속 일수에 더하지 않음(끊기지만 않음). {current, best, total, todayDone, alive, guarded: [날짜], guardWeek: {주번호: 날짜}, pending: 날짜|''} */
   function streakGuard(stamps, today) {
-    var s = uniqSorted(stamps).filter(function (k) { return k <= today; }), set = {}, guarded = [], used = {};
+    var s = uniqSorted(stamps).filter(function (k) { return k <= today; }), set = {}, guarded = [], used = {}, pending = '';
     s.forEach(function (k) { set[k] = 1; });
     var run = 0, best = 0;
     if (s.length) {
@@ -263,13 +264,14 @@
         else if (k === today) { /* 오늘은 아직 */ }
         else {
           var prev = keyFromNum(d - 1), next = keyFromNum(d + 1), w = weekNo(k);
-          if (run > 0 && set[prev] && !used[w] && (set[next] || next === today)) { used[w] = k; guarded.push(k); }
+          if (run > 0 && set[prev] && !used[w] && set[next]) { used[w] = k; guarded.push(k); }
+          else if (run > 0 && set[prev] && !used[w] && next === today) pending = k;   // 오늘 하면 지켜짐 (아직 안 씀)
           else run = 0;
         }
       }
     }
     var todayDone = !!set[today];
-    return { current: run, best: best, total: s.length, todayDone: todayDone, alive: run > 0, guarded: guarded, guardWeek: used };
+    return { current: run, best: best, total: s.length, todayDone: todayDone, alive: run > 0, guarded: guarded, guardWeek: used, pending: pending };
   }
   /** 이번 주 도장판: 7칸 {key, dow, state: stamp|guard|miss|today|future} · count · badge(5칸 이상) · guardUsed(이번 주 지켜줌 날짜 또는 '') */
   function weekBoard(stamps, today) {
@@ -281,7 +283,7 @@
       return { key: k, dow: weekday(k), state: st };
     });
     var count = days.filter(function (x) { return x.state === 'stamp'; }).length;
-    return { days: days, count: count, badge: count >= 5, guardUsed: g.guardWeek[weekNo(today)] || '' };
+    return { days: days, count: count, badge: count >= 5, guardUsed: g.guardWeek[weekNo(today)] || '', pending: g.pending };
   }
   /** 주간 배지(5칸 이상인 주) 수 — 지난주까지 + 이번 주 */
   function weekBadges(stamps) {

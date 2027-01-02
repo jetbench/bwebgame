@@ -37,6 +37,12 @@ var MOCK = function (opt) {
     Mock.prototype.start = function () {
       var self = this; window.__recStarts++; window.__recLang = this.lang;
       setTimeout(function () {
+        if (window.__recMode === 'interimEnd' || window.__recMode === 'interimNet') {   // (v0.2.1) 중간 글만 오고 최종 없이 끝남(멈춤 버튼) · 네트워크 오류
+          var ia = [{ transcript: window.__say, confidence: 0.5 }]; ia.isFinal = false;
+          if (self.onresult) self.onresult({ resultIndex: 0, results: [ia] });
+          setTimeout(function () { if (window.__recMode === 'interimNet' && self.onerror) self.onerror({ error: 'network' }); if (self.onend) self.onend(); }, 60);
+          return;
+        }
         if (window.__recMode !== 'ok') { if (self.onerror) self.onerror({ error: window.__recMode }); if (self.onend) self.onend(); return; }
         var alt = [{ transcript: window.__say, confidence: 0.9 }]; alt.isFinal = true;
         if (self.onresult) self.onresult({ resultIndex: 0, results: [alt] });
@@ -197,7 +203,9 @@ function seed(stamps, history) {
   await page.waitForSelector('.sent');
   ok((await page.textContent('.sent')).replace(/\s+/g, ' ').trim() === set[0].en, '틀린 문장 다시 연습 화면');
   await say(page, set[0].en);
-  await page.click('[data-act="back"]');
+  var rvb = await page.evaluate(function () { var b = document.querySelector('button.big[data-act="back"]'); if (!b) return null; var r = b.getBoundingClientRect(); return { txt: b.textContent, top: r.top, bottom: r.bottom, vh: innerHeight }; });
+  ok(rvb && /목록으로/.test(rvb.txt) && rvb.bottom <= rvb.vh + 1 && rvb.top >= 0, '(v0.2.1) 복습 통과 뒤 「목록으로」 버튼이 화면 안에 보임 ' + JSON.stringify(rvb));
+  await page.click('button.big[data-act="back"]');
   await page.click('[data-act="tab"][data-t="wrong"]');
   ok((await page.$$('.rv')).length === 0, '복습 통과 → 틀린 목록에서 빠짐');
   ok((await page.evaluate(function () { return G.debug.stamps(); })).indexOf('2027-01-16') < 0, '복습은 출석 아님');
@@ -275,6 +283,35 @@ function seed(stamps, history) {
   for (k = 0; k < 3; k++) await say(page, 'hello there');
   ok(!!(await page.$('[data-act="useself"]')), '3번 못 넘기면 「스스로 체크로 하기」 링크');
   await page.close();
+  await ctx.close();
+
+  /* ---- 4b. (v0.2.1) 멈춤·네트워크 오류 = 중간 글 → 점수만, 시도로 세지 않음 (첫 시도·콤보 유지) ---- */
+  ctx = await browser.newContext(mob);
+  page = await newPage(ctx);
+  await page.goto(URL);
+  await page.evaluate(function () { localStorage.clear(); });
+  await page.reload();
+  await page.evaluate(function () { G.debug.setNow(new Date(2027, 0, 20, 9, 0)); });
+  var faces0 = await page.evaluate(function () { return performance.getEntriesByType('resource').filter(function (r) { return /0[2-5]-(huh|cheer|good|congrats)\.png/.test(r.name); }).length; });
+  ok(faces0 === 0, '(v0.2.1) 첫 화면에서 표하슬핑 반응 PNG 를 바로 받지 않음 (' + faces0 + '장)');
+  await page.click('[data-act="start"]'); await page.waitForSelector('.sent'); await page.waitForTimeout(300);
+  var s0 = await page.evaluate(function () { return G.debug.set()[0].en; });
+  var half = s0.split(/\s+/).slice(0, 2).join(' ');
+  await page.evaluate(function (t) { window.__recMode = 'interimEnd'; window.__say = t; }, half);
+  await page.click('[data-act="mic"]'); await page.waitForSelector('.result', { timeout: 3000 }); await page.waitForTimeout(200);
+  var pa = await page.evaluate(function () { var h = G.debug.history(), d = G.debug.today(), it = (h[d] || []).filter(Boolean)[0] || null; return { tries: it ? it.tries | 0 : 0, first: it && it.first, txt: document.querySelector('.result').textContent, partials: G.debug.partials | 0, next: !!document.querySelector('[data-act="next"]') }; });
+  ok(pa.tries === 0 && pa.partials === 1 && /시도로 세지 않아요/.test(pa.txt) && !pa.next, '(v0.2.1) 멈춤(최종 없이 끝남) → 중간 글 점수만 · 시도 0 · 다음 버튼 없음: ' + JSON.stringify(pa).slice(0, 160));
+  var facesN = await page.evaluate(function () { var nv = performance.getEntriesByType('navigation')[0]; return { at: G.debug.facesAt, load: nv ? nv.loadEventEnd : 0 }; });
+  ok(facesN.at > 0 && facesN.at >= facesN.load, '(v0.2.1) 반응 그림은 페이지를 다 읽은 뒤(유휴·첫 채점 직전)에 읽음 ' + JSON.stringify(facesN));
+  await page.evaluate(function () { window.__recMode = 'interimNet'; });
+  await page.click('[data-act="mic"]'); await page.waitForTimeout(400);
+  var pn = await page.evaluate(function () { var h = G.debug.history(), d = G.debug.today(), it = (h[d] || []).filter(Boolean)[0] || null; return { tries: it ? it.tries | 0 : 0, partials: G.debug.partials | 0 }; });
+  ok(pn.tries === 0 && pn.partials === 2, '(v0.2.1) 네트워크 오류 + 중간 글 → 시도 0 그대로 ' + JSON.stringify(pn));
+  await page.evaluate(function () { window.__recMode = 'ok'; });
+  await say(page, s0);
+  var pf = await page.evaluate(function () { var h = G.debug.history(), d = G.debug.today(), it = (h[d] || []).filter(Boolean)[0] || null; return { tries: it ? it.tries | 0 : 0, first: !!(it && it.first), passed: !!(it && it.passed) }; });
+  ok(pf.tries === 1 && pf.first && pf.passed, '(v0.2.1) 끝까지 말해 최종 결과 → 첫 시도 통과 그대로 (한 번에 통과 ✓) ' + JSON.stringify(pf));
+  ok(errs.length === 0, '(v0.2.1) 중간 글 시험 콘솔 에러 0');
   await ctx.close();
 
   /* ---- 5. PC 1280×800 ---- */

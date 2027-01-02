@@ -275,6 +275,7 @@
     var doc = first ? giveDoc(S, W, tier) : null;
     W.ev.push({ k: 'contain', x: o.x, y: o.y, type: o.type, code: e.code, name: e.name, first: first, rp: e.rp, gold: g, mats: m, perk: first ? e.perk.t : '', doc: doc && doc.title, boss: o.boss });
   }
+  function notCapSub(o) { return !(o.subT > 0); }
   function mobById(W, id) { for (var i = 0; i < W.mobs.length; i++) if (W.mobs[i].id === id) return W.mobs[i]; return null; }
   /** 봉인 장치 쓰기: 곁에 무력화된 이상체가 있으면 붙잡기 시작 (chan 초 버티면 굴림) */
   function startCapture(S, W) {
@@ -789,10 +790,10 @@
     if (!cl.proj) {
       W.ev.push({ k: 'swing', x: p.x, y: p.y, tx: t.x, ty: t.y });
       hitMob(S, W, t, atk, { crit: crit });
-      mobsIn(W, t.x, t.y, C.knightCleave.r).forEach(function (o) { if (o !== t) hitMob(S, W, o, atk * C.knightCleave.m); });   // 기사: 옆 몬스터도 함께 베기
+      mobsIn(W, t.x, t.y, C.knightCleave.r).forEach(function (o) { if (o !== t && !(o.subT > 0 && W.capOn)) hitMob(S, W, o, atk * C.knightCleave.m); });   // 기사: 옆 몬스터도 함께 베기 (v0.6: 봉인 가능한 무력화 몹은 기본 공격 곁베기에서 뺌 — 격리로)
     } else {
       W.ev.push({ k: 'shoot', x: p.x, y: p.y });
-      shoot(W, p.x + p.face * 12, p.y - 22, t, atk, { spd: cl.proj.speed, splash: cl.proj.splash, color: cl.proj.color, kind: S.cls === 'mage' ? 'bolt' : 'arrow', crit: crit });
+      shoot(W, p.x + p.face * 12, p.y - 22, t, atk, { spd: cl.proj.speed, splash: cl.proj.splash, color: cl.proj.color, kind: S.cls === 'mage' ? 'bolt' : 'arrow', crit: crit }); W.shots[W.shots.length - 1].auto = 1;   // v0.6 기본 공격 탄 표시
     }
   }
   // 스킬 피해 도우미: 변형 효과(기절·느리게·끌어당김·흡혈·불 장판)를 한곳에서
@@ -1166,7 +1167,7 @@
           if (inp.focus) for (var fi = 0; fi < W.mobs.length; fi++) if (W.mobs[fi].id === inp.focus && W.mobs[fi].hp > 0 && dist(W.mobs[fi].x, W.mobs[fi].y, p.x, p.y) < 700) t0 = W.mobs[fi];
           if (!t0) t0 = nearestMob(W, p.x, p.y, Math.max(C.autoAggro, st.range + 10), p.skipT > 0 ? p.skip : null);
           if (t0 && !SAFE[tileI(t0.x, t0.y)] || t0 && t0.arena) {
-            var dd = dist(p.x, p.y, t0.x, t0.y) - MD(t0.type).r, want = st.range * 0.85;
+            var dd = dist(p.x, p.y, t0.x, t0.y) - MD(t0.type).r, want = t0.subT > 0 && W.capOn ? Math.min(st.range * 0.85, C.capture.range - 20) : st.range * 0.85;   // v0.6 무력화(봉인 가능)한 것을 눌렀으면 봉인 거리까지만 다가감
             if (dd > want) {
               var ux = t0.x - p.x, uy = t0.y - p.y, ul = Math.sqrt(ux * ux + uy * uy) || 1; wx = ux / ul * spd; wy = uy / ul * spd; p.face = ux > 0 ? 1 : -1;
               if (!p.appr || p.appr.id !== t0.id) p.appr = { id: t0.id, d: dd, t: 1 };
@@ -1189,7 +1190,7 @@
       // 기본 공격 (사거리 안 가장 가까운 몬스터)
       if (p.atkT <= 0 && !p.dash && p.dead <= 0 && !p.cap) {
         var tg = null;
-        if (inp.focus) for (var fj = 0; fj < W.mobs.length; fj++) { var fm = W.mobs[fj]; if (fm.id === inp.focus && fm.hp > 0 && dist(fm.x, fm.y, p.x, p.y) <= st.range + 4 + MD(fm.type).r) tg = fm; }
+        if (inp.focus) for (var fj = 0; fj < W.mobs.length; fj++) { var fm = W.mobs[fj]; if (fm.id === inp.focus && fm.hp > 0 && !(fm.subT > 0 && W.capOn) && dist(fm.x, fm.y, p.x, p.y) <= st.range + 4 + MD(fm.type).r) tg = fm; }   // v0.6 봉인 가능한 무력화 몹은 눌러 둔 것이어도 허공 치지 않음 (격리로)
         if (!tg) tg = nearestMob(W, p.x, p.y, st.range + 4);
         if (tg) { p.atkT = st.aspd; p.tgt = tg.id; basicAttack(S, W, st, tg); }
       }
@@ -1242,8 +1243,9 @@
           if (s.boom) { mobsIn(W, s.tx, s.ty, s.boom).forEach(function (q) { hitMob(S, W, q, s.dmg); }); W.ev.push({ k: 'boom', x: s.tx, y: s.ty, r: s.boom, color: '#F28C3C' }); }
           if (s.burn) burnAt(W, s.tx, s.ty, s.boom || 50, s.burn);
           else {
-            hitMob(S, W, tgt, s.dmg, { crit: s.crit });
-            if (s.splash) mobsIn(W, s.tx, s.ty, s.splash).forEach(function (q) { if (q !== tgt) hitMob(S, W, q, s.dmg * 0.6); });
+            var skipSub = s.auto && W.capOn;   // v0.6 기본 공격 탄: 봉인 가능한 무력화 몹은 맞히지 않음 (날아가는 사이 무력화된 것 포함)
+            if (!(skipSub && tgt.subT > 0)) hitMob(S, W, tgt, s.dmg, { crit: s.crit });
+            if (s.splash) mobsIn(W, s.tx, s.ty, s.splash).forEach(function (q) { if (q !== tgt && !(skipSub && q.subT > 0)) hitMob(S, W, q, s.dmg * 0.6); });
           }
         }
         W.shots.splice(i, 1); continue;
@@ -1337,7 +1339,7 @@
         z.tick -= dt;
         if (z.tick <= 0 && z.n > 0) {
           z.n--; z.tick = z.every;
-          var zl = mobsIn(W, z.x, z.y, z.r);
+          var zl = mobsIn(W, z.x, z.y, z.r); if (W.capOn) zl = zl.filter(notCapSub);   // v0.6 남아 도는 장판(불·칼날 폭풍·구슬)은 봉인 가능한 무력화 몹을 계속 치지 않음 (직접 쓴 광역은 그대로 subDmg)
           if (z.sk) hitList(S, W, zl, z.dmg, { kb: 3 }, z.sk, z.x, z.y); else zl.forEach(function (q) { hitMob(S, W, q, z.dmg, { kb: 0.01 }); });
         }
         if (z.n <= 0) {
@@ -1354,7 +1356,7 @@
       }
       if (z.k === 'rain') {
         z.tick -= dt;
-        if (z.tick <= 0 && z.n > 0) { z.n--; z.tick = 0.3; mobsIn(W, z.x, z.y, z.r).forEach(function (q) { hitMob(S, W, q, z.dmg); }); W.ev.push({ k: 'rainTick', x: z.x, y: z.y, r: z.r }); }
+        if (z.tick <= 0 && z.n > 0) { z.n--; z.tick = 0.3; mobsIn(W, z.x, z.y, z.r).forEach(function (q) { if (!(W.capOn && q.subT > 0)) hitMob(S, W, q, z.dmg); }); W.ev.push({ k: 'rainTick', x: z.x, y: z.y, r: z.r }); }
         if (z.n <= 0) W.zones.splice(i, 1);
         continue;
       }
@@ -1624,7 +1626,7 @@
   G.core = {
     MD: MD, ult: ult, dodge: dodge, drink: drink, readScroll: readScroll, bagWeight: bagWeight, weightCap: weightCap, slotKey: slotKey, unequip: unequip, worldData: worldData, tileI: tileI, regionAt: regionAt, blockedAt: blockedAt, campPx: campPx, nearestCamp: nearestCamp, campNear: campNear,
     stonePx: stonePx, stoneNear: stoneNear, nextGoal: nextGoal, entrance: entrance, startDaily: startDaily, dailyReward: dailyReward, fogDims: fogDims, saveFog: saveFog,
-    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, dgEntrances: dgEntrances, dgNear: dgNear, dgRest: dgRest, dgTier: dgTier, enterDungeon: enterDungeon, dgEnd: dgEnd, genDungeon: genDungeon, fmtT: fmtT, itemName: itemName, itemScore: itemScore,
+    newChar: newChar, validate: validate, stats: stats, power: power, bestEnh: bestEnh, gearVal: gearVal, affOf: affOf, uniqOf: uniqOf, newItem: newItem, makeElite: makeElite, spawnMob: spawnMob, dgEntrances: dgEntrances, dgNear: dgNear, dgRest: dgRest, dgTier: dgTier, enterDungeon: enterDungeon, dgEnd: dgEnd, genDungeon: genDungeon, fmtT: fmtT, itemName: itemName, itemScore: itemScore,
     slots: slots, skillCd: skillCd, pickOptions: pickOptions, pendingPick: pendingPick, choose: choose, unlocked: unlocked, unlockLvOf: unlockLvOf, skillOf: skillOf, equipSkill: equipSkill, setVar: setVar,
     perksOf: perksOf, rankOf: rankOf, entOf: entOf, canCap: canCap, capChance: capChance, startCapture: startCapture, contain: contain, escapeMob: escapeMob, subdue: subdue, giveDoc: giveDoc,
     equip: equip, bagFull: bagFull, bagMove: bagMove, equipTo: equipTo, unequipTo: unequipTo, swapRings: swapRings, stashPut: stashPut, stashTake: stashTake, stashMove: stashMove, dropItem: dropItem, sellBB: sellBB, buyBack: buyBack, salvageOf: salvageOf, bulk: bulk, sortBag: sortBag, toggleLock: toggleLock, upgradeGain: upgradeGain, sell: sell, sellPrice: sellPrice, buy: buy, potPrice: potPrice, enhCost: enhCost, enhance: enhance, alertMax: alertMax, setAlert: setAlert, reroll: reroll,
