@@ -351,9 +351,10 @@
   function startDaily() {
     var date = G.daily.today(), def = G.daily.def(date), rec = store.getDaily(date);
     var official = rec.tries === 0;   // 그날 첫 판만 공식 기록, 그 뒤는 연습
-    rec.tries++; store.setDaily(rec);
     S.tut = null; S.dailyCard = null;
     startRun(K.newRun({ stage: def.stage, daily: { date: date, seed: def.seed, hp: def.hp, official: official }, unlocked: K.unlockedCharms(def.stage - 1) }));   // 강화 없음 = 모두 같은 조건
+    // (v0.5.2) 판을 먼저 저장(startRun → 이어하기 저장)한 다음 시도 수 증가 — 저장 전 tries++ 면 그 사이 새로고침 때 공식 판이 판 없이 소모됨
+    rec = store.getDaily(date); rec.tries++; store.setDaily(rec);
     banner('오늘의 던전 · ' + C.stages[def.stage - 1].name, official ? '첫 판 = 공식 기록!' : '연습 판 (공식 기록은 첫 판)', official ? P.lantern : P.paper, 1.8);
   }
   /** 판이 끝남 (또는 공식 판을 버리고 새로 시작 = quit) → 기록. 돌려주는 값 = 결과 화면·공유 글·카드용 */

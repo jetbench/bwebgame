@@ -37,18 +37,18 @@
       arcs.push({ sx: sx, sy: sy, ex: ex, ey: ey, cx: sx + nx * r, cy: sy + ny * r, r: r, phi: phi, side: side, a0: Math.atan2(uy, ux), opt: P[3] || {} });
     }
     var pts = [];
-    function push(x, y, a, k, opt) { pts.push({ x: x, y: y, a: a, k: k, opt: opt }); }
+    function push(x, y, a, k, opt, cor) { pts.push({ x: x, y: y, a: a, k: k, opt: opt, cor: cor }); }
     for (var j = 0; j < n; j++) {
       var c0 = arcs[j], c1 = arcs[(j + 1) % n];
       // 0번 원호의 끝 → 직선 → 1번 원호
       var dx = c1.sx - c0.ex, dy = c1.sy - c0.ey, L = Math.hypot(dx, dy), m = Math.max(1, Math.round(L / STEP)), a = Math.atan2(dy, dx);
-      for (var q = 0; q < m; q++) push(c0.ex + dx * q / m, c0.ey + dy * q / m, a, 0, c0.opt);
+      for (var q = 0; q < m; q++) push(c0.ex + dx * q / m, c0.ey + dy * q / m, a, 0, c0.opt, -1);
       var arcLen = c1.r * c1.phi, ma = Math.max(2, Math.round(arcLen / STEP));
       for (var w = 0; w < ma; w++) {
         var f = w / ma, aa = c1.a0 + c1.side * c1.phi * f;
         // 원 위 점: 중심에서 (회전 반대 법선) 방향
         var px = c1.cx + Math.sin(aa) * c1.side * c1.r, py = c1.cy - Math.cos(aa) * c1.side * c1.r;
-        push(px, py, aa, c1.side / c1.r, f < 0.5 ? c0.opt : c1.opt);
+        push(px, py, aa, c1.side / c1.r, f < 0.5 ? c0.opt : c1.opt, (j + 1) % n);
       }
     }
     return pts;
@@ -66,15 +66,32 @@
     for (var i = 0; i < n; i++) {
       var p = raw[i], q = raw[(i + 1) % n];
       var tag = p.opt.tag || 'street', w = p.opt.w || baseW;
-      pts[i] = { x: p.x, y: p.y, a: p.a, nx: -Math.sin(p.a), ny: Math.cos(p.a), k: p.k, w: w, s: s, tag: tag, i: i };
+      pts[i] = { x: p.x, y: p.y, a: p.a, nx: -Math.sin(p.a), ny: Math.cos(p.a), k: p.k, w: w, s: s, tag: tag, i: i, cor: p.cor, gim: p.opt.gim ? 1 : 0 };
       s += Math.hypot(q.x - p.x, q.y - p.y);
     }
+    // (v0.4) 도시 기믹 구간: gimC = 그 꼭짓점 원호 + 앞뒤 m 미터
+    city.corners.forEach(function (cr, ci) {
+      var o = cr[3] || {}; if (!o.gimC) return;
+      var mk = Math.round(o.gimC / STEP);
+      for (var a0 = 0; a0 < n; a0++) if (pts[a0].cor === ci) for (var d0 = -mk; d0 <= mk; d0++) pts[((a0 + d0) % n + n) % n].gim = 1;
+    });
+    if (!city.gimmick) pts.forEach(function (p) { p.gim = 0; });
     // 폭 부드럽게 (바뀌는 곳 약 24m 에 걸쳐)
     for (var pass = 0; pass < 4; pass++) {
       var ws = pts.map(function (p) { return p.w; });
       for (var k = 0; k < n; k++) pts[k].w = (ws[(k - 2 + n) % n] + ws[(k - 1 + n) % n] + ws[k] * 2 + ws[(k + 1) % n] + ws[(k + 2) % n]) / 6;
     }
     var T = { city: city, pts: pts, n: n, L: s };
+    // 기믹 구간 목록 [{s0, s1}] (s1 < s0 이면 출발선을 넘는 구간) · 헤어핀 코너 [{s0(원호 시작), sign}]
+    T.gimZones = []; T.gimCorners = [];
+    var z0 = -1;
+    for (var zi = 0; zi < n; zi++) {
+      var on = pts[zi].gim, prevOn = pts[(zi - 1 + n) % n].gim;
+      if (on && !prevOn) z0 = zi;
+      if (!on && prevOn && z0 >= 0) { T.gimZones.push({ s0: pts[z0].s, s1: pts[zi].s }); z0 = -1; }
+      if (pts[zi].cor >= 0 && pts[zi].cor !== pts[(zi - 1 + n) % n].cor && (pts[zi].gim || pts[(zi + 2) % n].gim) && Math.abs(pts[zi].k) > 0.03) T.gimCorners.push({ s0: pts[zi].s, sign: pts[zi].k > 0 ? 1 : -1, i: zi });
+    }
+    if (z0 >= 0) { for (var zj = 0; zj < n; zj++) if (!pts[zj].gim) { T.gimZones.push({ s0: pts[z0].s, s1: pts[zj].s }); break; } }
     // 공간 격자 (20m 칸) → 가까운 점 찾기
     var cell = 20, grid = {};
     pts.forEach(function (p) { var key = Math.floor(p.x / cell) + ',' + Math.floor(p.y / cell); (grid[key] = grid[key] || []).push(p.i); });
@@ -85,7 +102,10 @@
     T.nearest = function (x, y, hint) { return nearest(T, x, y, hint); };
     T.at = function (sv) { return at(T, sv); };
     T.curvAhead = function (sv, dist) { return curvAhead(T, sv, dist); };
-    T.limitSpeed = function (sv, lat, brake, dist) { return limitSpeed(T, sv, lat, brake, dist); };
+    T.limitSpeed = function (sv, lat, brake, dist, gimLat) { return limitSpeed(T, sv, lat, brake, dist, gimLat); };
+    T.gimAt = function (sv) { return T.pts[at(T, sv).i].gim; };
+    /** s 에서 앞으로 다음 기믹 구간 시작까지 거리 (구간 안이면 0, 없으면 1e9) */
+    T.gimAhead = function (sv) { if (T.pts[at(T, sv).i].gim) return 0; var b = 1e9; T.gimZones.forEach(function (z) { var d = z.s0 - sv; if (d < 0) d += T.L; if (d < b) b = d; }); return b; };
     T.roadDist = function (x, y, extra) { return roadDist(T, x, y, extra); };
     scenery(T);
     return T;
@@ -108,7 +128,7 @@
     var cx = pj.x + sx * f, cy = pj.y + sy * f, ux = sx / sl, uy = sy / sl;
     var off = (x - cx) * -uy + (y - cy) * ux;
     var sv = pj.s + sl * f; if (sv >= T.L) sv -= T.L;
-    return { i: best, off: off, s: sv, a: Math.atan2(uy, ux), nx: -uy, ny: ux, w: pj.w + (pk.w - pj.w) * f, tag: pj.tag };
+    return { i: best, off: off, s: sv, a: Math.atan2(uy, ux), nx: -uy, ny: ux, w: pj.w + (pk.w - pj.w) * f, tag: pj.tag, gim: pj.gim };
   }
   /** 거리 s 의 코스 위 자리 (보간) */
   function at(T, sv) {
@@ -126,11 +146,11 @@
     return { k: best, sign: sign };
   }
   /** s 에서 낼 수 있는 속도: 앞 dist 안 코너마다 sqrt(lat/k) 에 제동 거리(v² = vc² + 2·brake·d)를 더해 가장 작은 값 */
-  function limitSpeed(T, sv, lat, brake, dist) {
+  function limitSpeed(T, sv, lat, brake, dist, gimLat) {
     var p = at(T, sv), i = p.i, n = T.n, best = 1e9, steps = Math.ceil(dist / STEP);
     for (var k = 0; k < steps; k++) {
       var q = T.pts[(i + k) % n], ak = Math.abs(q.k); if (ak < 1e-4) continue;
-      var vc2 = lat / ak, d = k * STEP, v = Math.sqrt(vc2 + 2 * brake * d);
+      var vc2 = lat * (gimLat && q.gim ? gimLat : 1) / ak, d = k * STEP, v = Math.sqrt(vc2 + 2 * brake * d);
       if (v < best) best = v;
     }
     return best;

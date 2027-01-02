@@ -365,6 +365,17 @@
     button(S, 'home', 60, y, 240, 44, '게임랜드로', { size: 16 });
   }
 
+  /** (v0.1.1) 공식 데일리 「처음부터 다시」 확인 창 (브라우저 confirm 없이 캔버스 안) */
+  function drawConfirm(S) {
+    c.fillStyle = 'rgba(16,8,24,.55)'; c.fillRect(0, 0, C.W, C.H);
+    panel(34, 210, 292, 250);
+    txt('공식 판을 다시 할까요?', 180, 246, 20, P.ink);
+    fitTxt('오늘의 공식 판은 한 번뿐이에요.', 180, 284, 14, '#6B5A7A', 260);
+    fitTxt('다시 하면 지금 판은 「중간에 나감」으로 남고', 180, 306, 14, '#6B5A7A', 260);
+    fitTxt('새 판은 연습 판이 돼요.', 180, 328, 14, '#6B5A7A', 260);
+    button(S, 'confirmNo', 54, 352, 252, 48, '아니요, 계속할래요', { fill: P.gold, size: 17 });
+    button(S, 'confirmYes', 54, 406, 252, 40, '네, 처음부터 (연습)', { size: 14 });
+  }
   function drawTitle(S, now) {
     S.homeBox = G.home.draw(c, 12, 12, '게임랜드', 112); S.buttons.push({ id: 'home', x: 12, y: 12, w: 112, h: 44 });
     txt('버기 컬러 플로우', 180, 110, 32, P.cream);
@@ -450,6 +461,7 @@
       if (fa > 0) { c.fillStyle = 'rgba(255,255,255,' + fa.toFixed(3) + ')'; c.fillRect(0, 0, C.W, C.H); }
       if (S.result) drawResult(S, now);
       else if (S.menu) drawMenu(S);
+      if (S.confirm) drawConfirm(S);
     } else if (S.screen === 'select') drawSelect(S);
     else if (S.screen === 'dex') drawDex(S);
     else drawTitle(S, now);

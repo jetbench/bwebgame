@@ -44,7 +44,12 @@
       var boF = ac.createBiquadFilter(); boF.type = 'lowpass'; boF.frequency.value = 400;
       var boG = ac.createGain(); boG.gain.value = 0;
       bo.connect(boF); boF.connect(boG); boG.connect(out); bo.start();
-      loop = { boostF: boostF, boostG: boostG, bo: bo, boG: boG, windF: windF, windG: windG, ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
+      // (v0.4) 모래 미끄러지는 소리: 낮은 띠 잡음 「사아악」 (모래 구간에서 미끄러질 때)
+      var sn = ac.createBufferSource(); sn.buffer = buf; sn.loop = true; sn.playbackRate.value = 0.8;
+      var sandF = ac.createBiquadFilter(); sandF.type = 'bandpass'; sandF.frequency.value = 700; sandF.Q.value = 0.9;
+      var sandG = ac.createGain(); sandG.gain.value = 0;
+      sn.connect(sandF); sandF.connect(sandG); sandG.connect(out); sn.start();
+      loop = { sandF: sandF, sandG: sandG, boostF: boostF, boostG: boostG, bo: bo, boG: boG, windF: windF, windG: windG, ac: ac, out: out, e1: e1, e2: e2, engF: engF, engG: engG, tireF: tireF, tireG: tireG, rainG: rainG };
     } catch (e) { loop = null; }
     return loop;
   }
@@ -69,10 +74,14 @@
       set(L.engG.gain, 0.05 + (o.gas ? 0.05 : 0.015) + (o.boost ? 0.03 : 0), 0.08);
       var s = Math.min(1, o.slip);
       set(L.tireG.gain, s > 0.05 ? 0.05 + s * 0.14 : 0, 0.05);
-      set(L.tireF.frequency, 1300 + s * 900 + Math.min(600, o.spd * 10), 0.05);
+      // (v0.4) 차지 1 → 2 → 3단마다 타이어 소리 반음씩 ↑ (2^(단계/12))
+      set(L.tireF.frequency, (1300 + s * 900 + Math.min(600, o.spd * 10)) * Math.pow(2, (o.stage | 0) / 12), 0.03);
+      var sd = Math.min(1, o.sand || 0);
+      set(L.sandG.gain, sd > 0 ? 0.05 + sd * 0.12 : 0, 0.06); set(L.sandF.frequency, 500 + sd * 500 + Math.min(400, o.spd * 6), 0.08);
       set(L.rainG.gain, o.rain ? 0.05 : 0, 0.3);
       var wk = Math.min(1, o.spd / 50);   // 바람 소리: 빠를수록·부스터
-      set(L.windG.gain, wk * wk * 0.12 + (o.boost ? 0.06 : 0), 0.15); set(L.windF.frequency, 300 + wk * 900 + (o.boost ? 600 : 0), 0.15);
+      var wg = Math.min(1, o.wind || 0);   // (v0.4) 제주 옆바람: 바람 소리 크게·높게
+      set(L.windG.gain, wk * wk * 0.12 + (o.boost ? 0.06 : 0) + wg * 0.16, 0.15); set(L.windF.frequency, 300 + wk * 900 + (o.boost ? 600 : 0) + wg * 700, 0.15);
       var bk = o.boost ? (o.boostKind === 'kick' ? 0.55 : 1) : 0;
       set(L.boostG.gain, bk * 0.09, bk ? 0.02 : 0.12); set(L.boostF.frequency, 1100 + wk * 1400, 0.1);
       set(L.boG.gain, bk * 0.05, bk ? 0.02 : 0.15); set(L.bo.frequency, 60 + wk * 50, 0.1);
@@ -104,6 +113,15 @@
     finalLap: p(function (tone) { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone('square', f, f, 0.12, 0.05, i * 0.07); }); }),
     win: p(function (tone) { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { tone('triangle', f, f, 0.4, 0.1, i * 0.1); }); }),
     finish: p(function (tone) { [587.33, 739.99, 880].forEach(function (f, i) { tone('triangle', f, f, 0.3, 0.08, i * 0.1); }); }),
+    // ───── (v0.4) 도시 기믹 · 여권 ─────
+    /** 옆바람 오기 전: 바람 휘이잉 (낮게 → 높게 부풀다 사라짐) */
+    gust: p(function (tone, noise) { noise(0.9, 0.2, 500, 0.7); noise(0.7, 0.12, 1400, 1.4, 0.15); tone('sine', 220, 330, 0.6, 0.02, 0.1); }),
+    /** 모래 구간: 사락 (짧은 고역 잡음 + 낮은 잡음) */
+    sandIn: p(function (tone, noise) { noise(0.35, 0.14, 2600, 2); noise(0.5, 0.12, 600, 0.8, 0.05); }),
+    /** 헤어핀 예고: 딩딩 (높은 두 음) */
+    hpBeep: p(function (tone) { tone('square', 1318.5, 1318.5, 0.06, 0.05); tone('square', 1318.5, 1318.5, 0.06, 0.05, 0.1); }),
+    /** 여권 도장 쾅: 낮은 쿵 + 종이 탁 + 밝은 딩 */
+    stamp: p(function (tone, noise) { tone('sine', 150, 60, 0.18, 0.25); noise(0.08, 0.2, 1800, 1.5); tone('triangle', 1046.5, 1046.5, 0.25, 0.07, 0.12); tone('triangle', 1568, 1568, 0.3, 0.05, 0.2); }),
     coin: p(function (tone) { tone('square', 988, 988, 0.06, 0.05); tone('square', 1318.5, 1318.5, 0.14, 0.05, 0.06); }),
     click: p(function (tone) { tone('triangle', 660, 880, 0.06, 0.1); }),
     bad: p(function (tone) { tone('square', 220, 200, 0.05, 0.03); tone('square', 200, 180, 0.05, 0.03, 0.06); })

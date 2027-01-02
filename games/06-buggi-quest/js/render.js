@@ -228,8 +228,12 @@
     for (i = 0; i < W.orbs.length; i++) { o = W.orbs[i]; var ob = Math.sin(W.t * 5 + i) * 2, oc = o.k === 'hp' ? '#FF6A7A' : '#6AA8FF'; ctx.globalAlpha = 0.35; ctx.fillStyle = oc; ctx.beginPath(); ctx.arc(o.x, o.y - 10 + ob, 10, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; A.el(ctx, o.x, o.y - 10 + ob, 5.5, 5.5, oc, 2); A.el(ctx, o.x - 1.5, o.y - 12 + ob, 1.6, 1.6, '#fff'); }
     // 쓰러진 몬스터 (날아가며 사라짐)
     for (i = fx.corpses.length - 1; i >= 0; i--) {
-      o = fx.corpses[i]; o.t += dt; var ce = o.t / o.life; if (ce >= 1) { fx.corpses.splice(i, 1); continue; }
-      o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.vz -= 700 * dt; if (o.z < 0) { o.z = 0; o.vz = 0; }
+      o = fx.corpses[i];
+      var held = o.hold && performance.now() < o.hold, cdt = held ? 0 : dt;   // (v0.5.2) 처치 히트스톱: 쓰러진 순간 ≤50ms 그 자리에 멈춤 (그림만 · 입력·계산 그대로)
+      if (held) { if (!o.hold0) o.hold0 = performance.now(); o.hold1 = performance.now(); }   // 멈춰 그린 첫 프레임 ~ 마지막 프레임 (6번 타격 정지 재기와 같음)
+      if (!held && o.hold0 && !o.holdDone) { o.holdDone = 1; if (G.killStop) G.killStop(o.hold1 - o.hold0); }
+      o.t += cdt; var ce = o.t / o.life; if (ce >= 1) { fx.corpses.splice(i, 1); continue; }
+      o.x += o.vx * cdt; o.y += o.vy * cdt; o.z += o.vz * cdt; o.vz -= 700 * cdt; if (o.z < 0) { o.z = 0; o.vz = 0; }
       var cs = A.mobSprite(o.type); ctx.save(); ctx.translate(o.x, o.y - o.z); ctx.rotate(o.rot * o.t * 0.25); ctx.scale(o.sc * (1 + ce * 0.3), o.sc * (1 - ce * 0.6)); ctx.globalAlpha = 1 - ce;
       ctx.drawImage(cs.cv, -cs.ax, -cs.ay, cs.w, cs.h); ctx.restore(); ctx.globalAlpha = 1;
     }

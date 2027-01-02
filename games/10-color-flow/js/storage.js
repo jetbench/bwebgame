@@ -29,10 +29,20 @@
     /** 연패: {스테이지: 연속 실패 수} (클리어하면 0) */
     getFails: function (id) { var o = json(K.fails, {}); return o && typeof o === 'object' ? (o[id] | 0) : 0; },
     setFails: function (id, n) { var o = json(K.fails, {}); if (!o || typeof o !== 'object') o = {}; o[id] = n | 0; rawSet(K.fails, JSON.stringify(o)); },
-    /** 이어하기 (판 도중 새로고침 → 그 판 복원) */
-    getRun: function () { var o = json(K.run, null); return o && o.st && o.st.v === 1 ? o : null; },
-    setRun: function (o) { try { return rawSet(K.run, JSON.stringify(o)); } catch (e) { return false; } },
-    clearRun: function () { rawDel(K.run); },
+    /** 이어하기 (판 도중 새로고침 → 그 판 복원). (v0.1.1) 스테이지 판과 오늘의 버기 판을 따로 저장 → 데일리가 스테이지 이어하기를 덮어쓰지 않음.
+     *  kind = 'daily' | 그 밖(스테이지). 예전(v0.1) 한 칸 저장에 데일리 판이 있으면 데일리 칸으로 읽힘 */
+    getRun: function (kind) {
+      var d = kind === 'daily', o = json(d ? K.run + '_daily' : K.run, null);
+      if (d && !(o && o.st)) { var old = json(K.run, null); if (old && old.meta && old.meta.mode === 'daily') o = old; }
+      if (!d && o && o.meta && o.meta.mode === 'daily') o = null;
+      return o && o.st && o.st.v === 1 ? o : null;
+    },
+    setRun: function (o) { try { var d = o && o.meta && o.meta.mode === 'daily'; if (d) { var old = json(K.run, null); if (old && old.meta && old.meta.mode === 'daily') rawDel(K.run); } return rawSet(d ? K.run + '_daily' : K.run, JSON.stringify(o)); } catch (e) { return false; } },
+    clearRun: function (kind) {
+      if (kind === 'daily') { rawDel(K.run + '_daily'); var old = json(K.run, null); if (old && old.meta && old.meta.mode === 'daily') rawDel(K.run); }
+      else if (kind) rawDel(K.run);
+      else { rawDel(K.run); rawDel(K.run + '_daily'); }
+    },
     getMute: function () { return rawGet(K.mute) === '1'; },
     setMute: function (m) { return rawSet(K.mute, m ? '1' : '0'); },
     /** 흔들림: 'on' | 'off'. 저장값이 없으면 prefers-reduced-motion 이면 off, 아니면 on */

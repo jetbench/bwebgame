@@ -30,6 +30,7 @@ var HUB = 'file:///' + ROOT.replace(/\\/g, '/') + '/index.html';
 var SHOTS = path.resolve(ROOT, arg('--shots', 'docs/city-drift-shots'));
 var JSON_OUT = arg('--json', null);
 var fails = 0, report = {};
+function G_N(a) { return a.length === 6; }   // (v0.4) 6도시
 function ok(cond, msg) { console.log((cond ? 'OK   ' : 'FAIL ') + msg); if (!cond) fails++; }
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -104,8 +105,8 @@ async function desktop(browser) {
   await page.waitForTimeout(700);
   ok(await page.evaluate(function () { return !!(window.G && G.debug); }), 'G.debug (로컬 주소)');
   ok(!(await page.evaluate(function () { return document.documentElement.scrollWidth > window.innerWidth + 1; })), '가로 넘침 없음');
-  var lock = await page.evaluate(function () { return [G.debug.unlocked('seoul'), G.debug.unlocked('tokyo'), G.debug.unlocked('newyork')]; });
-  ok(lock[0] && !lock[1] && !lock[2], '처음엔 서울만 열림 ' + JSON.stringify(lock));
+  var lock = await page.evaluate(function () { return G.CITIES.map(function (c) { return G.debug.unlocked(c.id); }); });
+  ok(G_N(lock) && lock[0] && lock.slice(1).every(function (x) { return !x; }), '처음엔 서울만 열림 (6도시 ' + JSON.stringify(lock) + ')');
   await page.screenshot({ path: path.join(SHOTS, '01-city-select.png') });
   // 첫 판: Enter → 서울 레이스 1바퀴 (튜토리얼), 키보드로 직접 출발 후 자동 운전
   await page.keyboard.press('Enter');
@@ -180,6 +181,16 @@ async function desktop(browser) {
   await page.evaluate(function () { G.debug.start('seoul', 'drift'); });
   await page.waitForTimeout(3500 + 9000);
   await page.screenshot({ path: path.join(SHOTS, '09-seoul-drift-challenge.png') });
+  // (v0.4) 새 도시 3개: 부산 노을 · 제주 아침 · 두바이풍 한낮 (기믹 구간 안 찍기)
+  var NEW = [['busan', '09b-busan-dusk.png'], ['jeju', '09c-jeju-morning.png'], ['dubai', '09d-dubai-desert.png']];
+  for (var ni = 0; ni < NEW.length; ni++) {
+    await page.evaluate(function (id) { G.debug.start(id, 'ta'); G.debug.skip(); G.debug.autoOn = true; }, NEW[ni][0]);
+    var inz = await waitFor(page, function () { var s = G.debug.state(); return s.me.inGim && s.t > 1; }, null, 30000);
+    ok(inz, NEW[ni][0] + ' 기믹 구간 들어감 (' + (await page.evaluate(function () { return G.debug.state().firstGimT.toFixed(1); })) + '초)');
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: path.join(SHOTS, NEW[ni][1]) });
+  }
+  await page.evaluate(function () { G.debug.autoOn = false; });
   ok(errs.length === 0, '콘솔 에러 0 (1080p)' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   report.errors1080 = errs.length;
   await ctx.close();

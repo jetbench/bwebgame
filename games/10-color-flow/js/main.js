@@ -11,7 +11,7 @@
   var S = G.S = {
     screen: 'title', now: 0, dt: 0, buttons: [], st: null, def: null, meta: null, L: null,
     vis: {}, popAt: {}, drops: [], colShake: [0, 0, 0, 0], colRise: [0, 0, 0, 0], stripe: 0, tickF: 0, acc: 0,
-    menu: false, result: null, hint: null, finger: null, toast: null, copyMsg: null, dailyCard: null, restored: false,
+    menu: false, confirm: null, result: null, hint: null, finger: null, toast: null, copyMsg: null, dailyCard: null, restored: false,
     shakeT: 0, shakeXY: [0, 0], winFlash: 0, press: null, lockUntil: 0, lastTap: null, saveT: 0, heartT: 0, beatT: 0, frames: []
   };
   function now() { return performance.now() / 1000; }
@@ -19,7 +19,7 @@
   // ───── 시작 ─────
   function nextStage() { var st = ST.getStars(); for (var i = 1; i <= 15; i++) if (!(st[i] | 0)) return i; return 16; }
   function refreshTitle() {
-    S.nextStage = nextStage(); S.hasRun = !!ST.getRun();
+    S.nextStage = nextStage(); S.hasRun = !!ST.getRun('stage');
     S.dailyDone = ST.getDaily(G.daily.today()).done;
   }
   function resetFx() { S.vis = {}; S.popAt = {}; S.drops = []; S.colShake = [0, 0, 0, 0]; S.colRise = [0, 0, 0, 0]; S.acc = 0; S.tickF = 0; S.result = null; S.menu = false; S.hint = null; S.finger = null; S.toast = null; S.winFlash = 0; S.restored = false; S.tut = {}; G.feel.reset(); }
@@ -40,7 +40,7 @@
   function startDaily() {
     var date = G.daily.today(), def = G.stages.daily(date);
     if (!def) { toast('오늘 그림을 만들지 못했어요'); return; }
-    var run = ST.getRun();
+    var run = ST.getRun('daily');
     if (run && run.meta && run.meta.mode === 'daily' && run.meta.date === date) { restore(run); S.menu = false; return; }
     var rec = ST.getDaily(date), official = rec.tries === 0 && !rec.done;
     begin(def, { mode: 'daily', date: date, official: official });   // 판을 먼저 저장하고 (begin → saveRun)
@@ -55,18 +55,23 @@
     resetFx();
     S.def = def; S.meta = run.meta; S.st = run.st; S.st.ev = []; S.pic = { cells: def.cells.slice() };
     S.screen = 'play'; S.menu = true; S.restored = true; S.dailyCard = null;
+    tutResume();
     return true;
   }
   function saveRun() {
     if (!S.st || S.screen !== 'play' || S.result || S.st.status !== 'play') return;
     var ev = S.st.ev; S.st.ev = [];
-    ST.setRun({ st: S.st, meta: S.meta, at: Date.now() });
+    ST.setRun({ st: S.st, meta: S.meta, at: Date.now() });   // 스테이지 · 데일리 칸 따로 (storage)
     S.st.ev = ev; S.saveT = 0;
   }
-  function quitRun() {   // 판 도중 나가기: 데일리 공식 판이면 그 판으로 기록 끝 (중간에 나감)
+  function quitRun() {   // 판 버리기 (「처음부터 다시」만): 데일리 공식 판이면 그 판으로 기록 끝 (중간에 나감)
     if (S.screen === 'play' && S.st && !S.result && S.meta.mode === 'daily' && S.meta.official && S.st.status === 'play') finishDaily(false, true);
-    ST.clearRun();
+    ST.clearRun(S.meta ? S.meta.mode : null);
   }
+  /** (v0.1.1) 판 나가기 규칙 하나로: 게임랜드 · 처음으로 · 스테이지 고르기 = 판을 저장하고 나감 (공식 판도 소모 안 됨 → 다시 오면 이어 하기, 새로고침과 같음).
+   *  판을 버리는 건 「처음부터 다시」뿐 (공식 데일리면 확인 창) */
+  function leaveRun() { if (S.screen === 'play' && S.st && !S.result && S.st.status === 'play') saveRun(); }
+  function officialLive() { return S.screen === 'play' && S.st && !S.result && S.meta && S.meta.mode === 'daily' && S.meta.official && S.st.status === 'play'; }
 
   // ───── 튜토리얼 (글 최소, 손가락 안내) ─────
   function say(text, who, sec) { S.hint = { text: text, who: who || 'ybuggi', until: sec ? S.now + sec : 0 }; }
@@ -81,6 +86,17 @@
     else if (t === 'hidden') say('? 구슬은 바깥이 지워지면 색이 드러나요', null, 4.5);
     else if (t === 'lock') say('열쇠 구슬을 지우면 잠긴 분대가 풀려요', null, 4.5);
     if (!ST.isOnboarded() && t !== 'first' && S.meta.id === 1) S.finger = 'col' + bestCol(S.st);
+  }
+  /** (v0.1.1) 새로고침 뒤 튜토리얼 이어 하기: 복원한 판의 상태로 손가락 안내를 다시 (3스테이지 합체 튜토리얼 중 새로고침 → 막힘 방지) */
+  function tutResume() {
+    var t = S.def && S.def.tut; S.tut = { kind: t || '', step: 0 }; S.finger = null;
+    if (!t || S.meta.mode !== 'stage') return;
+    var st = S.st;
+    if (t === 'merge') {
+      if (st.force) { say('같은 색 3대를 모아 봐요'); S.finger = 'col' + st.force[0].slice(1); }
+      else { var bs = -1; for (var i = 0; i < st.wait.length; i++) if (st.wait[i] && st.wait[i].big) bs = i; if (bs >= 0) { S.tut.step = 2; say('빅 버기도 톡!'); S.finger = 'wait' + bs; } else S.tut.step = 3; }
+    } else if (t === 'first' && !ST.isOnboarded()) { say('바깥에 같은 색이 보이는 분대를 톡!'); S.finger = 'col' + bestCol(st); }
+    else if (t === 'wait') { var ws = -1; for (var j = 0; j < st.wait.length; j++) if (st.wait[j]) ws = j; if (ws >= 0) { S.tut.step = 1; say('대기칸 분대도 톡 하면 다시 출발!'); S.finger = 'wait' + ws; } }
   }
   function tutAfterTap(id) {
     var t = S.tut; if (!t) return;
@@ -114,7 +130,7 @@
         A.deny(); shake(1.5);
         if (m[1] === 'col') S.colShake[+m[2]] = S.now;
         toast(r.why === 'full' ? '컨베이어가 가득 찼어요 (' + C.beltCap + '대)' : r.why === 'locked' ? '열쇠 구슬을 지우면 풀려요' : '합체하는 중이에요');
-      } else if (r.why === 'guide') { A.deny(); toast('손가락이 가리키는 분대를 눌러요'); }
+      } else if (r.why === 'guide') { A.deny(); toast('손가락이 가리키는 분대를 눌러요'); if (st.force) S.finger = 'col' + st.force[0].slice(1); }   // 손가락이 없어졌어도 다시 보이게
       return r.why;
     }
     S.lockUntil = t + C.inputLock;
@@ -166,7 +182,7 @@
   function stars(free) { return free >= 3 ? 3 : free >= 2 ? 2 : 1; }
   function over() {
     var st = S.st, free = C.slots - st.peak;
-    ST.clearRun();
+    ST.clearRun(S.meta.mode);
     S.finger = null; S.hint = null;
     if (st.status === 'win') {
       A.win(); S.winFlash = 1; G.feel.flash(0.12);
@@ -200,7 +216,7 @@
     });
   }
   function openDailyCard() {
-    var date = G.daily.today(), def = G.stages.daily(date), run = ST.getRun();
+    var date = G.daily.today(), def = G.stages.daily(date), run = ST.getRun('daily');
     S.dailyCard = { date: date, pic: def ? def.pic : null, rec: ST.getDaily(date), noSave: ST.blocked(), err: !def };
     S.dailyMid = !!(run && run.meta && run.meta.mode === 'daily' && run.meta.date === date);
   }
@@ -213,6 +229,11 @@
     if (b.play) { playTap(id); return; }
     if (b.dis) return;
     A.click();
+    if (S.confirm) {   // (v0.1.1) 공식 데일리 「처음부터 다시」 확인 창
+      if (id === 'confirmYes') { S.confirm = null; quitRun(); startDaily(); }
+      else if (id === 'confirmNo') S.confirm = null;
+      return;
+    }
     if (S.dailyCard) {
       if (id === 'dailyGo') startDaily();
       else if (id === 'share') shareDaily();
@@ -220,19 +241,25 @@
       return;
     }
     switch (id) {
-      case 'home': if (S.screen === 'play' && !S.result) saveRun(); goHome(); break;
-      case 'play': { var run = ST.getRun(); if (run && restore(run)) break; var n = nextStage(); if (n > 15) S.screen = 'select'; else startStage(n); break; }
+      case 'home': leaveRun(); goHome(); break;
+      case 'play': { var run = ST.getRun('stage'); if (run && restore(run)) break; var n = nextStage(); if (n > 15) S.screen = 'select'; else startStage(n); break; }
       case 'daily': openDailyCard(); break;
-      case 'select': quitRun(); S.screen = 'select'; S.st = null; break;
+      case 'select': leaveRun(); S.screen = 'select'; S.st = null; refreshTitle(); break;
       case 'dex': S.screen = 'dex'; break;
-      case 'title': quitRun(); S.screen = 'title'; S.st = null; refreshTitle(); break;
+      case 'title': leaveRun(); S.screen = 'title'; S.st = null; refreshTitle(); break;
       case 'mute': A.toggleMute(); break;
       case 'shake': G.state.shake = G.state.shake === 'on' ? 'off' : 'on'; ST.setShake(G.state.shake); shake(2); break;
       case 'big': G.state.bigShape = !G.state.bigShape; ST.setBig(G.state.bigShape); break;
       case 'pause': S.menu = true; saveRun(); break;
       case 'resume': S.menu = false; S.restored = false; break;
       case 'retry': case 'again':
-        if (S.meta.mode === 'daily') { quitRun(); startDaily(); } else { ST.clearRun(); startStage(S.meta.id); }
+        if (id === 'retry' && officialLive()) { S.confirm = { kind: 'retryOfficial', at: S.now }; break; }   // 공식 판을 버리기 전에 확인
+        if (S.meta.mode === 'daily') { quitRun(); startDaily(); }
+        else {
+          // (v0.1.1) 판 도중 메뉴 「처음부터 다시」도 실패 1번 (3연패 도움이 똑같이 켜짐). 한 번도 안 눌렀으면 안 셈
+          if (!S.result && S.st && S.st.status === 'play' && S.st.taps > 0) ST.setFails(S.meta.id, ST.getFails(S.meta.id) + 1);
+          ST.clearRun('stage'); startStage(S.meta.id);
+        }
         break;
       case 'next': if (S.result && S.result.next) startStage(S.result.next); break;
       case 'share': shareDaily(); break;
@@ -248,19 +275,23 @@
     e.preventDefault();
     var q = R.toLogical(e.clientX, e.clientY), b = hit(q[0], q[1]);
     if (!b) return;
-    if (S.screen === 'play' && !S.menu && !S.result && !S.dailyCard) { if (!b.play && b.id !== 'pause') return; }
+    if (S.confirm) { if (b.id !== 'confirmYes' && b.id !== 'confirmNo') return; }
+    else if (S.screen === 'play' && !S.menu && !S.result && !S.dailyCard) { if (!b.play && b.id !== 'pause') return; }
     else if (b.play) return;
     press(b);
   }
   cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
-    var k = e.key;
-    if (k === 'm' || k === 'M') { A.unlock(); A.toggleMute(); return; }
+    // (v0.1.1) e.code (자판 위치) — 한글 입력 상태에서도 1~4 · Q~T · M · P 가 그대로 (e.key 는 'ㅂ' 'ㅈ' … 가 됨)
+    var k = e.code || '';
+    if (k === 'KeyM') { A.unlock(); A.toggleMute(); return; }
+    if (S.confirm) { if (k === 'Escape') S.confirm = null; return; }
     if (S.screen !== 'play' || S.result) return;
-    if (k === 'Escape' || k === 'p' || k === 'P') { S.menu = !S.menu; if (S.menu) saveRun(); return; }
+    if (k === 'Escape' || k === 'KeyP') { S.menu = !S.menu; if (S.menu) saveRun(); return; }
     if (S.menu) return;
-    var ci = '1234'.indexOf(k), wi = 'qwert'.indexOf(k.toLowerCase());
+    var ci = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k), wi = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT'].indexOf(k);
+    if (ci < 0) ci = ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'].indexOf(k);
     if (ci >= 0) { A.unlock(); playTap('col' + ci); } else if (wi >= 0) { A.unlock(); playTap('wait' + wi); }
   });
   function pauseNow() { if (S.screen === 'play' && S.st && !S.result) { S.menu = true; saveRun(); } }
@@ -277,7 +308,7 @@
     if (S.winFlash > 0) S.winFlash = Math.max(0, S.winFlash - dt / 0.8);
     S.drops = S.drops.filter(function (d) { return S.now - d.t < C.fx.drops; });
     var st = S.st;
-    if (S.screen !== 'play' || !st || S.menu || S.result || S.dailyCard || st.status !== 'play') return;
+    if (S.screen !== 'play' || !st || S.menu || S.confirm || S.result || S.dailyCard || st.status !== 'play') return;
     var rush = rushOn(st), td = C.tick / (rush ? C.rushMul : 1);
     S.rush = rush;
     S.acc += fdt;
@@ -313,8 +344,11 @@
   G.sprites.init(); R.init(cv);
   refreshTitle();
   (function boot() {
-    var run = ST.getRun();
     if (/#daily/.test(location.hash)) { openDailyCard(); return; }
+    // 새로고침: 마지막으로 하던 판 (스테이지 · 오늘의 버기 칸 중 나중 것, 데일리는 오늘 것만)
+    var a = ST.getRun('stage'), d = ST.getRun('daily');
+    if (d && d.meta.date !== G.daily.today()) d = null;
+    var run = a && d ? ((d.at || 0) > (a.at || 0) ? d : a) : a || d;
     if (run) restore(run);
   })();
   requestAnimationFrame(loop);
