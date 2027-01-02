@@ -125,6 +125,9 @@
     var pn = 0, pcx = 0, pcy = 0, PR2 = CM.pullR * CM.pullR;
     for (var mi = 0; mi < W.mobs.length; mi++) { var mo = W.mobs[mi]; if (mo.hp <= 0) continue; var mdx = mo.x - p.x, mdy = mo.y - p.y; if (mdx * mdx + mdy * mdy < PR2) { pcx += mdx; pcy += mdy; pn++; } }
     var pgx = 0, pgy = 0; if (pn && p.dead <= 0) { pgx = pcx / pn * CM.pull; pgy = pcy / pn * CM.pull; var pl = Math.sqrt(pgx * pgx + pgy * pgy); if (pl > CM.pullMax) { pgx *= CM.pullMax / pl; pgy *= CM.pullMax / pl; } }
+    // (v0.6.1) 걷는 중엔 끌림에서 「진행 방향 반대」 성분을 뺀다: 무리에게서 도망칠 때 카메라가 뒤(무리)로 끌리지 않고 가는 쪽 시야가 트임. 목표만 바뀌고 아래 0.4초 감쇠를 그대로 거쳐 프레임당 변화 ≤2px
+    var pvl = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+    if (pvl > 20 && (pgx || pgy)) { var pux = p.vx / pvl, puy = p.vy / pvl, pdot = pgx * pux + pgy * puy; if (pdot < 0) { pgx -= pdot * pux * CM.walkBack; pgy -= pdot * puy * CM.walkBack; } }
     var pk = 1 - Math.exp(-dt / CM.pullTau); cam.px = (cam.px || 0) + (pgx - (cam.px || 0)) * pk; cam.py = (cam.py || 0) + (pgy - (cam.py || 0)) * pk;
     var tx = Math.max(0, Math.min(wpx - VW, p.x - VW / 2 + cam.lx + cam.px)), ty = Math.max(0, Math.min(hpx - VH, p.y - VH * 0.55 + cam.ly + cam.py));
     if (wpx < VW) tx = (wpx - VW) / 2; if (hpx < VH) ty = (hpx - VH) / 2;   // 던전처럼 지도가 화면보다 작으면 가운데
@@ -291,8 +294,12 @@
     if (MOOD) drawAir(W, dt, cx0, cy0);
 
     V0 = V; drawHud(S, W, dt, ui, cx0, cy0);
+    // (v0.6.1) 치명타·궁극기 1프레임 흰 번쩍임 (흔들림 끔이면 없음)
+    if (fx.flashF > 0) { fx.flashF = 0; fx.flashN = (fx.flashN || 0) + 1; ctx.save(); ctx.globalAlpha = C.flashA; ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, VW, VH); ctx.restore(); }
     ctx.restore();
   }
+  /** (v0.6.1) 흰 번쩍임 1프레임 요청. 흔들림 끔(움직임 줄이기 포함)이면 켜지지 않음 · 0.25초 안 거듭 요청은 무시(깜빡임 반복 방지) */
+  function flash() { if (G.state.shake !== 'on') return false; var t = performance.now(); if (t - (fx.flashAt || -1e9) < 250) return false; fx.flashAt = t; fx.flashF = 1; return true; }
 
   function drawItem(it, S, W) {
     var o, d, sp, x, y;
@@ -941,5 +948,5 @@
     c.textAlign = 'left';
   }
 
-  G.render = { inkStain: inkStain, shards: shards, beam: beam, init: init, frame: frame, text: text, ring: ring, burst: burst, corpse: corpse, slash: slash, gust: gust, afterimage: afterimage, circle: circle, blast: blast, light: light, dmg: dmg, hookWarn: hookWarn, killPulse: killPulse, kpState: function () { return { t: kp.t, on: kp.on, n: kp.n || 0 }; }, spark: spark, shake: shake, fly: fly, lvup: lvup, popup: popup, banner: banner, fx: fx, drawWorldMap: drawWorldMap, resetCam: function (hard) { if (hard || !cam.init) cam.init = false; else cam.jump = true; }, cam: function () { return cam; } };
+  G.render = { inkStain: inkStain, shards: shards, beam: beam, init: init, frame: frame, text: text, ring: ring, burst: burst, corpse: corpse, slash: slash, gust: gust, afterimage: afterimage, circle: circle, blast: blast, light: light, dmg: dmg, hookWarn: hookWarn, killPulse: killPulse, kpState: function () { return { t: kp.t, on: kp.on, n: kp.n || 0 }; }, spark: spark, shake: shake, flash: flash, fly: fly, lvup: lvup, popup: popup, banner: banner, fx: fx, drawWorldMap: drawWorldMap, resetCam: function (hard) { if (hard || !cam.init) cam.init = false; else cam.jump = true; }, cam: function () { return cam; } };
 })();

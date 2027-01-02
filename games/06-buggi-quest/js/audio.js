@@ -86,6 +86,8 @@
     region: play(function (tone, noise) { [392, 523.25, 659.25].forEach(function (f, i) { tone('sine', f, f, 0.4, 0.07, i * 0.12); }); }),
     click: play(function (tone, noise) { tone('triangle', 700, 700, 0.04, 0.06); }),
     // v0.4 무겁고 차가운 소리
+    /** (v0.6.1) 범위 스킬 꼬리음 1개: 맞은 수 n 만큼 반음씩 살짝 높아짐 (2마리 = +1 … 최대 +7) */
+    tail: play(function (tone, noise, n) { var semi = Math.min(7, Math.max(0, (n || 2) - 1)), f = 520 * Math.pow(2, semi / 12); tone('triangle', f, f * 1.12, 0.09, 0.05, 0.03); }),
     thud: play(function (tone, noise, big) { tone('sine', big ? 90 : 110, 38, big ? 0.22 : 0.14, big ? 0.2 : 0.13); noise(0.05, big ? 0.14 : 0.08, 260, 0.8); }),
     ice: play(function (tone, noise) { noise(0.12, 0.16, 5200, 3); tone('triangle', 2400, 900, 0.14, 0.05); tone('sine', 140, 70, 0.18, 0.08); }),
     boomLow: play(function (tone, noise, n) { var k = Math.min(1, (n || 1) / 6); noise(0.5 + k * 0.3, 0.2 + k * 0.12, 320, 0.7); tone('sine', 70, 30, 0.6, 0.22 + k * 0.08); tone('sawtooth', 55, 32, 0.4, 0.05); }),

@@ -180,6 +180,9 @@
     }
     return best || grade(ref, '');
   }
+  /** (v0.2.2) 중간 글(멈춤·network 오류·최종 없이 끝남)을 정식 채점할까? g = 채점, prev = 같은 문장에서 바로 앞까지 이어진 중간 글 수.
+   * 통과선(80) 이상이거나 중간 글이 2번째로 이어지면 정식 채점 — 최종 결과가 안 오는 환경에서도 영원히 못 넘어가는 일이 없게 */
+  function partialCounts(g, prev) { return !!g && (g.pass || g.score >= 100 || (prev | 0) >= 1); }
 
   /* ---------- 출석 ---------- */
   function uniqSorted(list) {
@@ -306,7 +309,7 @@
     weekday: weekday, weekNo: weekNo, weekKeys: weekKeys, streakGuard: streakGuard, weekBoard: weekBoard, weekBadges: weekBadges,
     shareCells: shareCells, shareText: shareText, SHARE_URL: SHARE_URL,
     LEVELS: LEVELS, ROT: ROT, rotFor: rotFor, dateKey: dateKey, parseKey: parseKey, dayNum: dayNum, addDays: addDays,
-    dailyPick: dailyPick, dailyScene: dailyScene, sceneInfo: sceneInfo, sceneById: sceneById, order: order, levelOf: levelOf, byId: byId, tokens: tokens, grade: grade, gradeBest: gradeBest, starsFor: starsFor, numWords: numWords,
+    dailyPick: dailyPick, dailyScene: dailyScene, sceneInfo: sceneInfo, sceneById: sceneById, order: order, levelOf: levelOf, byId: byId, tokens: tokens, grade: grade, gradeBest: gradeBest, partialCounts: partialCounts, starsFor: starsFor, numWords: numWords,
     streakInfo: streakInfo, badges: badges, canStamp: canStamp, addStamp: addStamp, monthGrid: monthGrid
   };
 })();

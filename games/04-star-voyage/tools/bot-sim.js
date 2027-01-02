@@ -4,7 +4,8 @@
  *   awake  — 절대 동면 안 함 (나머지는 잘 함). 목표: 목성 전에 자원 부족
  *   smart  — 동면을 잘 씀. 목표: 끝까지 감
  *   avg    — 평균적인 사람: 예상 소모 표시를 보고 판단하지만 가끔 실수, 미니게임 점수 0.3~0.9
- *   kid    — 초등학생: 아무 선택이나 자주 고름, 동면은 50% 확률로만 씀, 미니게임 0.2~0.8
+ *   kid    — 초등학생: 아무 선택이나 자주 고름, 동면은 50% 확률로만 씀, 미니게임 0.2~0.8, 관측 순간 90%만 탭
+ *   mixed  — (v0.3) 섞어 쓰기: smart + 관측 칸이 안전하면 그 칸만 깨어서 (스티커 판당 ≥2 목표)
  * 고정 시드 → 같은 명령은 같은 결과.
  * 저장 안전장치 재현 테스트: node games/04-star-voyage/tools/bot-sim.js --save-test  (실패하면 종료 코드 1)
  *   1) 옛 방식(저장 그대로 다시 불러오기)은 같은 사건 흐름이 되풀이되고 다시하기가 끝없음 → 재현
@@ -49,8 +50,25 @@ var POL = {
   awake: { sleep: 'never', err: 0.05, mg: [0.55, 0.9], explore: 1 },
   smart: { sleep: 'smart', err: 0.03, mg: [0.6, 0.95], explore: 1 },
   avg: { sleep: 'forecast', err: 0.25, mg: [0.3, 0.9], explore: 0.85, forecastMiss: 0.25 },
-  kid: { sleep: 'coin', err: 0.5, mg: [0.2, 0.8], explore: 1 }
+  kid: { sleep: 'coin', err: 0.5, mg: [0.2, 0.8], explore: 1, tap: 0.9 },
+  // (v0.3) 섞어 쓰기: smart 처럼 동면을 잘 쓰되, 다음 칸에 관측 순간이 있고 깨어서 한 칸 가도 동면 조건·자원 여유가 남으면 그 칸만 깨어서 간다
+  mixed: { sleep: 'smart', err: 0.03, mg: [0.6, 0.95], explore: 1, obs: true }
 };
+/** (v0.3) 관측 칸을 깨어서 가도 괜찮나: 다음 칸(보통 항로 + 사건 몫 10일)을 지나도 모든 자원 ≥40 이고 동면 조건에 여유(전력 +25·식량 +10·캡슐 그대로)가 남음 */
+var OBS_M = { all: 40, pw: 25, food: 10 };   // 봇으로 고른 여유 (docs/star-voyage-bot-report.md §7)
+function safeObsStep(s) {
+  var t = JSON.parse(JSON.stringify(s));
+  if (t.phase === 'orbit') Sim.depart(t);
+  var st = SV.STOPS[t.travel.to], days = Sim.stepDays(t, 'normal'), a0 = Sim.curAU(t);
+  t.travel.step++; t.travel.prog = t.travel.step / t.travel.steps;
+  Sim.passDays(t, days + 10, false, a0, Sim.curAU(t));   // 사건 몫으로 10일 더
+  if (t.phase === 'over') return false;
+  var M = OBS_M;
+  if (!Sim.KEYS.every(function (k) { return t.res[k] >= M.all; })) return false;
+  if (t.travel.step >= t.travel.steps) return true;   // 구간 끝이면 도착
+  return t.res.power >= SV.SLEEP.power + M.pw && t.res.food >= SV.SLEEP.food + M.food && t.capsule >= SV.SLEEP.capsule;
+}
+function obsNext(s) { var to = s.travel ? s.travel.to : s.stop + 1, step = s.travel ? s.travel.step + 1 : 1; return Sim.obsAt(s, to, step); }
 
 var survStats = { checks: 0, ok: 0, okHealthy: 0, healthy: 0, fails: {} };
 
@@ -113,6 +131,7 @@ function orbitPlay(s, p, R, pol) {
 
 function wantSleep(s, p, R, pol) {
   if (!Sim.canSleep(s)) return false;
+  if (p.obs && obsNext(s) && safeObsStep(s)) return false;   // (v0.3) 관측 칸은 깨어서
   if (p.sleep === 'never') return false;
   if (p.sleep === 'coin') return R() < 0.5;
   var f = Sim.forecast(s, false);
@@ -143,6 +162,7 @@ function playOne(seed, pol) {
       }
       var res = Sim.chooseNode(s, i);
       if (s.phase === 'over') break;
+      if (res.obs && (p.tap === undefined || R() < p.tap)) Sim.seeObs(s, res.obs);   // tap 없는 봇은 난수를 쓰지 않음 (v0.2 결과 그대로)   // (v0.3) 관측 순간: 탭하면 스티커
       if (res.card) {
         var oi = pickOption(s, res.card, p, R), o = Sim.findCard(res.card).opts[oi];
         Sim.resolve(s, res.card, oi, o.game ? p.mg[0] + R() * (p.mg[1] - p.mg[0]) : 1);
@@ -152,10 +172,11 @@ function playOne(seed, pol) {
     }
   }
   if (s.phase === 'end') reached = SV.STOPS.length - 1;
-  return { reached: reached, phase: s.phase, cause: s.cause, day: s.day, crew: s.crew.slice(), sleeps: s.stats.sleeps, events: s.stats.events };
+  return { reached: reached, phase: s.phase, cause: s.cause, day: s.day, crew: s.crew.slice(), sleeps: s.stats.sleeps, events: s.stats.events, obs: Sim.obsCount(s), obsIds: Object.keys(s.obs || {}), missed: s.stats.missed | 0 };
 }
 function handleWake(s, r, p, R) {
   if (!r) return;
+  s.stats.missed = (s.stats.missed | 0) + (r.missed ? r.missed.length : 0);
   r.wake.forEach(function (id) {
     if (s.phase === 'over') return;
     var oi = pickOption(s, id, p, R), o = Sim.findCard(id).opts[oi];
@@ -166,14 +187,15 @@ function handleWake(s, r, p, R) {
 if (process.argv.indexOf('--save-test') > 0) process.exit(saveTest() ? 0 : 1);
 var out = {};
 Object.keys(POL).forEach(function (pol) {
-  var reach = new Array(SV.STOPS.length).fill(0), causes = {}, days = 0, ends = 0, crewN = { nutri: 0, muri: 0 }, sleeps = 0, events = 0, diedAt = {};
+  var reach = new Array(SV.STOPS.length).fill(0), causes = {}, days = 0, ends = 0, crewN = { nutri: 0, muri: 0 }, sleeps = 0, events = 0, diedAt = {}, obsN = 0, obsMax = 0, obsBy = {}, missedN = 0, obs2 = 0;
   for (var i = 0; i < N; i++) {
     var r = playOne(1000 + i, pol);
     for (var k = 0; k <= r.reached; k++) reach[k]++;
     if (r.phase === 'over') { causes[r.cause] = (causes[r.cause] || 0) + 1; var nm = SV.STOPS[Math.min(r.reached + 1, 9)].name; diedAt[nm] = (diedAt[nm] || 0) + 1; }
     if (r.phase === 'end') { ends++; days += r.day; }
     r.crew.forEach(function (c) { crewN[c]++; });
-    sleeps += r.sleeps; events += r.events;
+    sleeps += r.sleeps; events += r.events; obsN += r.obs; obsMax = Math.max(obsMax, r.obs); missedN += r.missed; if (r.obs >= 2) obs2++;
+    r.obsIds.forEach(function (id) { obsBy[id] = (obsBy[id] || 0) + 1; });
   }
   out[pol] = {
     n: N,
@@ -181,7 +203,9 @@ Object.keys(POL).forEach(function (pol) {
     saturn: +(reach[5] / N * 100).toFixed(1), jupiter: +(reach[4] / N * 100).toFixed(1), end: +(ends / N * 100).toFixed(1),
     avgEndDays: ends ? Math.round(days / ends) : 0, causes: causes, diedBefore: diedAt,
     crew: { nutri: +(crewN.nutri / N * 100).toFixed(1), muri: +(crewN.muri / N * 100).toFixed(1) },
-    sleepsPerRun: +(sleeps / N).toFixed(2), eventsPerRun: +(events / N).toFixed(2)
+    sleepsPerRun: +(sleeps / N).toFixed(2), eventsPerRun: +(events / N).toFixed(2),
+    stickersPerRun: +(obsN / N).toFixed(2), stickersMax: obsMax, stickers2plus: +(obs2 / N * 100).toFixed(1), missedPerRun: +(missedN / N).toFixed(2),
+    stickerRate: SV.OBS.reduce(function (o, x) { o[x.id] = +((obsBy[x.id] || 0) / N * 100).toFixed(1); return o; }, {})
   };
 });
 out.survival = {

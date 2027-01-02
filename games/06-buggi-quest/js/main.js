@@ -128,7 +128,7 @@
     G.home.press(function () { window.location.href = C.hubUrl; });
   }
   function toggleDark() { G.state.dark = { on: 'weak', weak: 'off', off: 'on' }[G.state.dark] || 'on'; ST.setDark(G.state.dark); }
-  var PARTS_N = { on: '입자 켜기', off: '입자 끄기' };
+  var PARTS_N = { on: '입자 켬', off: '입자 끔' };   // (v0.6.1) 다른 단추처럼 지금 상태를 보여 줌
   function toggleParts() { G.state.parts = G.state.parts === 'off' ? 'on' : 'off'; ST.setParts(G.state.parts); }
   function toggleShake() { G.state.shake = G.state.shake === 'on' ? 'off' : 'on'; ST.setShake(G.state.shake); if (G.state.shake === 'on') R.shake(2); }
 
@@ -327,14 +327,15 @@
   function onEvents(ev) {
     var nHit = 0; for (var h0 = 0; h0 < ev.length; h0++) if (ev[h0].k === 'hit' || ev[h0].k === 'kill') nHit++;
     var busy = nHit > 5 || crowdN > 25;   // v0.4 무리 사냥: 글자를 줄여 화면이 보이게 (치명타·정예만 숫자)
-    hitStop = 0; hitIds.length = 0; killCs.length = 0;
+    hitStop = 0; hitIds.length = 0; killCs.length = 0; var aoeN = 0;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
       switch (e.k) {
         case 'hit':
           if (e.id) { hitIds.push(e.id); var hm0 = K.mobById ? K.mobById(W, e.id) : null; if (hm0) hm0.hitAt = performance.now(); }
           R.dmg(e.x + (Math.random() - 0.5) * 12, e.y - (e.crit ? 6 : 0), e.v, e.crit);   // v0.5 숫자: 동시에 8개까지, 나머지는 「×N 합계」 한 줄
-          if (e.crit) { R.burst(e.x, e.y, '#FFE38A', 9, 120, 0.35); R.ring(e.x, e.y, 26, '#FFE38A', 0.22, 3); hitStop = Math.max(hitStop, 0.07); }
+          if (e.aoe) aoeN++;
+          if (e.crit) { R.burst(e.x, e.y, '#FFE38A', 9, 120, 0.35); R.ring(e.x, e.y, 26, '#FFE38A', 0.22, 3); hitStop = Math.max(hitStop, 0.07); if (R.flash()) { AU.boomLow(1); G.lastAccent = { k: 'crit', at: performance.now() }; } }   // (v0.6.1) 치명타 = 멈춤은 그대로(≤50ms) · 저음 한 겹 + 1프레임 흰 번쩍임
           else if (S.cls === 'knight') hitStop = Math.max(hitStop, 0.035);
           R.spark(e.x, e.y, S.cls); AU.hit(e.crit);
           if (e.crit || e.big || e.boss) { if (sndT.thud <= 0) { AU.thud(e.crit || e.boss); sndT.thud = 0.09; } if (e.crit && (e.big || e.boss)) R.shake(1.2); }
@@ -388,6 +389,7 @@
           toast('<span style="color:' + lg.color + ';text-shadow:0 1px 0 #2B2118">' + lg.name + '</span> ' + esc(K.itemName(S, e.it)) + ' 주웠어요' + (K.itemScore(e.it, S.cls) > K.itemScore(S.gear[K.slotKey(S, e.it)], S.cls) ? ' <b style="color:#2E9E4A">▲ 더 좋아요</b>' : ''), null, 3000); break; }
         case 'ult':
           AU.cast('meteor'); R.text(e.x, e.y - 150, C.ult[e.cls].name + '!', '#FFD8F0', 20, 1.1, 24);
+          AU.boomLow(4); R.flash(); G.lastAccent = { k: 'ult', at: performance.now() };   // (v0.6.1) 궁극기 = 저음 한 겹 + 1프레임 흰 번쩍임 (흔들림 끔이면 번쩍임 없음)
           if (e.cls === 'knight') { R.circle(e.x, e.y, e.r * 0.9, '#FFE38A', 0.55); R.blast(e.x, e.y, e.r * 0.55, '#FFF7E6', true); R.slash(e.x, e.y, e.r * 0.7); hitStop = Math.max(hitStop, 0.08); }
           else if (e.cls === 'mage') R.circle(e.x, e.y, 60, '#B79CFF', 0.9);
           else R.circle(e.x, e.y, e.r * 0.8, '#9CF0B0', 0.8);
@@ -436,7 +438,7 @@
         case 'escape': { var ed = C.mobs[e.type]; R.ring(e.x, e.y, ed.r * 3, '#FF5A4A', 0.6, 6); R.burst(e.x, e.y - ed.r, '#FF5A4A', 24, 200, 0.6); AU.horn();
           R.banner('⚠ ' + e.code + ' 탈출! — ' + (e.why === 'fail' ? '격리 실패' : '시간 초과') + ' · 더 사나워졌어요', '#FF7A6A', 2.6); break; }
         case 'doc': toast('📄 문서 「' + esc(e.title) + '」 손에 넣음 (도감 J)', 'doc', 3200); break;
-        case 'respawn': toast('🏕 ' + esc(W.wd.camps[e.camp].name) + '에서 다시 일어났어요', 'resp'); break;
+        case 'respawn': R.resetCam(); toast('🏕 ' + esc(W.wd.camps[e.camp].name) + '에서 다시 일어났어요', 'resp'); break;
         case 'bossWarn': R.banner('⚠ 30초 뒤 ' + C.mobs[e.type].name + '이(가) 나타나요!', '#FFE38A', 4); AU.horn(); break;
         case 'boss': R.banner(C.mobs[e.type].name + ' 등장!', '#FF9A8A', 3); R.ring(e.x, e.y, 160, '#E2483B', 0.6, 5); AU.horn();
           if (C.bossHint[e.type] && !ST.getHint('boss_' + e.type)) { ST.setHint('boss_' + e.type); G.lastHint = C.bossHint[e.type]; toast('💀 ' + C.bossHint[e.type], 'bhint', 6500); }   // v0.6 첫 만남 한 줄 힌트 (한 번만, buggi6_hints)
@@ -459,6 +461,7 @@
         case 'arenaEnd': setTimeout(function () { arenaResult(e); }, 600); break;
       }
     }
+    if (aoeN >= 2 && sndT.tail <= 0) { AU.tail(aoeN); sndT.tail = 0.12; G.lastTail = aoeN; }   // (v0.6.1) 범위 스킬 여러 마리 = 맞은 수만큼 살짝 높아지는 꼬리음 1개
     applyFreeze();
   }
   // ---------- 스킬 창 (v0.3): 4칸에 골라 끼우기 + 스킬마다 변형 고르기 (언제든 바꿈, 돈 안 듦) ----------
@@ -826,7 +829,7 @@
   window.addEventListener('resize', resize);
 
   // ---------- v0.4 긴장감: 가까이 쫓아오는 무리 수 → 낮은 긴장 음악, 처음 보는 정예·대장 → 어둠 속 빛나는 눈 + 낮은 울림 ----------
-  var crowdN = 0, sndT = { thud: 0, boom: 0, leg: 0, elite: 0, scr: 0, low: 0, d1: 0, d2: 0 }, chainN = 0, dreadT = 0, ultHinted = false;
+  var crowdN = 0, sndT = { tail: 0, thud: 0, boom: 0, leg: 0, elite: 0, scr: 0, low: 0, d1: 0, d2: 0 }, chainN = 0, dreadT = 0, ultHinted = false;
   function dread() {
     var p = W.p, n = 0, el = null; crowdN = 0;
     for (var i = 0; i < W.mobs.length; i++) {

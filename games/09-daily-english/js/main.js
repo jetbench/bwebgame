@@ -12,7 +12,7 @@
     listening: false, interim: '', result: null, msg: '', msgKind: '',
     micBlocked: ST.getMicBlocked(), selfChosen: false, listened: {}, speakingWord: -1, partnerTalk: false,
     calY: 0, calM: 0, rvTab: 'date', justStamped: '', recToken: 0,
-    live: {}, fullT: 0, drill: null, comboNow: 0, comboBroke: false, shareText: ''
+    live: {}, fullT: 0, drill: null, partialRun: {}, comboNow: 0, comboBroke: false, shareText: ''
   };
   var F = window.BuggiFeel || null;   // 공용 손맛 모듈 (콤보 반음). 없으면 반음 계산만 직접
   function comboSemi(n) { return F ? F.comboSemi(n, 2, 7) : n >= 2 ? Math.min(7, n - 1) : 0; }
@@ -182,7 +182,7 @@
       if (res.self) {
         resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score pass" style="font-size:28px">스스로 체크 ✓</div><div class="stars">' + starsHtml(1) + '</div>' + comboLine + '<div class="msg">잘했어요! 소리 내어 말한 게 제일 중요해요.</div></div></div>';
       } else {
-        var msg = res.partial ? '말이 끝나기 전에 멈췄어요 — 시도로 세지 않아요. 다시 눌러 끝까지 말해 봐요!' : res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어를 눌러 연습해 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 연습해요.' : '천천히 듣고 다시 해 봐요.';
+        var msg = res.partial ? '말이 끝나기 전에 멈췄어요 — 이번은 시도로 세지 않아요. 한 번 더 이러면 그때는 채점해요!' : res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어를 눌러 연습해 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 연습해요.' : '천천히 듣고 다시 해 봐요.';
         resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score ' + (res.pass ? 'pass' : 'fail') + '">' + res.score + '%</div>' +
           (res.partial ? '<div class="stars">중간까지 들은 말</div>' : '<div class="stars">' + starsHtml(res.stars) + '</div>') + comboLine + '<div class="msg">' + msg + '</div></div>' +
           '<div class="said">들린 말: “' + esc(res.said || '') + '”</div></div>';
@@ -350,8 +350,10 @@
       if (gotResult || tok !== S.recToken) return;
       gotResult = true; clearFull(); S.listening = false;
       var g = C.gradeBest(sent.en, alts);
-      // (v0.2.1) 멈춤 버튼·네트워크 오류·최종 없이 끝남 = 중간 글: 점수만 보여 주고 시도로 세지 않음 (첫 시도·콤보 그대로). 중간 글이 이미 100% 면 끝까지 말한 것 = 정식 채점
-      if (partial && g.score < 100) { onPartial(g); return; }
+      // (v0.2.1) 멈춤 버튼·네트워크 오류·최종 없이 끝남 = 중간 글: 점수만 보여 주고 시도로 세지 않음 (첫 시도·콤보 그대로).
+      // (v0.2.2) 단, 통과선을 넘은 중간 글 · 같은 문장에서 2번 이어진 중간 글은 정식 채점 (최종 결과가 안 오는 환경에서 영원히 못 넘어가던 문제)
+      if (partial && !C.partialCounts(g, S.partialRun[sent.id])) { S.partialRun[sent.id] = (S.partialRun[sent.id] | 0) + 1; onPartial(g); return; }
+      S.partialRun[sent.id] = 0;
       onGraded(g);
     }
     var ok = G.rec.start({

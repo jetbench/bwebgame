@@ -5,7 +5,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.6',
+    version: 'v0.6.1',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,
@@ -372,6 +372,7 @@
       parts: { n: 40, a: [0.25, 0.4], vy: [8, 15], vx: 2, sway: 4, r: [1.4, 2.6], col: ['#5A5A4E', '#5E7A4A', '#6E6048', '#5E7A4A', '#9AA6B8', '#6B5A4E', '#5C5046'] } },
     // v0.6 대장 첫 만남 한 줄 힌트 (수치는 그대로, 패턴 안내만)
     bossHint: { acornking: '군주가 「!!」 붉게 달아오르면 발밑에 붉은 원 — 1초 안에 원 밖으로! 졸개가 일어나면 먼저 흩어 놓아요' },
-    cam: { tau: 0.22, lead: 20, leadK: 0.2, leadTau: 0.3, pullR: 200, pull: 0.3, pullMax: 40, pullTau: 0.4, snapK: 0.6 }
+    cam: { tau: 0.22, lead: 20, leadK: 0.2, leadTau: 0.3, pullR: 200, pull: 0.3, pullMax: 40, pullTau: 0.4, snapK: 0.6, walkBack: 1 },
+    flashA: 0.22,   // (v0.6.1) 치명타·궁극기 1프레임 흰 번쩍임 세기
   };
 })(typeof window !== 'undefined' ? window : globalThis);

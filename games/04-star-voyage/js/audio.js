@@ -125,6 +125,14 @@
     sleep: play(function () { tone('sine', 880, 110, 1.6, 0.1); noise(1.2, 0.06, 2400, 0.7); tone('sine', 220, 220, 2.4, 0.08, 0.9); }),
     /** 도감 획득: 5음계 아르페지오 */
     dex: play(function () { [659.25, 739.99, 880, 1108.7, 1318.5].forEach(function (f, i) { tone('sine', f, f, 0.32, 0.09, i * 0.06); }); }),
+    /** (v0.3) 자원 떠오름: 늘면 880Hz 사인 60ms · 줄면 220Hz 삼각 90ms. 음량 = 자원 증가·감소 효과음(0.1)보다 −8dB (0.1 × 10^(−8/20) ≈ 0.04) */
+    tick: play(function (up) { if (up) tone('sine', 880, 880, 0.06, 0.04); else tone('triangle', 220, 220, 0.09, 0.04); }),
+    /** (v0.3) 위기 컷인: 110Hz 150ms 두 번 */
+    cut: play(function () { tone('sine', 110, 110, 0.15, 0.16); tone('sine', 110, 110, 0.15, 0.16, 0.22); }),
+    /** (v0.3) 발사 카운트다운 삑 (last = 「발사!」) */
+    count: play(function (last) { tone('sine', last ? 988 : 660, last ? 988 : 660, last ? 0.22 : 0.09, 0.08); if (last) noise(0.6, 0.05, 900, 0.7); }),
+    /** (v0.3) 스티커 붙임: 찰칵 + 톡 */
+    sticker: play(function () { noise(0.04, 0.09, 3800, 2); tone('triangle', 1046.5, 1568, 0.12, 0.07, 0.05); tone('sine', 523.25, 523.25, 0.18, 0.05, 0.05); }),
     /** 위험 경고 (자원 15 이하, 그 자원마다 한 번) */
     warn: play(function () { tone('square', 880, 880, 0.09, 0.05); tone('square', 660, 660, 0.12, 0.05, 0.13); })
   };

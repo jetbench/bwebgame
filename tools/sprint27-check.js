@@ -202,7 +202,7 @@ if (want('sub')) {
     check('look 흔들림 끔 존중 · 켬이어도 ≤2px', sh.off === 0 || sh.off === undefined || sh.off <= 0 ? sh.on <= 2 : false, JSON.stringify(sh));
     // 설정 「입자 켜기/끄기」: 일시정지 창 단추 → buggi6_parts
     var st = await pl.evaluate(function () { G.debug.open('pause'); var b = document.querySelector('[data-a=parts]'); var t0 = b && b.textContent; b.click(); var b2 = document.querySelector('[data-a=parts]'); var r = { t0: t0, t1: b2 && b2.textContent, state: G.state.parts, ls: localStorage.getItem('buggi6_parts') }; b2.click(); r.back = localStorage.getItem('buggi6_parts'); G.debug.close(); return r; });
-    check('look 설정(일시정지) 「입자 켜기 → 끄기」 저장 buggi6_parts', st.t0 === '입자 켜기' && st.t1 === '입자 끄기' && st.state === 'off' && st.ls === 'off' && st.back === 'on', JSON.stringify(st));
+    check('look 설정(일시정지) 「입자 켬 → 끔」(v0.6.1 상태 표시) 저장 buggi6_parts', st.t0 === '입자 켬' && st.t1 === '입자 끔' && st.state === 'off' && st.ls === 'off' && st.back === 'on', JSON.stringify(st));
     check('look 콘솔 에러 0', pl.errs.length === 0, pl.errs.join(' | '));
     await pl.ctx.close();
     // 움직임 줄이기 = 기본 끔

@@ -5,8 +5,8 @@
   'use strict';
   var SV = window.SV = window.SV || {};
 
-  SV.VERSION = 'v0.2';
-  SV.KEYS = { save: 'buggi4_save', prev: 'buggi4_prev', dex: 'buggi4_dex', crew: 'buggi4_crew', shake: 'buggi4_shake', mute: 'buggi4_mute', best: 'buggi4_best', seen: 'buggi4_seen' };
+  SV.VERSION = 'v0.3';
+  SV.KEYS = { save: 'buggi4_save', prev: 'buggi4_prev', dex: 'buggi4_dex', crew: 'buggi4_crew', shake: 'buggi4_shake', mute: 'buggi4_mute', best: 'buggi4_best', seen: 'buggi4_seen', stickers: 'buggi4_stickers' };
 
   /* 하루 자원 변화 (0~100 눈금). 봇으로 맞춘 값 — docs/star-voyage-bot-report.md */
   SV.RATES = {
@@ -22,6 +22,8 @@
   SV.WORK_PER_ORBIT = 3;
   /* 자원 경고 2단계 (v0.2): 30 이하 주의(노랑 #FFCF4D, 2초 호흡) · 15 이하 위험(빨강 #FF5A6E 2px, 살짝 맥동 + 「!」 + 경고음 1번) */
   SV.WARN = { caution: 30, danger: 15 };
+  /* (v0.3) 위기 컷인: 자원이 20 이하로 처음 떨어질 때 (항해당 자원별 1번) */
+  SV.CRISIS = 20;
 
   /* 도감 12칸. g = 지구 중력 배수, temp = 평균 온도(°C). mode = 탐험 방식 */
   SV.BODIES = {
@@ -156,6 +158,31 @@
     { id: 'neptune', name: '해왕성', bodies: ['neptune'], au: 30.1, legDays: 620, legAU: 10.9, steps: 4 },
     { id: 'pluto', name: '명왕성', bodies: ['pluto'], au: 39.5, legDays: 560, legAU: 9.4, steps: 4 },
     { id: 'helio', name: '태양권 끝', bodies: ['helio'], au: 120, legDays: 1500, legAU: 80.5, steps: 5 }
+  ];
+
+  /* 관측 순간 6종 (v0.3 「깨어서 보는 우주」): 깨어서 그 구간(to = 도착 정거장 번호, step = 몇 번째 칸)을 지날 때만 만나요. 동면으로 건너뛰면 놓쳐요.
+   * 자리 = 테스터 조건: 깨어 있어도 살아남는 구간(지구~세레스) 또는 동면에서 깨어 다시 출발한 첫 칸(세레스·목성 출발).
+   * 늘 동면하는 사람도 지구→달(동면 불가, 3일)의 혜성 1장은 만나요 — 첫 1분 안에 「관측 순간」을 배우게. 출처는 docs/star-voyage-facts.md
+   * 탭하면 항해 일지 스티커(buggi4_stickers, 영구). 자원 보상 없음 — 본 순간 그대로 획득 */
+  SV.OBS = [
+    { id: 'comet', to: 1, step: 1, icon: '☄️', name: '혜성 꼬리', where: '지구 → 달',
+      text: '창밖으로 꼬리가 두 갈래인 혜성이 지나가요! 하나는 휘어진 노란 먼지 꼬리, 하나는 곧은 파란 꼬리예요.',
+      fact: '혜성 꼬리는 늘 태양 반대쪽을 향해요. 먼지 꼬리는 햇빛이 미는 힘에 휘고, 파란 이온 꼬리는 태양풍에 곧게 밀려요.' },
+    { id: 'dust', to: 3, step: 1, icon: '🌪️', name: '화성 먼지 폭풍', where: '화성 출발 첫 칸',
+      text: '뒤돌아본 화성이 주황빛 먼지 구름에 덮여 가고 있어요. 행성 전체가 뿌옇게 보여요!',
+      fact: '화성 먼지 폭풍은 몇 주 만에 행성 전체를 덮기도 해요. 2018년 큰 먼지 폭풍이 햇빛을 가려 태양전지 탐사차 오퍼튜니티가 잠들었어요.' },
+    { id: 'belt', to: 3, step: 2, icon: '✨', name: '소행성대 반짝임', where: '화성 → 세레스',
+      text: '멀리서 작은 빛점들이 깜빡깜빡해요. 빙글빙글 도는 소행성이 햇빛을 반사해요.',
+      fact: '울퉁불퉁한 소행성은 돌면서 햇빛을 받는 면이 바뀌어 밝기가 오르내려요. 그 깜빡임(광도 곡선)으로 도는 빠르기와 모양을 알아내요. 실제 소행성대는 서로 아주 멀리 떨어져 있어요.' },
+    { id: 'ida', to: 3, step: 3, icon: '🥔', name: '달을 가진 소행성', where: '화성 → 세레스',
+      text: '감자 모양 소행성 옆에 아주 작은 돌멩이가 붙어 다녀요. 소행성의 달이에요!',
+      fact: '1993년 갈릴레오 탐사선이 소행성 이다(길이 약 60 km) 둘레를 도는 작은 달 닥틸(약 1.4 km)을 찍었어요. 처음 확인된 소행성의 위성이에요.' },
+    { id: 'aurora', to: 4, step: 1, icon: '🌌', name: '목성 오로라', where: '세레스 출발 첫 칸',
+      text: '망원경 속 목성의 극지방에 푸른빛 고리가 일렁여요. 지구보다 훨씬 큰 오로라예요!',
+      fact: '목성 오로라는 태양계에서 가장 강해요. 위성 이오의 화산에서 나온 알갱이가 목성의 강한 자기장을 따라 극으로 떨어지며 빛나요. 허블 망원경이 자외선으로 찍었어요.' },
+    { id: 'plume', to: 5, step: 1, icon: '⛲', name: '유로파 얼음 분수', where: '목성 출발 첫 칸',
+      text: '유로파 가장자리에서 하얀 물기둥이 우주로 솟구쳐요! 얼음 밑 바다의 물일지도 몰라요.',
+      fact: '허블 망원경은 2012·2016년에 유로파에서 수증기 기둥으로 보이는 것을 찍었고, 2019년 켁 망원경이 수증기를 확인했어요. 얼음 밑 바다를 알아낼 단서예요.' }
   ];
 
   /* 깨어서 갈 때 고르는 항로 칸 */
