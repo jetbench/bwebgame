@@ -113,6 +113,14 @@
       SV.art.ship(ctx, W * 0.52 + Math.sin(t * 0.7) * 10, H * 0.44 + Math.sin(t * 1.1) * 6, Math.min(1.3, W / 330), t, {});
       return;
     }
+    if (sc.kind === 'launch') {   // (v0.3) 발사 카운트다운: 큰 지구 위 우주선이 떨며 힘을 모음
+      SV.art.space(ctx, W, H, t, t * 3, 0);
+      SV.art.sun(ctx, W * 0.1, H * 0.16, 1);
+      SV.art.body(ctx, 'earth', W * 0.5, H * 1.08, Math.max(W, H) * 0.55, t);
+      var lk = Math.min(1, (performance.now() / 1000 - sc.t0) / 1.26);
+      SV.art.ship(ctx, cx + Math.sin(t * 40) * lk * 1.2, H * 0.44, Math.min(1.1, W / 360), t, { thrust: 0.2 + lk * 0.8, rot: -0.2 });
+      return;
+    }
     SV.art.space(ctx, W, H, t, (sc.kind === 'travel' || sc.kind === 'sleep') ? t * 30 : t * 3, far);
     if (sc.kind === 'orbit' || sc.kind === 'over' || sc.kind === 'end') {
       var st = SV.STOPS[S ? S.stop : 0];
@@ -134,7 +142,9 @@
       if (S && SV.Sim.has(S, 'muri')) SV.art.muri(ctx, W * 0.88, H * 0.52, 0.8, t);
     } else if (sc.kind === 'travel' || sc.kind === 'sleep') {
       var speed = sc.kind === 'sleep' ? 1800 : (sc.boost && t - sc.boost < 0.9 ? 1400 : 380);
-      SV.art.streaks(ctx, W, H, t, speed);
+      // (v0.3) 동면 점프: 별빛이 늘어났다가(가운데서 가장 길게) 줄어듦
+      var stretch = sc.kind === 'sleep' && sc.warp !== undefined ? 1 + 7 * Math.sin(Math.PI * Math.min(1, sc.warp)) : 1;
+      SV.art.streaks(ctx, W, H, t, speed * (stretch > 1 ? 1.6 : 1), stretch);
       var to = S && S.travel ? SV.STOPS[S.travel.to] : SV.STOPS[S ? S.stop : 1];
       if (to && to.bodies && S && S.travel) { // 목적지가 앞에 조금씩 커짐
         var pr = S.travel.prog;

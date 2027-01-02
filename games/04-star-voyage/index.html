@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<!-- 이 게임은 자체 어두운 우주 배경을 쓴다: 브라우저 강제 다크 모드가 색을 다시 칠하지 않도록 dark 를 선언. 버기는 png 를 캔버스에 그려 색이 바뀌지 않는다 -->
-<meta name="color-scheme" content="dark">
+<!-- 이 게임은 자체 어두운 우주 배경을 쓴다: 브라우저 강제 다크 모드가 색을 다시 칠하지 않도록 「only dark」 를 선언 (v0.3: 그냥 dark 로는 크롬 --force-dark-mode 가 SVG 외곽선·스티커 흰 테두리를 뒤집음 → only 로 막음). 버기는 png 를 캔버스에 그려 색이 바뀌지 않는다 -->
+<meta name="color-scheme" content="only dark">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#070b1f">
 <meta name="format-detection" content="telephone=no">
@@ -11,7 +11,7 @@
 <link rel="icon" href="../../assets/buggi.svg" type="image/svg+xml">
 <title>버기 별길 항해 · Buggi Star Voyage</title>
 <style>
-  :root { color-scheme: dark; --ink: #10151c; --glass: rgba(18, 26, 56, 0.62); --line: rgba(190, 210, 255, 0.22); --txt: #eef3ff; --sub: #a9b6d8; --mint: #3df0a8; --buggi: #00e07a; --warn: #ffcf4d; --bad: #ff7a8a; --good: #6dffb0;
+  :root { color-scheme: only dark; --ink: #10151c; --glass: rgba(18, 26, 56, 0.62); --line: rgba(190, 210, 255, 0.22); --txt: #eef3ff; --sub: #a9b6d8; --mint: #3df0a8; --buggi: #00e07a; --warn: #ffcf4d; --bad: #ff7a8a; --good: #6dffb0;
     --font: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070b1f; color: var(--txt); font-family: var(--font);
@@ -140,6 +140,53 @@
   .emsg { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 7; max-width: 92vw; padding: 7px 12px; border-radius: 12px; background: rgba(10,16,40,0.8); font-size: 13px; font-weight: 800; text-align: center; display: none; }
   .mhud { position: fixed; left: 8px; right: 8px; top: calc(max(6px, env(safe-area-inset-top)) + 104px); z-index: 7; padding: 10px 12px; text-align: center; font-weight: 800; font-size: 14px; display: none; }
   .mhud.on { display: block; }
+  /* ── v0.3 「깨어서 보는 우주」 ── */
+  /* 자원 떠오름: 칩 위 아이콘 14px + 「+3」(900 · 15px), 24px 위로 700ms ease-out, 마지막 250ms 사라짐 · 칩 scale 1→1.12→1 180ms */
+  #rfl { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  .rf { position: absolute; display: flex; align-items: center; gap: 2px; font: 900 15px var(--font); line-height: 1; white-space: nowrap; transform: translate(-50%, 0); text-shadow: 0 1px 0 #10151C, 0 0 3px #10151C;
+    animation: rfUp 700ms ease-out forwards, rfFade 250ms linear 450ms forwards; }
+  .rf .ri { margin: 0; vertical-align: 0; }
+  .rf.up { color: #6DFFB0; } .rf.dn { color: #FF7A8A; }
+  @keyframes rfUp { from { transform: translate(-50%, 0); } to { transform: translate(-50%, -24px); } }
+  @keyframes rfFade { to { opacity: 0; } }
+  .rc.pop, .rc.danger.pop, .rc.caution.pop { animation: chipPop 180ms ease-out; }
+  @keyframes chipPop { 50% { transform: scale(1.12); } }
+  /* 위기 컷인: 가장자리 #FF5A6E 비네트 18% + 위쪽 56px 띠 240ms 들어옴 · 1.2초 · 200ms 빠짐. 흔들림 없음 */
+  #vig { position: fixed; inset: 0; z-index: 11; pointer-events: none; opacity: 0; transition: opacity 200ms; background: radial-gradient(ellipse at center, rgba(255,90,110,0) 52%, rgba(255,90,110,0.18) 100%); }
+  #vig.on { opacity: 1; transition-duration: 240ms; }
+  #cut { position: fixed; left: 0; right: 0; top: 0; height: 56px; z-index: 12; pointer-events: none; display: none; align-items: center; padding: 0 12px 0 88px; padding-top: env(safe-area-inset-top);
+    background: linear-gradient(90deg, rgba(122,16,38,0.96), rgba(70,10,26,0.94)); border-bottom: 2px solid #FF5A6E; color: #fff; font: 900 16px var(--font); box-shadow: 0 6px 20px -8px rgba(0,0,0,0.7); }
+  #cut.in { display: flex; animation: cutIn 240ms cubic-bezier(.2,.9,.3,1) both; }
+  #cut.in.out { animation: cutOut 200ms ease-in both; }
+  #cut img { position: absolute; left: 8px; top: 4px; width: 72px; height: 72px; object-fit: cover; border-radius: 16px; box-shadow: 0 0 0 2px #FF5A6E, 0 6px 14px -6px rgba(0,0,0,0.7); }
+  #cut span { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @keyframes cutIn { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+  @keyframes cutOut { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+  /* 관측 순간·스티커: 96px 원형, 흰 테두리 4px, 외곽선 #10151C 2px, −8° 회전하며 320ms 붙음 */
+  canvas.scene.obs { height: 170px; cursor: pointer; }
+  .tag.obst { background: rgba(125,200,255,0.22); color: #cfeaff; }
+  .stk { width: 96px; height: 96px; flex: none; display: block; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #10151C, 0 6px 14px -4px rgba(0,0,0,0.6); background: #141a2e; transform: rotate(-8deg); }
+  .stk.stick { animation: stick 320ms cubic-bezier(.2,1.3,.4,1) both; }
+  @keyframes stick { from { transform: scale(1.5) rotate(14deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
+  .jr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; margin-top: 8px; }
+  .jr button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid var(--line); font-size: 11.5px; font-weight: 800; min-width: 0; }
+  .jr button b { font-size: 12px; margin-top: 4px; } .jr button small { font-size: 10px; color: var(--sub); font-weight: 700; }
+  .jr button.lock b { color: var(--sub); }
+  .stkl { margin: 10px 0 2px; font-size: 14.5px; }
+  .shp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .grid3 .btn { margin: 0; padding: 9px 7px; font-size: 13px; gap: 4px; }
+  .grid3 .btn .ic { width: 20px; font-size: 17px; }
+  .btn .ic .ri { width: 22px; height: 22px; margin: 0; vertical-align: middle; }
+  /* 동면 점프: 날짜 카운터 + 회색 「놓친 관측 −n」 */
+  .zrow { font-size: 15px; } .zrow b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .miss { color: #A9B6D8; font-weight: 800; font-size: 13px; margin-left: 6px; }
+  /* 발사 카운트다운 3-2-1 */
+  .cd { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .cd b { font: 900 96px/1 var(--font); color: #fff; text-shadow: 0 0 24px rgba(125,200,255,0.8), 0 3px 0 #10151C; animation: cdPop 400ms cubic-bezier(.2,1.3,.4,1); }
+  .cd b.go { font-size: 56px; color: #ffe14d; }
+  @keyframes cdPop { from { transform: scale(1.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .rf { animation: rfFade 250ms linear 450ms forwards; } .stk.stick, .cd b { animation: none; } }
   noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 </style>
 </head>
@@ -152,6 +199,9 @@
 <div class="emsg" id="emsg"></div>
 <div class="mhud glass" id="mhud"></div>
 <div id="toast"></div>
+<div id="rfl" aria-hidden="true"></div>
+<div id="vig" aria-hidden="true"></div>
+<div id="cut" role="status" aria-live="assertive"></div>
 <noscript>이 게임은 JavaScript가 필요합니다.</noscript>
 <!-- 일반 script, 전역 window.SV. 빌드/모듈/fetch 없음 (file:// 실행 가능). 순서 중요 -->
 <script src="js/data.js"></script>
@@ -162,6 +212,7 @@
 <script src="js/audio.js"></script>
 <script src="js/buggi.js"></script>
 <script src="js/art.js"></script>
+<script src="js/obs.js"></script>
 <script src="js/mini.js"></script>
 <script src="js/explore.js"></script>
 <script src="js/ui.js"></script>

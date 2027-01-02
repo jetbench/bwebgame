@@ -1,0 +1,245 @@
+{
+ "awake": {
+  "n": 1000,
+  "reach": [
+   "지구 100.0%",
+   "달 100.0%",
+   "화성 100.0%",
+   "세레스 100.0%",
+   "목성 0.2%",
+   "토성 0.0%",
+   "천왕성 0.0%",
+   "해왕성 0.0%",
+   "명왕성 0.0%",
+   "태양권 끝 0.0%"
+  ],
+  "saturn": 0,
+  "jupiter": 0.2,
+  "end": 0,
+  "avgEndDays": 0,
+  "causes": {
+   "food": 954,
+   "power": 46
+  },
+  "diedBefore": {
+   "목성": 998,
+   "토성": 2
+  },
+  "crew": {
+   "nutri": 74.9,
+   "muri": 0.1
+  },
+  "sleepsPerRun": 0,
+  "eventsPerRun": 4.9,
+  "stickersPerRun": 5,
+  "stickersMax": 6,
+  "stickers2plus": 100,
+  "missedPerRun": 0,
+  "stickerRate": {
+   "comet": 100,
+   "dust": 100,
+   "belt": 100,
+   "ida": 100,
+   "aurora": 100,
+   "plume": 0.1
+  }
+ },
+ "smart": {
+  "n": 1000,
+  "reach": [
+   "지구 100.0%",
+   "달 100.0%",
+   "화성 100.0%",
+   "세레스 100.0%",
+   "목성 100.0%",
+   "토성 100.0%",
+   "천왕성 99.9%",
+   "해왕성 99.9%",
+   "명왕성 99.9%",
+   "태양권 끝 97.5%"
+  ],
+  "saturn": 100,
+  "jupiter": 100,
+  "end": 97.5,
+  "avgEndDays": 4035,
+  "causes": {
+   "food": 6,
+   "power": 19
+  },
+  "diedBefore": {
+   "태양권 끝": 24,
+   "천왕성": 1
+  },
+  "crew": {
+   "nutri": 76.5,
+   "muri": 70.1
+  },
+  "sleepsPerRun": 6.97,
+  "eventsPerRun": 2.13,
+  "stickersPerRun": 1,
+  "stickersMax": 1,
+  "stickers2plus": 0,
+  "missedPerRun": 5,
+  "stickerRate": {
+   "comet": 100,
+   "dust": 0,
+   "belt": 0,
+   "ida": 0,
+   "aurora": 0,
+   "plume": 0
+  }
+ },
+ "avg": {
+  "n": 1000,
+  "reach": [
+   "지구 100.0%",
+   "달 100.0%",
+   "화성 100.0%",
+   "세레스 100.0%",
+   "목성 89.2%",
+   "토성 68.3%",
+   "천왕성 53.3%",
+   "해왕성 37.3%",
+   "명왕성 26.4%",
+   "태양권 끝 16.1%"
+  ],
+  "saturn": 68.3,
+  "jupiter": 89.2,
+  "end": 16.1,
+  "avgEndDays": 4036,
+  "causes": {
+   "food": 729,
+   "power": 104,
+   "hp": 6
+  },
+  "diedBefore": {
+   "천왕성": 150,
+   "태양권 끝": 103,
+   "토성": 209,
+   "해왕성": 160,
+   "목성": 108,
+   "명왕성": 109
+  },
+  "crew": {
+   "nutri": 74.3,
+   "muri": 50.5
+  },
+  "sleepsPerRun": 4.05,
+  "eventsPerRun": 3.02,
+  "stickersPerRun": 3.23,
+  "stickersMax": 6,
+  "stickers2plus": 87.2,
+  "missedPerRun": 2.65,
+  "stickerRate": {
+   "comet": 100,
+   "dust": 71.7,
+   "belt": 52.7,
+   "ida": 39.7,
+   "aurora": 31.2,
+   "plume": 27.8
+  }
+ },
+ "kid": {
+  "n": 1000,
+  "reach": [
+   "지구 100.0%",
+   "달 100.0%",
+   "화성 100.0%",
+   "세레스 100.0%",
+   "목성 90.8%",
+   "토성 54.5%",
+   "천왕성 27.3%",
+   "해왕성 12.7%",
+   "명왕성 5.8%",
+   "태양권 끝 2.2%"
+  ],
+  "saturn": 54.5,
+  "jupiter": 90.8,
+  "end": 2.2,
+  "avgEndDays": 4035,
+  "causes": {
+   "food": 926,
+   "power": 51,
+   "hp": 1
+  },
+  "diedBefore": {
+   "천왕성": 272,
+   "토성": 363,
+   "해왕성": 146,
+   "명왕성": 69,
+   "목성": 92,
+   "태양권 끝": 36
+  },
+  "crew": {
+   "nutri": 51.9,
+   "muri": 60.4
+  },
+  "sleepsPerRun": 3.61,
+  "eventsPerRun": 2.58,
+  "stickersPerRun": 2.53,
+  "stickersMax": 6,
+  "stickers2plus": 79.7,
+  "missedPerRun": 3.04,
+  "stickerRate": {
+   "comet": 89.4,
+   "dust": 42.7,
+   "belt": 20.8,
+   "ida": 10.9,
+   "aurora": 46.2,
+   "plume": 43
+  }
+ },
+ "mixed": {
+  "n": 1000,
+  "reach": [
+   "지구 100.0%",
+   "달 100.0%",
+   "화성 100.0%",
+   "세레스 100.0%",
+   "목성 100.0%",
+   "토성 100.0%",
+   "천왕성 99.8%",
+   "해왕성 99.8%",
+   "명왕성 97.2%",
+   "태양권 끝 73.4%"
+  ],
+  "saturn": 100,
+  "jupiter": 100,
+  "end": 73.4,
+  "avgEndDays": 4035,
+  "causes": {
+   "food": 58,
+   "power": 206,
+   "hp": 2
+  },
+  "diedBefore": {
+   "태양권 끝": 238,
+   "명왕성": 26,
+   "천왕성": 2
+  },
+  "crew": {
+   "nutri": 76.5,
+   "muri": 69.1
+  },
+  "sleepsPerRun": 6.69,
+  "eventsPerRun": 2.83,
+  "stickersPerRun": 2.2,
+  "stickersMax": 4,
+  "stickers2plus": 95.9,
+  "missedPerRun": 3.8,
+  "stickerRate": {
+   "comet": 100,
+   "dust": 95.9,
+   "belt": 18.6,
+   "ida": 1,
+   "aurora": 4.9,
+   "plume": 0
+  }
+ },
+ "survival": {
+  "cardsSeen": 46261,
+  "anyOptionSurvivesWorstCase": 99.91,
+  "whenAllResAtLeast15": 100,
+  "failsWhenHealthy": {}
+ }
+}

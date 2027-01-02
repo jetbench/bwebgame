@@ -674,7 +674,7 @@
       if (o.elite) kb *= 0.4;
       o.kx = (o.kx || 0) + kx / kl * kb * 12; o.ky = (o.ky || 0) + ky / kl * kb * 12;
     }
-    W.ev.push({ k: 'hit', id: o.id, x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big });
+    W.ev.push({ k: 'hit', id: o.id, x: o.x, y: o.y - MD(o.type).r, v: v, crit: crit, boss: o.boss, big: !!opt.big, aoe: opt.aoe ? 1 : 0 });
     if (opt.stun) o.stun = Math.max(o.stun, o.boss ? opt.stun * 0.4 : opt.stun);
     if (opt.slow) { o.slow = opt.slow; o.slowT = opt.slowDur; }
     if (!(o.subT > 0) && o.hp <= o.max * C.capture.at && canCap(W, o)) subdue(S, W, o);   // 정예·대장: 체력이 바닥나면 무력화 (격리 기회)
@@ -801,6 +801,7 @@
   function hitList(S, W, list, dmg, opt, sk, cx, cy) {
     var f = sk.f || {}, o2 = {}, k, heal = 0;
     for (k in opt) o2[k] = opt[k];
+    o2.aoe = 1;   // (v0.6.1) 스킬 범위 피해 표시 (맞은 수만큼 꼬리음)
     if (f.stun) { o2.stun = Math.max(o2.stun || 0, f.stun); o2.slow = 0; }
     else if (f.slow) { o2.slow = f.slow; o2.slowDur = 3; }
     if (cx != null) { o2.fx = cx; o2.fy = cy; }

@@ -33,6 +33,9 @@
       if (d[id] > was && SV.audio) SV.audio.dex();   // 도감 획득 소리
       return d;
     },
+    /** (v0.3) 항해 일지 스티커: 판이 끝나도 남는다 {obsId: 처음 본 게임 속 날(일째)} */
+    getStickers: function () { return getJSON(K.stickers, {}); },
+    addSticker: function (id, day) { var d = getJSON(K.stickers, {}), was = !!d[id]; if (!was) { d[id] = day || 1; set(K.stickers, JSON.stringify(d)); } return !was; },
     getCrew: function () { return getJSON(K.crew, {}); },
     addCrew: function (id) { var d = getJSON(K.crew, {}); d[id] = 1; set(K.crew, JSON.stringify(d)); },
     /** 흔들림: 저장값 없으면 prefers-reduced-motion → 끔, 아니면 켬 */

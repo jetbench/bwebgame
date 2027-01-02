@@ -46,10 +46,11 @@
     return 'rgb(' + r + ',' + gg + ',' + bb + ')';
   }
   /** 별이 뒤로 흐르는 선 (항해·동면) */
-  function streaks(ctx, w, h, t, speed) {
+  /** 별빛 줄. stretch = 길이 배수 (v0.3 동면 점프: 별빛이 늘어남) */
+  function streaks(ctx, w, h, t, speed, stretch) {
     ctx.strokeStyle = 'rgba(200,225,255,0.55)'; ctx.lineCap = 'round';
     for (var i = 0; i < 40; i++) {
-      var y = hash(i + 50) * h, sp = (0.4 + hash(i) * 0.6) * speed, len = 10 + sp * 0.12;
+      var y = hash(i + 50) * h, sp = (0.4 + hash(i) * 0.6) * speed, len = (10 + sp * 0.12) * (stretch || 1);
       var x = w - ((t * sp + hash(i + 9) * w * 3) % (w + len * 2)) + len;
       ctx.lineWidth = 1 + hash(i + 2); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
     }

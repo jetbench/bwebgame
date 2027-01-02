@@ -306,11 +306,11 @@ function seed(stamps, history) {
   await page.evaluate(function () { window.__recMode = 'interimNet'; });
   await page.click('[data-act="mic"]'); await page.waitForTimeout(400);
   var pn = await page.evaluate(function () { var h = G.debug.history(), d = G.debug.today(), it = (h[d] || []).filter(Boolean)[0] || null; return { tries: it ? it.tries | 0 : 0, partials: G.debug.partials | 0 }; });
-  ok(pn.tries === 0 && pn.partials === 2, '(v0.2.1) 네트워크 오류 + 중간 글 → 시도 0 그대로 ' + JSON.stringify(pn));
+  ok(pn.tries === 1 && pn.partials === 1, '(v0.2.2) 중간 글이 두 번 연속 → 두 번째는 채점(시도 1) ' + JSON.stringify(pn));
   await page.evaluate(function () { window.__recMode = 'ok'; });
   await say(page, s0);
   var pf = await page.evaluate(function () { var h = G.debug.history(), d = G.debug.today(), it = (h[d] || []).filter(Boolean)[0] || null; return { tries: it ? it.tries | 0 : 0, first: !!(it && it.first), passed: !!(it && it.passed) }; });
-  ok(pf.tries === 1 && pf.first && pf.passed, '(v0.2.1) 끝까지 말해 최종 결과 → 첫 시도 통과 그대로 (한 번에 통과 ✓) ' + JSON.stringify(pf));
+  ok(pf.tries === 2 && !pf.first && pf.passed, '(v0.2.2) 끝까지 말해 최종 결과 → 통과 (연속 중간 글이 시도로 셌으니 첫 시도 아님) ' + JSON.stringify(pf));
   ok(errs.length === 0, '(v0.2.1) 중간 글 시험 콘솔 에러 0');
   await ctx.close();
 

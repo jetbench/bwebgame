@@ -4,7 +4,11 @@
   var SV = window.SV, Sim = SV.Sim, ST = SV.store;
   var $ui = document.getElementById('ui'), $hud = document.getElementById('hud'), $toast = document.getElementById('toast');
   var S = null;            // 현재 판 상태
-  var lastRes = null;      // HUD 깜빡임용
+  var lastRes = null;      // HUD 깜빡임·자원 떠오름용 (null = 방금 불러옴 → 떠오름·컷인 없음)
+  var lastCap = null;
+  var $rfl = document.getElementById('rfl'), $cut = document.getElementById('cut'), $vig = document.getElementById('vig');
+  SV.fxLog = [];           // (v0.3) 떠오름·컷인 기록 (시험용, 최근 60개)
+  function logFx(o) { o.at = performance.now(); SV.fxLog.push(o); if (SV.fxLog.length > 60) SV.fxLog.shift(); }
   var busy = false;        // 사건·동면·스캔 중에는 도감/설정을 열지 않음 (사건 건너뛰기 방지)
   SV.scene = { kind: 'title', t0: 0 };
   // 선택 소리: 패널·HUD 의 버튼을 누를 때 (사용 가능한 버튼만)
@@ -48,23 +52,68 @@
     if (S.travel) { where = st.name + ' → ' + SV.STOPS[S.travel.to].name; sub = '항해 ' + S.day + '일째 · 태양에서 ' + Sim.curAU(S).toFixed(2) + ' AU'; }
     else { where = st.name + (S.phase === 'end' ? '' : ' 궤도'); sub = S.day + '일째 · 태양에서 ' + st.au.toFixed(2) + ' AU'; }
     var h = '<div class="hrow"><button class="glh icon" id="hHome" aria-label="게임랜드로"><img src="../../shared/home.svg" alt="" width="44" height="44"></button><div class="where">' + where + '<small>' + sub + '</small></div>' +
-      '<button class="ibtn" id="hDex" aria-label="도감">📖</button><button class="ibtn" id="hSet" aria-label="설정">⚙</button></div><div class="res">';
-    var up = 0, down = 0;
+      '<button class="ibtn" id="hDex" aria-label="도감">📖</button><button class="ibtn" id="hLog" aria-label="항해 일지">🔭</button><button class="ibtn" id="hSet" aria-label="설정">⚙</button></div><div class="res">';
+    var changed = [], fresh = !lastRes;
     SV.RES.forEach(function (r) {
-      var v = S.res[r.k], lv = warnLevel(v), bump = lastRes && Math.round(lastRes[r.k]) !== Math.round(v);
-      if (lastRes) { var dv = Math.round(v) - Math.round(lastRes[r.k]); if (dv > 0) up += dv; else down -= dv; }
+      var v = S.res[r.k], lv = warnLevel(v), dv = lastRes ? Math.round(v) - Math.round(lastRes[r.k]) : 0, bump = !!dv;
+      if (dv) changed.push({ k: r.k, d: dv });
       // 위험 경고음: 같은 자원은 15 이하로 처음 내려갈 때 한 번 (16 이상으로 올라가면 다시 준비)
       if (lv === 2 && !warned[r.k]) { warned[r.k] = true; if (lastRes && SV.audio) SV.audio.warn(); }
       else if (lv < 2) warned[r.k] = false;
-      h += '<div class="rc' + (lv === 2 ? ' danger' : lv === 1 ? ' caution' : '') + (bump ? ' bump' : '') + '" title="' + r.name + (lv === 2 ? ' 위험' : lv === 1 ? ' 주의' : '') + '"><i style="width:' + v + '%;background:' + r.col + '"></i><span>' + SV.icon(r.k, 14) + ' ' + r.name + '</span><b>' + Math.round(v) + (lv === 2 ? '<em class="ex">!</em>' : '') + '</b></div>';
+      h += '<div class="rc' + (lv === 2 ? ' danger' : lv === 1 ? ' caution' : '') + (bump ? ' pop' : '') + '" data-rk="' + r.k + '" title="' + r.name + (lv === 2 ? ' 위험' : lv === 1 ? ' 주의' : '') + '"><i style="width:' + v + '%;background:' + r.col + '"></i><span>' + SV.icon(r.k, 14) + ' ' + r.name + '</span><b>' + Math.round(v) + (lv === 2 ? '<em class="ex">!</em>' : '') + '</b></div>';
     });
-    h += '<div class="rc" title="동면 캡슐 정비도"><i style="width:' + S.capsule + '%;background:#9b8cff"></i><span>' + SV.icon('capsule', 14) + ' 캡슐</span><b>' + Math.round(S.capsule) + '</b></div></div>';
+    var dc = lastCap === null || fresh ? 0 : Math.round(S.capsule) - Math.round(lastCap);
+    if (dc) changed.push({ k: 'capsule', d: dc });
+    h += '<div class="rc' + (dc ? ' pop' : '') + '" data-rk="capsule" title="동면 캡슐 정비도"><i style="width:' + S.capsule + '%;background:#9b8cff"></i><span>' + SV.icon('capsule', 14) + ' 캡슐</span><b>' + Math.round(S.capsule) + '</b></div></div>';
     $hud.innerHTML = h;
-    if (SV.audio && lastRes) { if (up > down && up >= 1) SV.audio.gain(); else if (down > up && down >= 1) SV.audio.loss(); }
-    lastRes = JSON.parse(JSON.stringify(S.res));
+    if (changed.length) floats(changed);
+    lastRes = JSON.parse(JSON.stringify(S.res)); lastCap = S.capsule;
+    crisisCheck(fresh);
     document.getElementById('hHome').onclick = pressHub;
+    document.getElementById('hLog').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); journal(resume); };
     document.getElementById('hDex').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); dex(true); };
     document.getElementById('hSet').onclick = function () { if (busy) return toast('지금 일을 먼저 끝내요!'); settings(); };
+  }
+  /** (v0.3) 자원 떠오름: 바뀐 칩 위에 아이콘 14px + 「+3」/「−2」(굵기 900 · 15px), 24px 위로 700ms ease-out · 마지막 250ms 사라짐.
+   * 늘면 #6DFFB0 · 줄면 #FF7A8A · 여러 개는 120ms 간격 · 소리도 하나씩(늘면 880Hz 사인 60ms · 줄면 220Hz 삼각 90ms, 음소거 존중). 칩 scale 1→1.12→1 180ms 는 CSS .rc.pop */
+  function floats(list) {
+    list.slice(0, 8).forEach(function (c, i) {
+      var chip = $hud.querySelector('[data-rk="' + c.k + '"]'); if (!chip) return;
+      var b = chip.getBoundingClientRect(), vb = (chip.querySelector('b') || chip).getBoundingClientRect(); if (!b.width) return;
+      function go() {
+        var d = document.createElement('div');
+        d.className = 'rf ' + (c.d > 0 ? 'up' : 'dn');
+        d.innerHTML = SV.icon(c.k, 14) + '<span>' + (c.d > 0 ? '+' : '−') + Math.abs(c.d) + '</span>';
+        d.style.left = Math.round(Math.min(window.innerWidth - 26, (vb.left + vb.right) / 2)) + 'px'; d.style.top = Math.round(b.top - 12) + 'px';   // 칩의 숫자 위에서 시작
+        $rfl.appendChild(d);
+        setTimeout(function () { d.remove(); }, 760);
+        if (SV.audio) SV.audio.tick(c.d > 0);
+        logFx({ kind: 'float', k: c.k, d: c.d });
+      }
+      if (i === 0) go(); else setTimeout(go, i * 120);
+    });
+  }
+  /** (v0.3) 위기 컷인: 자원이 20 이하로 처음 떨어질 때(항해당 자원별 1번, S.flags.cut). 가장자리 #FF5A6E 비네트 18% + 위쪽 56px 띠
+   * (240ms 밀려 들어옴 → 1.2초 머묾 → 200ms 빠짐) + 표하슬핑 놀람 72px + 110Hz 150ms 두 번. 흔들림 없음. silent = 방금 불러온 상태(표시 없이 기록만) */
+  var cutQ = [], cutOn = false;
+  function crisisCheck(silent) {
+    if (!S || S.phase === 'over' || S.phase === 'end') return;
+    var ks = Sim.crisisNew(S);
+    if (!ks.length || silent) return;
+    ks.sort(function (a, b) { return S.res[a] - S.res[b]; }).forEach(function (k) { cutQ.push(k); });
+    if (!cutOn) nextCut();
+  }
+  function nextCut() {
+    var k = cutQ.shift();
+    if (!k || !S) { cutOn = false; return; }
+    cutOn = true;
+    var v = Math.max(0, Math.round(S.res[k]));
+    $cut.innerHTML = '<img src="assets/pyo/01-surprised.png" alt="" width="72" height="72"><span>' + SV.icon(k, 20) + '<b>' + SV.RES_NAME[k] + ' ' + v + '% — 지금 고르세요</b></span>';
+    $cut.className = 'in'; $vig.className = 'on';
+    if (SV.audio) SV.audio.cut();
+    logFx({ kind: 'cut', k: k, v: v });
+    setTimeout(function () { $cut.className = 'in out'; $vig.className = ''; }, 240 + 1200);
+    setTimeout(function () { $cut.className = ''; nextCut(); }, 240 + 1200 + 200);
   }
   function goHub() { location.href = '../../index.html'; }
   /** 회의 #14 「게임랜드」 버튼: scale 0.92 120ms 뒤 이동 (그림 shared/home.svg). 저장은 원래처럼 자동 저장 그대로 */
@@ -100,12 +149,13 @@
       // 이어하기 저장이 지워지고 이전 궤도 저장만 남았을 때 (v0.2.1)
       (pvOnly ? '<button class="btn pri" id="bPrevT" data-primary data-k="1"><span class="ic">↩</span><span class="bd">이전 궤도(' + SV.STOPS[pvOnly.stop].name + ')에서 다시<small>' + pvOnly.day + '일째 상태 · 사건은 새로 섞여요 · 다시하기 ' + Math.max(0, pvOnly.left - (pvOnly.live || pvOnly.died ? 1 : 0)) + '번 남음</small></span></button>' : '') +
       '<button class="btn ' + (save || pvOnly ? '' : 'pri') + '" id="bNew" ' + (save || pvOnly ? 'data-k="2"' : 'data-primary data-k="1"') + '><span class="ic">🚀</span><span class="bd">새 항해 시작<small>지구 → 태양권 끝 (약 120 AU)' + (best ? ' · 최고 기록 ' + SV.STOPS[best].name : '') + '</small></span></button>' +
-      '<div class="grid2" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
+      '<div class="grid3" style="margin-top:6px"><button class="btn" id="bDex"><span class="ic">📖</span><span class="bd">도감 ' + dexN + '/12</span></button><button class="btn" id="bLog"><span class="ic">🔭</span><span class="bd">일지 ' + Object.keys(ST.getStickers()).length + '/6</span></button><button class="btn" id="bSet"><span class="ic">⚙</span><span class="bd">설정</span></button></div>' +
       '</div><button class="glh tl" id="bHub" data-esc aria-label="게임랜드로"><img src="../../shared/home.svg" alt="" width="40" height="40">게임랜드</button>');
     on('#bCont', function () { loadSlot('save'); toast('🛰️ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
     on('#bPrevT', function () { loadSlot('prev'); toast('↩ ' + SV.STOPS[S.stop].name + ' 궤도에서 다시 출발해요'); });
     on('#bNew', function () { if (!save && !pvOnly) return newGame(); askBox('저장된 항해가 지워져요.<br>새로 시작할까요?', '새로 시작', '그만두기', newGame); });
     on('#bDex', function () { dex(false); });
+    on('#bLog', function () { journal(title); });
     on('#bSet', settings);
     on('#bHub', pressHub);
   }
@@ -130,23 +180,42 @@
   function loadSlot(slot) {
     var s = SV.Save.load(ST.raw, slot, (Math.random() * 4294967295) >>> 0);
     if (!s) return title();
-    S = s; SV.S = S; lastRes = null; warned = {};
+    S = s; SV.S = S; lastRes = null; lastCap = null; warned = {};
     orbit();
   }
   function newGame() {
-    S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null; warned = {};
+    S = Sim.newGame((Math.random() * 4294967295) >>> 0); SV.S = S; lastRes = null; lastCap = null; warned = {};
     SV.Save.clear(ST.raw);
     ST.addDex('earth', 1);
-    intro();
+    launch();
+  }
+  /** (v0.3) 첫 30초: 시작하자마자 3-2-1 발사(0.42초씩) → 지구 출발 → 그다음에 글 패널 */
+  function launch() {
+    busy = true;
+    SV.scene = { kind: 'launch', t0: now() };
+    hud(true);
+    el('<div class="cd" id="cd" aria-live="polite"><b>3</b></div>');
+    if (SV.audio) SV.audio.count(false);
+    var n = 3;
+    SV.every(0.42, function () {
+      n--;
+      var c = q('#cd');
+      if (n > 0) { if (c) c.innerHTML = '<b>' + n + '</b>'; if (SV.audio) SV.audio.count(false); return; }
+      if (n === 0) { if (c) c.innerHTML = '<b class="go">발사!</b>'; if (SV.audio) SV.audio.count(true); Sim.depart(S); SV.scene = { kind: 'travel', t0: now(), boost: now() }; return; }
+      intro(); return true;
+    });
   }
   function intro() {
-    SV.scene = { kind: 'orbit', t0: now() };
+    busy = false;
     hud(true);
     modal('<h2>🚀 혼자 떠나는 별길 항해</h2>' +
       '<p>버기는 작은 우주선을 타고 태양계 끝, <b>태양권 끝(헬리오포즈)</b>까지 날아가요.</p>' +
       '<p class="sub">· 산소·물·식량·전력·선체·체력·마음 중 하나라도 0이 되면 항해가 끝나요.<br>· 태양에서 멀어질수록 태양전지가 약해져요(거리²에 반비례).<br>· 먼 길은 <b>동면 캡슐</b>로 건너뛰어요. 조건: 전력 ' + SV.SLEEP.power + '↑, 식량 ' + SV.SLEEP.food + '↑, 캡슐 정비도 ' + SV.SLEEP.capsule + '↑<br>· 행성을 스캔해 도감을 모으고, 내려가 탐험해 봐요.</p>' +
-      '<button class="btn pri" data-primary data-k="1" id="mOk"><span class="ic">🌍</span><span class="bd">지구 궤도에서 출발 준비</span></button>');
-    on('#mOk', orbit);
+      '<p class="sub">· <b>깨어서</b> 가면 창밖의 <b>관측 순간</b>을 만나요. 탭하면 항해 일지 스티커! (동면하면 그 구간은 지나가요)</p>' +
+      '<button class="btn pri" data-primary data-k="1" id="mOk"><span class="ic">🌙</span><span class="bd">달까지 날아가기<small>약 3일 · 창밖을 잘 봐요!</small></span></button>' +
+      '<button class="btn" data-k="2" id="mScan"><span class="ic">🔭</span><span class="bd">떠나는 지구 스캔<small>도감 카드 + 퀴즈</small></span></button>');
+    on('#mOk', travel);
+    on('#mScan', function () { Sim.scan(S, 'earth'); card('earth', true, travel); });
   }
 
   function modal(inner, cls) {
@@ -175,7 +244,7 @@
       else if (a.kind === 'medkit') top.push('<button class="btn" data-a="medkit"><span class="ic">🩹</span><span class="bd">구급 상자 쓰기 (' + S.medkit + '개)<small>체력 +25 · 작업 시간 안 씀</small></span></button>');
       else if (a.kind === 'work') {
         var A = SV.ACTIONS[a.id];
-        work.push('<button class="btn" data-a="' + a.id + '"' + (a.ok ? '' : ' disabled') + '><span class="ic">' + A.icon + '</span><span class="bd">' + A.name + (a.used ? ' ✓' : '') + chips(a.fx) + '</span></button>');
+        work.push('<button class="btn" data-a="' + a.id + '"' + (a.ok ? '' : ' disabled') + '><span class="ic">' + (SV.icon('a_' + a.id, 22) || A.icon) + '</span><span class="bd">' + A.name + (a.used ? ' ✓' : '') + chips(a.fx) + '</span></button>');
       }
     });
     h += top.join('');
@@ -203,7 +272,7 @@
     var extra = '';
     if (id === 'msg') { var lm = Sim.lightMin(SV.STOPS[S.stop].au); extra = '<p class="sub">지구까지 전파가 가는 데 약 ' + (lm < 1 ? Math.round(lm * 60) + '초' : lm < 90 ? Math.round(lm) + '분' : (lm / 60).toFixed(1) + '시간') + ', 답장까지 그 2배 걸려요.</p>'; }
     if (id === 'solar') { var au = SV.STOPS[S.stop].au; extra = '<p class="sub">여기 햇빛 세기는 지구의 약 ' + (100 / (au * au)).toFixed(au > 3 ? 1 : 0) + '%예요 (1 ÷ ' + au.toFixed(2) + '²).</p>'; }
-    modal('<h2>' + A.icon + ' ' + A.name + '</h2>' + chips(d) + extra + '<div class="why">' + A.why + '</div><button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">좋아요</span></button>');
+    modal('<h2>' + (SV.icon('a_' + id, 22) || A.icon) + ' ' + A.name + '</h2>' + chips(d) + extra + '<div class="why">' + A.why + '</div><button class="btn pri" data-primary data-k="1" id="mOk" style="margin-top:12px"><span class="bd">좋아요</span></button>');
     hud(true);
     on('#mOk', orbit);
   }
@@ -284,7 +353,7 @@
       '<button class="btn pri" data-primary data-k="1" id="mGo" style="margin-top:10px"><span class="ic">🚀</span><span class="bd">출발! (작업 시간 −1)</span></button><button class="btn" data-k="2" data-esc id="mNo"><span class="bd">취소</span></button>');
     on('#mNo', orbit);
     on('#mGo', function () {
-      Sim.startExplore(S, body); hud(false);
+      Sim.startExplore(S, body); hud(true); hud(false);   // (v0.3) 착륙 비용도 떠오름으로 보여 주고 숨김
       el(''); SV.scene = { kind: 'explore', body: body };
       SV.ui.exploreHud(true);
       SV.explore.start(body, !!S.scanned.europa, function (n, met, why) {
@@ -358,11 +427,40 @@
     hud(true);
     SV.after(0.9, function () {
       if (S.phase === 'over') return over();
-      if (r.gain && Object.keys(r.gain).length) toast((r.node === 'salvage' ? '📦 보급 상자! ' : '✨ 쉬었어요 ') + chips(r.gain), 2600);
-      hud(true);
-      if (r.card) eventCard(r.card, false, nextAfterStep);
-      else nextAfterStep();
+      function cont() {
+        if (r.gain && Object.keys(r.gain).length) toast((r.node === 'salvage' ? '📦 보급 상자! ' : '✨ 쉬었어요 ') + chips(r.gain), 2600);
+        hud(true);
+        if (r.card) eventCard(r.card, false, nextAfterStep);
+        else nextAfterStep();
+      }
+      if (r.obs) obsMoment(r.obs, cont); else cont();
     });
+  }
+  /* ───────── 관측 순간 (v0.3) ───────── */
+  function obsById(id) { for (var i = 0; i < SV.OBS.length; i++) if (SV.OBS[i].id === id) return SV.OBS[i]; return null; }
+  /** 깨어서 지나간 칸의 관측 순간: 장면을 보여 주고 탭하면 스티커(96px 원형·흰 테두리 4px·외곽선 #10151C 2px, −8° 회전하며 320ms 붙음) */
+  function obsMoment(id, next) {
+    busy = true;
+    var O = obsById(id); if (!O) return next();
+    if (SV.audio) SV.audio.dex();
+    modal('<span class="tag obst">🔭 깨어 있어서 만난 관측 순간</span><h2 style="margin-top:6px">' + O.icon + ' ' + O.name + '</h2>' +
+      '<canvas class="scene obs" id="obsC" width="440" height="220" aria-label="' + O.name + ' 장면 (탭하면 스티커)"></canvas><p>' + O.text + '</p>' +
+      '<div id="obsR"><button class="btn pri" data-primary data-k="1" id="obsTap"><span class="ic">📸</span><span class="bd">찰칵! 항해 일지에 붙이기<small>장면이나 이 단추를 탭해요</small></span></button></div>', 'obsm');
+    liveCanvas('#obsC', function (c, w, h, t) { SV.obsArt.scene(c, id, w, h, t); });
+    var taken = false;
+    function take() {
+      if (taken) return; taken = true;
+      Sim.seeObs(S, id);
+      var isNew = ST.addSticker(id, S.day), n = Object.keys(ST.getStickers()).length;
+      if (SV.audio) SV.audio.sticker();
+      logFx({ kind: 'sticker', id: id, fresh: isNew });
+      q('#obsR').innerHTML = '<div class="row" style="gap:12px;margin-top:6px"><canvas class="stk stick" id="obsS" width="192" height="192" aria-hidden="true"></canvas><div><b>' + (isNew ? '스티커를 붙였어요!' : '또 만났어요! (이미 붙인 스티커)') + '</b><p class="sub" style="margin:2px 0">🔭 항해 일지 ' + n + '/6</p></div></div>' +
+        '<div class="why">' + O.fact + '</div><button class="btn pri" data-primary data-k="1" id="obsOk" style="margin-top:10px"><span class="bd">계속 항해</span></button>';
+      SV.obsArt.sticker(q('#obsS'), id, true);
+      on('#obsOk', next);
+    }
+    on('#obsTap', take);
+    var c = q('#obsC'); if (c) c.addEventListener('click', take);
   }
   function nextAfterStep() {
     if (S.phase === 'over') return over();
@@ -442,12 +540,19 @@
     if (SV.audio) SV.audio.sleep();
     SV.scene = { kind: 'sleep', t0: now(), days: r.days, day0: S.day - r.days };
     hud(true);
-    var to = SV.STOPS[S.travel ? S.travel.to : S.stop];
-    el('<div class="sheet glass" style="text-align:center"><h2>💤 동면 중…</h2><p><b id="zd">0</b>일 지남 / ' + r.days + '일</p><p class="sub">' + SV.STOPS[from].name + ' → ' + to.name + ' · 몸이 아주 천천히 에너지를 써요</p>' + chips(r.delta) + '</div>');
-    var t0 = SV.clock;
-    SV.every(0.05, function () {
-      var k = Math.min(1, (SV.clock - t0) / 2.4), n = document.getElementById('zd'); if (n) n.textContent = Math.round(r.days * k);
+    var to = SV.STOPS[S.travel ? S.travel.to : S.stop], day0 = S.day - r.days, missed = r.missed || [];
+    // (v0.3) 동면 점프 연출: 별빛 늘어남 + 날짜 카운터, 1.1초(≤1.2초), 탭·키로 넘어감. 지나친 관측이 있으면 카운터 옆에 회색 「놓친 관측 −n」
+    el('<div class="sheet glass" style="text-align:center" id="slp"><h2>💤 동면 점프</h2><p class="zrow"><b id="zd">' + day0 + '</b>일째' + (missed.length ? ' <span class="miss" id="zm">놓친 관측 −' + missed.length + '</span>' : '') + '</p><p class="sub">' + SV.STOPS[from].name + ' → ' + to.name + ' · ' + r.days + '일을 건너요 · 탭하면 넘어가요</p>' + chips(r.delta) + '</div>');
+    var t0 = SV.clock, JUMP = 1.1, skipped = false;
+    function skip(e) { if (e && e.type === 'keydown' && e.repeat) return; skipped = true; }
+    window.addEventListener('pointerdown', skip, true); window.addEventListener('keydown', skip, true);
+    logFx({ kind: 'sleep', days: r.days, missed: missed.length });
+    SV.every(0.03, function () {
+      var k = skipped ? 1 : Math.min(1, (SV.clock - t0) / JUMP), n = document.getElementById('zd'); if (n) n.textContent = Math.round(day0 + r.days * k);
+      SV.scene.warp = k;
       if (k >= 1) {
+        window.removeEventListener('pointerdown', skip, true); window.removeEventListener('keydown', skip, true);
+        logFx({ kind: 'sleepEnd', skipped: skipped, sec: SV.clock - t0, shown: n ? +n.textContent : null });
         if (S.phase === 'over') { over(); return true; }
         toast('⏰ 깨어났어요! ' + r.days + '일이 지났어요' + (Sim.has(S, 'muri') ? ' · 뮤리가 반겨 줘요 💗' : ''), 2600);
         var queue = r.wake.slice();
@@ -476,12 +581,13 @@
     function retryBtn(slot, m, k, pri) {
       return '<button class="btn' + (pri ? ' pri' : '') + '" data-k="' + k + '"' + (pri ? ' data-primary' : '') + ' id="bLoad' + slot + '" style="margin-top:8px"><span class="ic">' + (slot === 'save' ? '🛰️' : '↩') + '</span><span class="bd">' + (slot === 'save' ? '마지막' : '이전') + ' 궤도(' + SV.STOPS[m.stop].name + ')에서 다시<small>' + m.day + '일째 상태 · 사건은 새로 섞여요 · 다시하기 ' + m.left + '번 남음</small></span></button>';
     }
-    modal('<h2>' + E.title + '</h2><p>' + E.text + '</p><div class="why">' + E.why + '</div>' +
+    modal('<h2>' + E.title + '</h2><p>' + E.text + '</p><div class="why">' + E.why + '</div>' + stickerLine() +
       '<table class="data"><tr><td>도착한 곳</td><td>' + st.name + (S.travel ? ' 다음 길 (태양에서 ' + au.toFixed(2) + ' AU)' : '') + '</td></tr><tr><td>항해 일수</td><td>' + S.day + '일</td></tr><tr><td>도감</td><td>' + Object.keys(ST.getDex()).length + '/12</td></tr><tr><td>동료</td><td>' + (S.crew.length ? S.crew.map(function (c) { return SV.CREW[c].name; }).join(', ') : '없음') + '</td></tr></table>' +
       (gone && !save && !prev ? '<div class="why" style="margin-top:10px">같은 저장으로 ' + SV.Save.MAX_RETRY + '번 다시 했어요. 저장을 지웠어요 — 지구에서 새 항해로 다시 준비해요! (도감·동료는 그대로 남아요)</div>' : '') +
       (save ? retryBtn('save', save, 1, true) : '') + (prev ? retryBtn('prev', prev, save ? 4 : 1, !save) : '') +
       '<button class="btn' + (save || prev ? '' : ' pri') + '" data-k="2"' + (save || prev ? '' : ' data-primary') + ' id="bNew" style="margin-top:8px"><span class="ic">🚀</span><span class="bd">지구에서 새 항해</span></button>' +
-      '<button class="btn" data-k="3" data-esc id="bT"><span class="bd">처음 화면</span></button>');
+      shareBtn() + '<button class="btn" data-k="3" data-esc id="bT"><span class="bd">처음 화면</span></button>');
+    bindShare();
     on('#bLoadsave', function () { loadSlot('save'); });
     on('#bLoadprev', function () { loadSlot('prev'); });
     on('#bNew', newGame);
@@ -494,11 +600,58 @@
     ST.addDex('helio', 1); ST.setBest(SV.STOPS.length - 1); SV.Save.clear(ST.raw);
     hud(true);
     modal('<img class="pyo" src="assets/pyo/05-congrats.png" alt=""><h2>🌌 태양권 끝 도착!</h2><p>버기는 ' + S.day + '일(약 ' + (S.day / 365).toFixed(1) + '년) 동안 약 120 AU를 날아, 태양의 바람이 끝나는 곳에 닿았어요.</p>' +
-      '<div class="why">' + SV.BODIES.helio.fact + '</div>' +
+      '<div class="why">' + SV.BODIES.helio.fact + '</div>' + stickerLine() +
       '<table class="data"><tr><td>동면 횟수</td><td>' + S.stats.sleeps + '번</td></tr><tr><td>모은 표본</td><td>' + S.stats.samples + '개</td></tr><tr><td>도감</td><td>' + Object.keys(ST.getDex()).length + '/12</td></tr><tr><td>동료</td><td>' + (S.crew.length ? S.crew.map(function (c) { return SV.CREW[c].name; }).join(', ') : '혼자서!') + '</td></tr></table>' +
-      '<button class="btn pri" data-primary data-k="1" id="bDex" style="margin-top:12px"><span class="ic">📖</span><span class="bd">도감 보기</span></button><button class="btn" data-k="2" id="bNew"><span class="ic">🚀</span><span class="bd">새 항해</span></button>');
+      '<button class="btn pri" data-primary data-k="1" id="bDex" style="margin-top:12px"><span class="ic">📖</span><span class="bd">도감 보기</span></button><button class="btn" data-k="3" id="bLogE"><span class="ic">🔭</span><span class="bd">항해 일지</span></button>' + shareBtn() + '<button class="btn" data-k="2" id="bNew"><span class="ic">🚀</span><span class="bd">새 항해</span></button>');
+    bindShare();
+    on('#bLogE', function () { journal(ending); });
     on('#bDex', function () { dex(false, ending); });
     on('#bNew', newGame);
+  }
+
+  /* ───────── (v0.3) 결과: 스티커 한 줄 + 자랑 글 (이모지 텍스트) ───────── */
+  var SHARE_URL = 'https://jetbench.github.io/bwebgame/games/04-star-voyage/';
+  function stickerLine() {
+    var n = Object.keys(ST.getStickers()).length, run = Sim.obsCount(S);
+    return '<p class="stkl"><b>🔭 스티커 ' + n + '/6</b>' + (run ? ' <span class="sub">· 이번 항해 ' + run + '장 만남</span>' : ' <span class="sub">· 깨어서 가면 관측 순간을 만나요</span>') + '</p>';
+  }
+  function shareText() {
+    var all = ST.getStickers(), n = Object.keys(all).length;
+    var cells = SV.OBS.map(function (o) { return all[o.id] ? o.icon : '⬛'; }).join('');
+    var head = S.phase === 'end' ? '🌌 태양권 끝 도착! ' + S.day + '일' : '🚀 ' + SV.STOPS[S.stop].name + '까지 ' + S.day + '일';
+    return '버기 별길 항해 ' + head + '\n🔭 스티커 ' + n + '/6 ' + cells + '\n' + SHARE_URL;
+  }
+  function shareBtn() { return '<button class="btn" id="bShare"><span class="ic">📋</span><span class="bd">자랑 글 복사<small class="shp">' + shareText().split('\n').slice(0, 2).join(' · ') + '</small></span></button>'; }
+  function bindShare() {
+    on('#bShare', function () {
+      var t = shareText(); SV.lastShare = t;
+      function done(ok) { toast(ok ? '📋 복사했어요 — 붙여 넣어 자랑해요!' : '복사가 막혀 있어요. 글을 길게 눌러 복사해요'); }
+      function old() { try { var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); var ok = document.execCommand('copy'); a.remove(); done(ok); } catch (e) { done(false); } }
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { done(true); }, old); else old(); } catch (e) { old(); }
+    });
+  }
+
+  /* ───────── (v0.3) 항해 일지: 관측 스티커 6칸 (미획득 = 실루엣) ───────── */
+  function journal(back) {
+    var st = ST.getStickers(), n = Object.keys(st).length;
+    back = back || title;
+    var h = '<div class="row"><h2>🔭 항해 일지 ' + n + '/6</h2><span class="sp"></span><button class="ibtn" data-esc id="jx" aria-label="닫기">✕</button></div>' +
+      '<p class="sub">깨어서 항해할 때만 만나는 관측 순간을 탭하면 스티커가 붙어요. 동면으로 건너뛰면 그 구간의 순간은 지나가요.</p><div class="jr">';
+    SV.OBS.forEach(function (o) {
+      var got = !!st[o.id];
+      h += '<button data-j="' + o.id + '" class="' + (got ? 'got' : 'lock') + '" aria-label="' + (got ? o.name : '아직 못 본 관측 순간') + '"><canvas class="stk" width="192" height="192"></canvas><b>' + (got ? o.name : '???') + '</b><small>' + o.where + '</small></button>';
+    });
+    h += '</div><div id="jd" class="why" style="display:none"></div>';
+    modal(h);
+    $ui.querySelectorAll('.jr button').forEach(function (b) {
+      var id = b.getAttribute('data-j'), O = obsById(id), got = !!st[id];
+      SV.obsArt.sticker(b.querySelector('canvas'), id, got);
+      b.addEventListener('click', function () {
+        var d = q('#jd'); d.style.display = 'block';
+        d.innerHTML = got ? '<b>' + O.icon + ' ' + O.name + '</b> (' + st[id] + '일째에 처음 봄) — ' + O.fact : '<b>어디서?</b> ' + O.where + ' — 깨어서 지나가면 만나요.';
+      });
+    });
+    on('#jx', back);
   }
 
   /* ───────── 도감 ───────── */
@@ -552,5 +705,11 @@
   SV.ui = { title: title, exploreHud: exploreHud, exploreHudTick: exploreHudTick, toast: toast, hud: hud, orbit: orbit, resume: resume };
   // 테스트 훅: file://·localhost·127.0.0.1 에서만 (docs/CONVENTIONS.md)
   var h = location.hostname;
-  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') SV.ui.eventCard = function (id) { eventCard(id, false, nextAfterStep); };
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') {
+    SV.ui.eventCard = function (id) { eventCard(id, false, nextAfterStep); };
+    // (v0.3) 시험 훅: 관측 순간 바로 띄우기 · 자원 바꾸고 HUD 갱신 · 항해 일지 열기
+    SV.ui.obs = function (id) { obsMoment(id, function () { if (S.phase === 'travel') travel(); else orbit(); }); };
+    SV.ui.setRes = function (k, v) { if (k === 'capsule') S.capsule = v; else S.res[k] = v; hud(true); };
+    SV.ui.journal = function () { journal(resume); };
+  }
 })();

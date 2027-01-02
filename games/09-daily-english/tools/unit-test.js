@@ -189,5 +189,16 @@ eq(C.shareCells([it(1, 1), it(0, 0)]), '🟩⬜⬜', '아직 안 한 줄 ⬜');
 ok(/🏅/.test(C.shareText(3, [it(1, 1), it(1, 1), it(1, 1)], 'x', true)), '금색 도장 날 🏅');
 ok(SC.every(function (sc) { return sc.l.every(function (l) { return C.shareText(1, [], sc.t).indexOf(l[2]) < 0; }); }), '공유 글에 문장 원문 없음');
 
+/* ---- (v0.2.2) 중간 글 정식 채점 규칙: 최종 결과 없이 끝나거나 network 오류만 나는 환경에서도 통과할 수 있게 ---- */
+var ref0 = 'Can I get a small latte, please?';
+var gLow = C.grade(ref0, 'can I get'), gPass = C.grade(ref0, 'can I get a small latte');
+ok(!gLow.pass && gPass.pass, '준비: 짧은 중간 글 ' + gLow.score + '점(통과 아님) · 긴 중간 글 ' + gPass.score + '점(통과)');
+eq(C.partialCounts(gLow, 0), false, '첫 중간 글 · 통과선 아래 → 점수만 (시도 아님)');
+eq(C.partialCounts(gLow, 1), true, '중간 글이 2번 이어지면 → 정식 채점');
+eq(C.partialCounts(gPass, 0), true, '통과선을 넘은 중간 글 → 첫 번째라도 정식 채점');
+eq(C.partialCounts(C.grade(ref0, ref0), 0), true, '100% 중간 글 → 정식 채점 (v0.2.1 그대로)');
+// 늘 중간 글만 오는 환경을 흉내: 같은 문장을 낮은 점수로 계속 말해도 2번째에 시도가 된다
+(function () { var run = 0, graded = 0; for (var i = 0; i < 4; i++) { if (C.partialCounts(gLow, run)) { graded++; run = 0; } else run++; } eq(graded, 2, '늘 중간 글만 오는 환경: 4번 말하면 2번 정식 채점 (영원히 partial 아님)'); })();
+
 console.log('\n' + (n - fails) + '/' + n + ' 통과' + (fails ? ' · 실패 ' + fails : ''));
 process.exit(fails ? 1 : 0);

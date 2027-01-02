@@ -20,7 +20,7 @@
       res: { o2: 100, water: 100, food: 100, power: 100, hull: 100, hp: 100, mind: 100 },
       capsule: 100, medkit: 1, day: 0, crew: [], scanned: {}, quiz: {}, explored: {},
       work: 0, done: {}, travel: null, cause: null, lastCards: [], flags: {},
-      stats: { events: 0, sleeps: 0, awakeDays: 0, sleepDays: 0, samples: 0 }
+      stats: { events: 0, sleeps: 0, awakeDays: 0, sleepDays: 0, samples: 0, obs: 0 }, obs: {}
     };
     return s;
   }
@@ -233,13 +233,39 @@
     var a1 = curAU(s);
     var delta = passDays(s, days, false, a0, a1), gain = null;
     if (s.phase === 'over') return { delta: delta, node: node, days: days };
+    var ob = obsAt(s, t.to, t.step);   // (v0.3) 깨어서 지나간 칸의 관측 순간 (난수를 쓰지 않음 → 사건 흐름 그대로)
     if (node === 'salvage') {
       var r = rnd(s), fx = r < 0.2 ? { medkit: 1, food: 4 } : r < 0.5 ? { food: 10 } : r < 0.75 ? { water: 10 } : { o2: 8, power: 6 };
       gain = applyFx(s, fx);
     } else if (node === 'calm') gain = applyFx(s, { mind: 8, hp: 4 });
     var card = rnd(s) < N.ev ? drawCard(s, SV.CARDS, t.to) : null;
     if (card) s.stats.events++;
-    return { delta: delta, node: node, days: days, card: card, gain: gain };
+    return { delta: delta, node: node, days: days, card: card, gain: gain, obs: ob };
+  }
+  /* ───────── 관측 순간 (v0.3) ───────── */
+  function obsList(s) { if (!s.obs) s.obs = {}; return s.obs; }   // 옛 저장(v0.2)에는 obs 가 없음
+  /** 이 구간(to)의 step 번째 칸에서 만나는, 이번 판에 아직 안 본 관측 순간 id */
+  function obsAt(s, to, step) {
+    var seen = obsList(s);
+    for (var i = 0; i < SV.OBS.length; i++) { var o = SV.OBS[i]; if (o.to === to && o.step === step && !seen[o.id]) return o.id; }
+    return null;
+  }
+  /** 동면으로 건너뛸 칸들(step 초과)에 있던, 아직 안 본 관측 순간 id 목록 */
+  function obsAhead(s, to, afterStep) {
+    var seen = obsList(s);
+    return SV.OBS.filter(function (o) { return o.to === to && o.step > afterStep && !seen[o.id]; }).map(function (o) { return o.id; });
+  }
+  /** 관측 순간을 봄(탭) → 이번 판 기록. 자원은 그대로 (실패 보상 아님). 처음이면 true */
+  function seeObs(s, id) {
+    var seen = obsList(s); if (seen[id]) return false;
+    seen[id] = s.day || 1; s.stats.obs = (s.stats.obs | 0) + 1; return true;
+  }
+  function obsCount(s) { return Object.keys(obsList(s)).length; }
+  /** (v0.3) 위기 컷인: 자원이 20% 이하로 「처음」 떨어지면 그 자원 k 목록 (항해당 자원별 1번, s.flags.cut 에 기록) */
+  function crisisNew(s) {
+    var c = s.flags.cut || (s.flags.cut = {}), out = [];
+    KEYS.forEach(function (k) { if (s.res[k] <= SV.CRISIS && s.res[k] > 0 && !c[k]) { c[k] = 1; out.push(k); } });
+    return out;
   }
   function drawCard(s, list, to) {
     var pool = list.filter(function (c) { return (c.min === undefined || (to >= c.min && to <= c.max)) && s.lastCards.indexOf(c.id) < 0; });
@@ -289,6 +315,7 @@
     var days = Math.max(1, Math.round(st.legDays * (1 - t.prog)));
     var a0 = curAU(s);
     s.capsule = clamp(s.capsule - (has(s, 'nutri') ? SV.SLEEP.wearRobot : SV.SLEEP.wear), 0, 100);
+    var missed = obsAhead(s, t.to, t.step);   // (v0.3) 자는 동안 지나친 관측 순간
     t.prog = 1; t.step = t.steps;
     var delta = passDays(s, days, true, a0, st.au);
     s.stats.sleeps++;
@@ -299,7 +326,7 @@
       var n = days > 400 ? 2 : 1;
       for (var i = 0; i < n; i++) wake.push(drawCard(s, SV.SLEEP_CARDS));
     }
-    return { delta: delta, days: days, wake: wake };
+    return { delta: delta, days: days, wake: wake, missed: missed };
   }
   function arrive(s) {
     s.stop = s.travel.to; s.travel = null;
@@ -318,6 +345,6 @@
     rescue: rescue, scan: scan, answerQuiz: answerQuiz, landCost: landCost, startExplore: startExplore, finishExplore: finishExplore,
     sleepCheck: sleepCheck, canSleep: canSleep, forecast: forecast, depart: depart, chooseNode: chooseNode, stepDays: stepDays,
     findCard: findCard, optEnabled: optEnabled, resolve: resolve, worstFx: worstFx, afterStep: afterStep, sleep: sleep,
-    nextStop: nextStop, has: has, lightMin: lightMin, distanceKm: distanceKm, checkDeath: checkDeath
+    nextStop: nextStop, has: has, obsAt: obsAt, obsAhead: obsAhead, seeObs: seeObs, obsCount: obsCount, crisisNew: crisisNew, lightMin: lightMin, distanceKm: distanceKm, checkDeath: checkDeath
   };
 })();
