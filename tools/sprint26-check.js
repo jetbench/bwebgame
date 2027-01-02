@@ -168,7 +168,13 @@ var MOCK = function (opt) {
     await p.click('[data-act="mic"]');   // 멈춤
     var stopOk = await waitFor(p, function () { return !!document.querySelector('.result'); }, null, 1500);
     var st1 = await p.evaluate(function () { return { score: parseInt((document.querySelector('.score') || {}).textContent, 10), tries: G.debug.history()['2027-01-20'][1].tries, said: (document.querySelector('.said') || {}).textContent, face: (document.querySelector('.result .face') || {}).getAttribute && document.querySelector('.result .face').getAttribute('data-face'), broke: !!document.querySelector('.combo.off'), band: document.querySelectorAll('.band .segs i.on').length, bad: document.querySelectorAll('.w.bad').length, badCss: (function () { var b = document.querySelector('.w.bad'); if (!b) return null; var cs = getComputedStyle(b); return cs.backgroundColor + ' ' + cs.color + ' ' + getComputedStyle(b, '::after').content; })() }; });
-    check('g9 멈춤 버튼 · 중간 글만 있음 → 그 글로 채점 (시도 1 기록)', stopOk && st1.tries === 1 && st1.score > 0 && st1.score < 80 && st1.said.indexOf(half) >= 0, JSON.stringify({ score: st1.score, tries: st1.tries }));
+    check('g9 (v0.2.1) 멈춤 버튼 · 중간 글만 있음 → 그 글로 점수만 보여 줌 · 시도로 안 셈 (tries 0 · 콤보 안 끊김)', stopOk && st1.tries === 0 && st1.score > 0 && st1.score < 80 && st1.said.indexOf(half) >= 0 && !st1.broke, JSON.stringify({ score: st1.score, tries: st1.tries, broke: st1.broke }));
+    // 끝까지 말했는데 절반만 맞음(최종 결과) = 진짜 실패 시도
+    await p.click('[data-act="mic"]'); await waitFor(p, function () { return !!window.__rec && !window.__rec.ended; }, null, 1000);
+    await p.evaluate(function (t) { window.__emit(t, true); }, half);
+    await waitFor(p, function () { return !!document.querySelector('.result') && !/시도로 세지/.test(document.querySelector('.result').textContent); }, null, 1500);
+    st1 = await p.evaluate(function () { return { score: parseInt((document.querySelector('.score') || {}).textContent, 10), tries: G.debug.history()['2027-01-20'][1].tries, said: (document.querySelector('.said') || {}).textContent, face: (document.querySelector('.result .face') || {}).getAttribute && document.querySelector('.result .face').getAttribute('data-face'), broke: !!document.querySelector('.combo.off'), band: document.querySelectorAll('.band .segs i.on').length, bad: document.querySelectorAll('.w.bad').length, badCss: (function () { var b = document.querySelector('.w.bad'); if (!b) return null; var cs = getComputedStyle(b); return cs.backgroundColor + ' ' + cs.color + ' ' + getComputedStyle(b, '::after').content; })() }; });
+    check('g9 최종 결과 실패 → 시도 1 기록', st1.tries === 1, JSON.stringify({ score: st1.score, tries: st1.tries }));
     check('g9 ★ 실패 반응: ' + st1.score + '% → ' + (st1.score >= 50 ? '03-cheer' : '02-huh') + ' · 콤보 숫자만 끊김 · 띠(1칸) 그대로', st1.face === (st1.score >= 50 ? 'cheer' : 'huh') && st1.broke && st1.band === 1, JSON.stringify({ face: st1.face, broke: st1.broke, band: st1.band }));
     check('g9 틀린 단어 #FFE1DF 바탕 · #F0443C 글자 · ✗ 아이콘', st1.bad > 0 && /^rgb\(255, 225, 223\) rgb\(240, 68, 60\) .*✗/.test(st1.badCss), st1.badCss);
     check('g9 실패음 = 부드러운 sine 2음 하강 (square 버저 없음)', /'sine', 440/.test(src) && /'sine', 349/.test(src) && !/square/.test(src));
@@ -290,7 +296,7 @@ var MOCK = function (opt) {
     // 어제 빠짐(오늘 아직) → 지켜줌으로 살아 있음
     await d.p.ctx.close();
     var e = await board('2027-01-14T10:00', ['2027-01-11', '2027-01-12'], 'w5');
-    check('g9w 어제(수) 빠지고 오늘(목) 아직 → 지켜줌으로 🔥2 유지 (오늘 안 하면 내일 끊김)', e.cur === 2 && e.guarded.join() === '2027-01-13' && e.cells === 'stamp,stamp,guard,today,future,future,future', e.cells);
+    check('g9w (v0.2.1) 어제(수) 빠지고 오늘(목) 아직 → 🔥2 살아 있음 · 지켜줌은 아직 안 씀(확정된 빈 날에만) · 칸은 빠짐 그대로', e.cur === 2 && e.guarded.join() === '' && e.cells === 'stamp,stamp,miss,today,future,future,future' && /오늘 하면 🛡️ 지켜줌/.test(e.txt), e.cells);
     var sw = await e.p.evaluate(function () { var s = document.querySelector('.card .share .stx'); return { sw: s.scrollWidth, cw: s.clientWidth, t: s.textContent, of: document.documentElement.scrollWidth > innerWidth + 1 }; });
     check('g9w 출석부 공유 글 375px 안 잘림 (🔥2일 ⬜⬜⬜)', sw.sw <= sw.cw && !sw.of && /버기 매일 영어 🔥2일 ⬜⬜⬜ — /.test(sw.t), JSON.stringify(sw));
     await shot(e.p, 'g9w-share-375');
@@ -317,10 +323,10 @@ var MOCK = function (opt) {
     await waitFor(p8, function () { var r = G.debug.result(); return !!r && r.kind !== 'daily'; }, null, 240000);
     var r8c = await p8.evaluate(function () { var r = G.debug.result(); return { nb: r.newBest, gs: r.ghostSaved, laps: r.lapsN, keys: Object.keys(localStorage).filter(function (k) { return /ghost/.test(k); }) }; });
     check('g8 일반 판(서울 타임어택)은 그대로 새 기록·고스트 저장', r8c.nb === true && r8c.gs === true && r8c.keys.indexOf('buggi8_ghost_seoul_ta_' + r8c.laps) >= 0, JSON.stringify(r8c));
-    // 데일리 도시 표 불변: 8번 config.js 는 버전 줄만 바뀜 (daily.js 안 고침)
+    // 데일리 도시 표 불변: 8번 config.js 는 버전 줄만 바뀜 (daily.js 안 고침) · (#27) v0.4.2 가 origin/main 에 들어간 뒤엔 차이 0줄도 통과
     var cp = require('child_process'), dd = cp.spawnSync('git', ['diff', '--unified=0', 'origin/main', '--', 'games/08-city-drift/js/config.js', 'games/08-city-drift/js/daily.js'], { cwd: ROOT, encoding: 'utf8' }).stdout || '';
     var ch = dd.split('\n').filter(function (l) { return /^[+-][^+-]/.test(l); });
-    check('g8 오늘·과거 데일리 도시 표 불변 (config.js 버전 줄만 · daily.js 그대로)', ch.length === 2 && ch.every(function (l) { return /version: 'v0\.4\.[12]'/.test(l); }), ch.join(' / '));
+    check('g8 오늘·과거 데일리 도시 표 불변 (config.js 버전 줄만 · daily.js 그대로)', (ch.length === 0 || ch.length === 2) && ch.every(function (l) { return /version: 'v0\.4\.[12]'/.test(l); }), ch.join(' / '));
     check('g8 콘솔 에러 0', p8.errs.length === 0, p8.errs.join(' | '));
     await p8.ctx.close();
   }

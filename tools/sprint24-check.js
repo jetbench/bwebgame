@@ -273,14 +273,15 @@ var OPEN = { buggi8_best: { seoul: { race: 3 }, tokyo: { race: 3 }, newyork: { r
     await p6.evaluate(function () { G.debug.start('knight'); G.debug.region(0); G.debug.W().p.hp = 1e6; });
     await p6.waitForTimeout(400);
     var r6 = await p6.evaluate(function () { return new Promise(function (ok) {
-      var W = G.debug.W(), K = G.core, S = G.debug.S(), p = W.p, FX = G.render.fx; G.debug.hitStop(true); W.capOn = false;   // 정예 무력화(격리) 끔 → 진짜 처치
+      var W = G.debug.W(), K = G.core, S = G.debug.S(), p = W.p, FX = G.render.fx; G.debug.hitStop(true); S.scrolls.cap = 0;   // (#27) 봉인 장치 0장 → core 가 매 걸음 W.capOn = false (W.capOn 만 끄면 다음 걸음에 cap 3장으로 되돌아가 정예가 무력화됨 → 처치 0)
       W.mobs.length = 0;
-      var t0 = performance.now(), k0 = S.stats.kills, heldFrames = 0, heldMove = 0, lastX = p.x, down = false;
+      var spawnN = 0, t0 = performance.now(), k0 = S.stats.kills, heldFrames = 0, heldMove = 0, lastX = p.x, down = false;
       function key(t) { window.dispatchEvent(new KeyboardEvent(t, { code: 'ArrowRight', key: 'ArrowRight' })); }
       (function f() {
         var now = performance.now(); W.p.hp = 1e6;
         // 기사 자동 공격으로 진짜 처치 (hitMob 을 직접 부르면 그 사건은 다음 걸음에서 지워짐)
-        if (W.mobs.length < 2) { var m = K.makeElite(W, 'puff', p.x + 26, p.y, [], 0); m.hp = m.max = 3; m.aggro = true; m.st = 'chase'; }
+        // (#27) 가까이(200px) 살아 있는 몹이 없을 때만 새로: 정예·일반을 번갈아 (처치 멈춤 차등 50/25ms)
+        if (!W.mobs.some(function (o) { return o.hp > 0 && Math.abs(o.x - p.x) + Math.abs(o.y - p.y) < 200; })) { var el = (spawnN++ % 2) === 0, m = el ? K.makeElite(W, 'puff', p.x + 26, p.y, [], 0) : K.spawnMob(W, 'puff', p.x + 26, p.y, null); m.hp = m.max = 3; m.aggro = true; m.st = 'chase'; }
         var held = FX.corpses.some(function (c) { return c.hold && now < c.hold; });
         if (held) { heldFrames++; heldMove += Math.abs(p.x - lastX); }
         // 처치 멈춤 중에만 → 키를 눌러 입력이 먹히는지
@@ -291,6 +292,7 @@ var OPEN = { buggi8_best: { seoul: { race: 3 }, tokyo: { race: 3 }, newyork: { r
       })();
     }); });
     check('g6 처치 히트스톱 있음 · ≤50ms (처치 ' + r6.killed + ' · 멈춤 ' + r6.hs.kill + '번 · 최대 ' + r6.hs.killMaxMs + 'ms)', r6.hs.kill >= 3 && r6.hs.killMaxMs > 0 && r6.hs.killMaxMs <= 50, JSON.stringify(r6));
+    check('g6 (#27) 처치 멈춤 차등: 정예 ' + r6.hs.killMaxBig + 'ms(≤50, >25) · 일반 ' + r6.hs.killMaxNorm + 'ms(≤25)', r6.hs.killBig >= 1 && r6.hs.killN >= 1 && r6.hs.killMaxBig <= 50 && r6.hs.killMaxBig > 25 && r6.hs.killMaxNorm > 0 && r6.hs.killMaxNorm <= 25, JSON.stringify(r6.hs));
     check('g6 처치 히트스톱 중에도 입력 그대로 (멈춘 ' + r6.heldFrames + '프레임 동안 → 키로 ' + r6.moved + 'px 이동)', r6.heldFrames > 0 && r6.moved > 0);
     check('g6 콘솔 에러 0', p6.errs.length === 0, p6.errs.join(' | '));
     await p6.ctx.close();

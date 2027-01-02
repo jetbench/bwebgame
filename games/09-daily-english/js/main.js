@@ -182,9 +182,9 @@
       if (res.self) {
         resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score pass" style="font-size:28px">스스로 체크 ✓</div><div class="stars">' + starsHtml(1) + '</div>' + comboLine + '<div class="msg">잘했어요! 소리 내어 말한 게 제일 중요해요.</div></div></div>';
       } else {
-        var msg = res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어를 눌러 연습해 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 연습해요.' : '천천히 듣고 다시 해 봐요.';
+        var msg = res.partial ? '말이 끝나기 전에 멈췄어요 — 시도로 세지 않아요. 다시 눌러 끝까지 말해 봐요!' : res.score >= 100 ? '완벽해요! 원어민 같아요!' : res.pass ? '통과! 빨간 단어를 눌러 연습해 볼까요?' : res.score >= 50 ? '조금만 더! 빨간 단어를 눌러 연습해요.' : '천천히 듣고 다시 해 봐요.';
         resHtml = '<div class="result pop">' + faceImg + '<div class="rtop"><div class="score ' + (res.pass ? 'pass' : 'fail') + '">' + res.score + '%</div>' +
-          '<div class="stars">' + starsHtml(res.stars) + '</div>' + comboLine + '<div class="msg">' + msg + '</div></div>' +
+          (res.partial ? '<div class="stars">중간까지 들은 말</div>' : '<div class="stars">' + starsHtml(res.stars) + '</div>') + comboLine + '<div class="msg">' + msg + '</div></div>' +
           '<div class="said">들린 말: “' + esc(res.said || '') + '”</div></div>';
       }
     }
@@ -340,16 +340,19 @@
   }
   function startMic() {
     if (S.listening) { G.rec.stop(); return; }
-    G.sfx.unlock(); G.tts.stop(); hiWord(-1); S.partnerTalk = false;
+    G.sfx.unlock(); G.tts.stop(); hiWord(-1); S.partnerTalk = false; loadFaces();
     var tok = ++S.recToken, gotResult = false, sent = curSentence();
     clearFull(); S.drill = null;
     S.listening = true; S.interim = ''; S.msg = ''; S.msgKind = ''; S.result = null; S.live = {};
     render();   // (v0.2) 시작음 없음: 말하는 동안엔 불빛만
     if (G.debug) G.debug.micStarts = (G.debug.micStarts | 0) + 1;
-    function finish(alts) {   // 한 번만 채점 (최종 · 100% 조기 종료 · 멈춤 때 중간 글)
+    function finish(alts, partial) {   // 한 번만 채점 (최종 · 100% 조기 종료 · 멈춤/오류 때 중간 글)
       if (gotResult || tok !== S.recToken) return;
       gotResult = true; clearFull(); S.listening = false;
-      onGraded(C.gradeBest(sent.en, alts));
+      var g = C.gradeBest(sent.en, alts);
+      // (v0.2.1) 멈춤 버튼·네트워크 오류·최종 없이 끝남 = 중간 글: 점수만 보여 주고 시도로 세지 않음 (첫 시도·콤보 그대로). 중간 글이 이미 100% 면 끝까지 말한 것 = 정식 채점
+      if (partial && g.score < 100) { onPartial(g); return; }
+      onGraded(g);
     }
     var ok = G.rec.start({
       onInterim: function (t) {
@@ -364,7 +367,7 @@
       onError: function (code) {
         if (tok !== S.recToken || gotResult) return;
         clearFull();
-        if (S.interim && code !== 'not-allowed' && code !== 'service-not-allowed' && code !== 'audio-capture') { finish([S.interim]); return; }   // 중간 글이 있으면 그걸로 채점
+        if (S.interim && code !== 'not-allowed' && code !== 'service-not-allowed' && code !== 'audio-capture') { finish([S.interim], true); return; }   // 중간 글이 있으면 그걸로 점수만 (시도 아님)
         S.listening = false;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           S.micBlocked = true; ST.setMicBlocked(true); S.msg = '마이크 권한이 막혀 있어요. 스스로 체크로 바꿨어요 (설정에서 허용하면 채점돼요).'; S.msgKind = 'err';
@@ -377,13 +380,22 @@
       onEnd: function (got, last) {
         if (tok !== S.recToken || gotResult) return;
         var lt = last || S.interim;
-        if (S.listening && lt) { finish([lt]); return; }   // (v0.2) 멈춤 버튼 · 최종 없이 끝남 → 중간 글로 채점 (시도가 사라지지 않게)
+        if (S.listening && lt) { finish([lt], true); return; }   // (v0.2.1) 멈춤 버튼 · 최종 없이 끝남 → 중간 글로 점수만 (시도로 세지 않음)
         if (S.listening) { S.listening = false; if (!gotResult && !S.msg) { S.msg = '소리가 안 들렸어요. 다시 눌러 말해 봐요!'; S.msgKind = 'warn'; } render(); }
       }
     });
     if (!ok && S.listening) { S.listening = false; render(); }
   }
 
+  /** (v0.2.1) 중간 글 점수: 기록(tries·best·wrong·passed)·콤보·소리 모두 그대로 두고 화면에만 */
+  function onPartial(g) {
+    var res = {}; for (var k in g) res[k] = g[k];
+    res.partial = true; res.pass = false; res.stars = 0;
+    S.result = res; S.msg = ''; S.msgKind = ''; S.drill = null; S.comboNow = 0; S.comboBroke = false;
+    render();
+    if (G.debug) { G.debug.resultAt = performance.now(); G.debug.partials = (G.debug.partials | 0) + 1; }
+    showResult(document.querySelector('.result'));
+  }
   function onGraded(res) {
     var h = ST.history(), it = curItem(h);
     if (!it) return;
@@ -438,7 +450,7 @@
   /** 채점 결과가 화면 밖이면 보이게 (다음 버튼까지) */
   function showResult(el) {
     if (!el) return;
-    var nb = $('[data-act="next"]') || $('[data-act="nextopen"]') || $('[data-act="back"]') || el, r = el.getBoundingClientRect(), rb = nb.getBoundingClientRect();
+    var nb = $('[data-act="next"]') || $('[data-act="nextopen"]') || $('button.big[data-act="back"]') || el, r = el.getBoundingClientRect(), rb = nb.getBoundingClientRect();   // (v0.2.1) 복습: 위쪽 뒤로 버튼이 아니라 「목록으로」
     var dy = rb.bottom > innerHeight ? Math.min(r.top - 70, rb.bottom - innerHeight + 16) : r.top < 60 ? r.top - 70 : 0;
     if (dy) { try { window.scrollBy(0, dy); } catch (e) { /* 무시 */ } }
   }
@@ -548,7 +560,7 @@
       '<div class="stat"><b>' + inf.total + '</b><span>총 출석일</span></div></div></div>' +
       '<div class="card"><h3>이번 주 도장판 <small class="wsub">월~일 · 5칸이면 주간 배지</small></h3>' + weekStrip(wb, false) +
       '<div class="mini" style="margin-top:8px">🛡️ 버기가 지켜줌: 한 주에 한 번, 하루 빠져도 🔥연속이 이어져요 (자동)' +
-      (wb.guardUsed ? '<br><b style="color:#3C4047">이번 주 지켜줌 사용 · ' + esc(fmtDate(wb.guardUsed, true)) + '</b>' : '<br>이번 주 지켜줌 남음 1') +
+      (wb.guardUsed ? '<br><b style="color:#3C4047">이번 주 지켜줌 사용 · ' + esc(fmtDate(wb.guardUsed, true)) + '</b>' : wb.pending ? '<br><b style="color:#3C4047">어제 빠졌어요 — 오늘 하면 🛡️ 지켜줌으로 연속이 이어져요</b>' : '<br>이번 주 지켜줌 남음 1') +
       ' · 받은 주간 배지 ' + C.weekBadges(stamps) + '개</div>' + shareHtml() + '</div>' +
       '<div class="card"><div class="cal-h"><button class="icon" data-act="pm" aria-label="이전 달">‹</button><b>' + S.calY + '년 ' + S.calM + '월</b>' +
       '<button class="icon" data-act="nm" aria-label="다음 달"' + (isNow ? ' disabled' : '') + '>›</button></div>' +
@@ -705,7 +717,15 @@
   setInterval(checkDay, 20000);
 
   /* ---------- 시작 ---------- */
-  ['02-huh', '03-cheer', '04-good', '05-congrats'].forEach(function (f) { try { var im = new Image(); im.src = 'assets/' + f + '.png'; } catch (e) { /* 무시 */ } });   // 결과 때 바로 보이게 미리 읽음
+  // (v0.2.1) 표하슬핑 반응 그림 4장: 첫 화면에서 바로 받지 않고, 첫 채점 직전(마이크 켤 때)이나 브라우저가 한가할 때 읽음
+  var facesLoaded = false;
+  function loadFaces() {
+    if (facesLoaded) return; facesLoaded = true;
+    ['02-huh', '03-cheer', '04-good', '05-congrats'].forEach(function (f) { try { var im = new Image(); im.src = 'assets/' + f + '.png'; } catch (e) { /* 무시 */ } });
+    if (G.debug) G.debug.facesAt = performance.now();
+  }
+  G.loadFaces = loadFaces;
+  try { if (window.requestIdleCallback) requestIdleCallback(loadFaces, { timeout: 8000 }); else setTimeout(loadFaces, 4000); } catch (e) { setTimeout(loadFaces, 4000); }
   ensureToday();
   render();
   if (location.hash === '#daily') openToday(null);

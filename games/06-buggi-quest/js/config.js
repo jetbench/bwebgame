@@ -5,14 +5,14 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.5.2',
+    version: 'v0.6',
     hubUrl: '../../index.html',
     shareUrl: 'https://jetbench.github.io/bwebgame/games/06-buggi-quest/',
     W: 360, H: 640,
     step: 1 / 30,                  // 규칙 한 걸음 (초). 화면은 60fps 로 그리고 규칙은 고정 걸음으로 (봇과 같은 결과)
 
     keys: {
-      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', dark: 'buggi6_dark', daily: 'buggi6_daily', saveBak2: 'buggi6_save_bak2', tab: 'buggi6_tab'
+      save: 'buggi6_save', saveBak: 'buggi6_save_bak', mute: 'buggi6_mute', shake: 'buggi6_shake', onboard: 'buggi6_onboard', dark: 'buggi6_dark', daily: 'buggi6_daily', saveBak2: 'buggi6_save_bak2', tab: 'buggi6_tab', parts: 'buggi6_parts', hints: 'buggi6_hints'
     },
 
     // 레벨
@@ -365,6 +365,13 @@
     // 직업 캐릭터 모션 길이(초, 그림만): 기본 공격·스킬 시전·맞음 (js/heroes.js)
     heroAnim: { knight: { atk: 0.34, cast: 0.45, hurt: 0.32 }, mage: { atk: 0.42, cast: 0.6, hurt: 0.36 }, fairy: { atk: 0.3, cast: 0.45, hurt: 0.42 } },
     buggiHeight: 54,
-    shakeMax: 2
+    shakeMax: 2,
+    // v0.6 카메라: tau = 감쇠 반응(초) · lead = 앞서 보기 최대(px) · 전투 끌림 pullR 반경 안 몹 무리 중심 쪽 pull 비율, 상한 pullMax, 끌림 감쇠 pullTau · snapK = 이만큼(화면 배) 멀리 순간이동하면 바로 옮김
+    // v0.6 지역 색감·입자 (들판 · 숲 · 사막 · 동굴 · 얼음 · 화산 · 마을). fade = 지역이 바뀔 때 바닥 틴트·안개 색 보간(초)
+    look: { fade: 1.5, corpse: { push: 0.1, norm: 24, elite: 14, boss: 6 }, killStop: { norm: 25, big: 50 }, killSemi: { max: 7, gap: 1.5 }, pulse: { t: 0.15, squeeze: 0.16, flick: 0.22, flickA: 0.6 }, fog: ['#6E7064', '#4E6458', '#8A7A62', '#4A4E66', '#7C8898', '#6A4E44', '#7A6A58'],
+      parts: { n: 40, a: [0.25, 0.4], vy: [8, 15], vx: 2, sway: 4, r: [1.4, 2.6], col: ['#5A5A4E', '#5E7A4A', '#6E6048', '#5E7A4A', '#9AA6B8', '#6B5A4E', '#5C5046'] } },
+    // v0.6 대장 첫 만남 한 줄 힌트 (수치는 그대로, 패턴 안내만)
+    bossHint: { acornking: '군주가 「!!」 붉게 달아오르면 발밑에 붉은 원 — 1초 안에 원 밖으로! 졸개가 일어나면 먼저 흩어 놓아요' },
+    cam: { tau: 0.22, lead: 20, leadK: 0.2, leadTau: 0.3, pullR: 200, pull: 0.3, pullMax: 40, pullTau: 0.4, snapK: 0.6 }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

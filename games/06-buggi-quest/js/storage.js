@@ -40,6 +40,17 @@
       return 'on';
     },
     setShake: function (v) { return rawSet(K.shake, v === 'on' ? 'on' : 'off'); },
+    /** v0.6 지역 입자: 'on' | 'off'. 저장값이 없으면 prefers-reduced-motion 이면 off, 아니면 on */
+    getParts: function () {
+      var v = rawGet(K.parts);
+      if (v === 'off' || v === 'on') return v;
+      try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off'; } catch (e) { /* 무시 */ }
+      return 'on';
+    },
+    setParts: function (v) { return rawSet(K.parts, v === 'off' ? 'off' : 'on'); },
+    /** v0.6 한 번만 보여 주는 힌트 (대장 첫 만남 등): {id: 1} */
+    getHint: function (id) { try { return !!(JSON.parse(rawGet(K.hints) || '{}') || {})[id]; } catch (e) { return false; } },
+    setHint: function (id) { var o = {}; try { o = JSON.parse(rawGet(K.hints) || '{}') || {}; } catch (e) { o = {}; } o[id] = 1; return rawSet(K.hints, JSON.stringify(o)); },
     /** v0.5 어둠: 'on'(보통) | 'weak'(약하게) | 'off'(끄기). 저장값이 없으면 보통 */
     getDark: function () { var v = rawGet(K.dark); return v === 'weak' || v === 'off' ? v : 'on'; },
     setDark: function (v) { return rawSet(K.dark, v === 'weak' || v === 'off' ? v : 'on'); },

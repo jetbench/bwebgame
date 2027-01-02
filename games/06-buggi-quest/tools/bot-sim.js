@@ -7,7 +7,7 @@
  * 잰 것: 직업별 Lv 도달 시간(분), 지역 첫 도착 시간(분), 보스 등장·처치, 쓰러짐, 강화 단계. 강화 기대값 표(마르코프 계산)도 같이 낸다. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
-var ROOT = path.join(__dirname, '..', 'js');
+var ROOT = process.env.BOT_JS || path.join(__dirname, '..', 'js');   // (#27) BOT_JS = 다른 버전 js 폴더로 비교
 var ctx = { Math: Math, console: console, Buffer: Buffer };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -25,7 +25,7 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'core.js'), 'utf8'), ctx, { file
 var K = G.core, WD = K.worldData(), TS = C.world.tile;
 var N = parseInt(argv[0], 10) || 3;
 function opt(k, d) { var i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; }
-var HTRACE = argv.indexOf('--htrace') >= 0, TRACE2 = argv.indexOf('--trace2') >= 0, TRACE = argv.indexOf('--trace') >= 0, MIN = +opt('--min', 100), JSON_OUT = opt('--json', null), DT = C.step, ONLY = opt('--only', null);
+var CLICK = argv.indexOf('--click') >= 0, HTRACE = argv.indexOf('--htrace') >= 0, TRACE2 = argv.indexOf('--trace2') >= 0, TRACE = argv.indexOf('--trace') >= 0, MIN = +opt('--min', 100), JSON_OUT = opt('--json', null), DT = C.step, ONLY = opt('--only', null);
 
 function mkRng(seed) { var s = seed | 0; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -70,6 +70,16 @@ function targetRegion(S) { var m = 0; for (var i = 0; i < C.regions.length; i++)
 
 // v0.3 8단계 격리: 무력화된 이상체가 가까우면 다가가 봉인 장치 (붙잡는 동안 가만히). 장치가 없으면 그냥 쓰러뜨림
 function botInput(S, W, r, B) {
+  var inp = botInput1(S, W, r, B);
+  // (#27) --click: 사람처럼 정예를 「눌러 둠」(focus). 눌러 둔 정예가 죽을 때까지 유지 → 무력화된 뒤에도 focus 가 남음 (v0.5.2 까지는 이걸 계속 때림)
+  if (CLICK) {
+    var p = W.p, f = B.focus && K.mobById(W, B.focus);
+    if (!f || f.hp <= 0) { B.focus = 0; var fe = null, fd = 260; W.mobs.forEach(function (o) { if (o.elite && o.hp > 0 && !(o.subT > 0)) { var d = K.dist(o.x, o.y, p.x, p.y); if (d < fd) { fd = d; fe = o; } } }); if (fe) B.focus = fe.id; }
+    if (B.focus) inp.focus = B.focus;
+  }
+  return inp;
+}
+function botInput1(S, W, r, B) {
   var p = W.p, CP = C.capture;
   if (p.cap) return { mx: 0, my: 0, skill: -1, pot: null, capM: 1 };
   if (p.dead <= 0 && S.scrolls.cap > 0 && !B.noCap) {
@@ -164,6 +174,8 @@ function runChar(cls, seed, minOv) {
     if (!B.shopping && W.boss.state !== 'alive' && (S.pots.hp < 3 || B.shopT > 360) && W.p.dead <= 0) { B.shopping = true; B.campI = K.nearestCamp(W.p.x, W.p.y).i; }
     K.step(S, W, DT, botInput(S, W, r, B));
     t += DT;
+    // (#27) 무력화(봉인 가능) 정예를 때린 시간: 이번 걸음에 내 공격이 무력화 중인 몹에 맞았으면 DT 만큼
+    if (W.capOn) for (var he = 0; he < W.ev.length; he++) { var hv = W.ev[he]; if (hv.k === 'hit' && hv.id) { var hm = K.mobById(W, hv.id); if (hm && hm.subT > 0) { out.subHitT = (out.subHitT || 0) + DT; break; } } }
     if (B.atCamp) { town(S, r); B.atCamp = false; B.shopping = false; B.shopT = 0; }
     var kStep = 0, hkStep = 0;
     for (var e = 0; e < W.ev.length; e++) {
@@ -445,12 +457,12 @@ classes.forEach(function (cls) {
     bossSeen: seen, bossKills: kill, bossRate: seen ? +(kill / seen).toFixed(2) : null, byType: byType,
     enhW: med(runs.map(function (x) { return x.final.w; })), enhA: med(runs.map(function (x) { return x.final.a; })), shopWalkMin: med(runs.map(function (x) { return +(x.walkSec / 60).toFixed(1); })),
     kpm: med(runs.map(function (x) { return x.kpm; })), maxMulti: Math.max.apply(null, runs.map(function (x) { return x.maxMulti || 0; })), elites: med(runs.map(function (x) { return x.elites || 0; })),
-    subdue: med(runs.map(function (x) { return x.subdue || 0; })), contain: med(runs.map(function (x) { return x.contain || 0; })), capFail: med(runs.map(function (x) { return x.capFail || 0; })), subTimeout: med(runs.map(function (x) { return x.subTimeout || 0; })), codex: med(runs.map(function (x) { return x.codex; })), docs: med(runs.map(function (x) { return x.docs; })),
+    subHitT: +runs.reduce(function (a2, x) { return a2 + (x.subHitT || 0); }, 0).toFixed(1), subdue: med(runs.map(function (x) { return x.subdue || 0; })), contain: med(runs.map(function (x) { return x.contain || 0; })), capFail: med(runs.map(function (x) { return x.capFail || 0; })), subTimeout: med(runs.map(function (x) { return x.subTimeout || 0; })), codex: med(runs.map(function (x) { return x.codex; })), docs: med(runs.map(function (x) { return x.docs; })),
     lootPm: med(runs.map(function (x) { return x.lootPm; })), bagFillMin: med(runs.map(function (x) { return x.bagFillMin; }))
   };
   all[cls] = { summary: sum, runs: runs };
   console.log(C.classes[cls].name.padEnd(4), 'Lv5', sum.lv5, '· Lv10', sum.lv10, '· Lv15', sum.lv15, '· Lv20', sum.lv20, '· Lv25', sum.lv25, '분 · ' + MIN + '분 뒤 Lv', sum.finalLv, '· 쓰러짐', sum.deaths,
-    '\n     지역 첫 도착(분)', JSON.stringify(reg), '\n     보스', kill + '/' + seen, JSON.stringify(byType), '· 강화 무기+' + sum.enhW, '갑옷+' + sum.enhA, '· 쉼터 오가기', sum.shopWalkMin, '분', '\n     1분당 처치', sum.kpm, '· 한 걸음(광역 한 방) 최대 처치', sum.maxMulti, '· 정예 처치', sum.elites, '\n     장비 줍기', sum.lootPm, '개/분 → 가방 ' + C.gear.bag + '칸이 비었을 때부터 꽉 차기까지', sum.bagFillMin, '분 (쉼터에서 안 팔면)', '\n     격리: 무력화', sum.subdue, '· 가둠', sum.contain, '· 실패(탈출)', sum.capFail, '· 시간 끝(탈출)', sum.subTimeout, '· 기록', sum.codex + '/' + G.LORE.entities.length, '종 · 문서', sum.docs + '/' + G.LORE.docs.length);
+    '\n     지역 첫 도착(분)', JSON.stringify(reg), '\n     보스', kill + '/' + seen, JSON.stringify(byType), '· 강화 무기+' + sum.enhW, '갑옷+' + sum.enhA, '· 쉼터 오가기', sum.shopWalkMin, '분', '\n     1분당 처치', sum.kpm, '· 한 걸음(광역 한 방) 최대 처치', sum.maxMulti, '· 정예 처치', sum.elites, '\n     장비 줍기', sum.lootPm, '개/분 → 가방 ' + C.gear.bag + '칸이 비었을 때부터 꽉 차기까지', sum.bagFillMin, '분 (쉼터에서 안 팔면)', '\n     격리: 무력화', sum.subdue, '· 가둠', sum.contain, '· 실패(탈출)', sum.capFail, '· 시간 끝(탈출)', sum.subTimeout, '· 무력화 정예를 때린 시간(합, 초)', sum.subHitT, '· 기록', sum.codex + '/' + G.LORE.entities.length, '종 · 문서', sum.docs + '/' + G.LORE.docs.length);
 });
 console.log('\n저장/불러오기 왕복 (1분마다 JSON → validate → JSON 같음)', roundTrips + '번 같음 · ' + roundTripFail + '번 다름');
 var table = [0, 3].map(enhanceTable);

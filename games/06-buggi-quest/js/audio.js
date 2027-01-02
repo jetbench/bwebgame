@@ -64,8 +64,8 @@
     toggleMute: function () { var m = A.toggleMute(); if (m) ambStop(); else if (G.CONFIG.mood && G.CONFIG.mood.on) ambStart(); return m; },
     ambOn: function () { return !!amb; },
     ambRegion: ambRegion, ambTension: ambTension, ambHold: ambHold, ambTicking: function () { return !!(amb && amb.tick); },
-    /** 처치음 아래 낮은 한 겹 (뼈 = 부서지는 소리). 높낮이 ±15% 무작위 */
-    killLow: play(function (tone, noise, bone) { var k = 0.85 + Math.random() * 0.3;
+    /** 처치음 아래 낮은 한 겹 (뼈 = 부서지는 소리). v0.6: 연속 처치면 semi 반음씩 올라감 (main 이 0…+7, 1.5초 끊기면 0), 흔들림 ±3%만 */
+    killLow: play(function (tone, noise, bone, semi) { var k = Math.pow(2, (semi || 0) / 12) * (0.97 + Math.random() * 0.06);
       if (bone) { noise(0.05, 0.16, 1800 * k, 2.2); noise(0.09, 0.1, 900 * k, 1.6, 0.03); tone('square', 150 * k, 60 * k, 0.07, 0.05); tone('sine', 72 * k, 40 * k, 0.16, 0.12); }
       else { tone('sine', 68 * k, 34 * k, 0.24, 0.16); noise(0.12, 0.08, 220 * k, 0.9); } }),
     swing: play(function (tone, noise) { noise(0.09, 0.18, 2400, 1.2); }),
