@@ -246,12 +246,13 @@
   }
 
   // ───── 코스 조각 · 장면 준비 ─────
-  var CH = 4, world = null;
+  var CH = 4, world = null, LOOK = {};
   function prepare(T) {
     var nch = Math.ceil(T.n / CH), chunks = [];
     for (var k = 0; k < nch; k++) {
       var i0 = k * CH, i1 = Math.min(T.n, i0 + CH), pm = T.pts[(i0 + ((i1 - i0) >> 1)) % T.n];
-      chunks.push({ k: k, i0: i0, i1: i1, x: pm.x, y: pm.y, tag: pm.tag, lamps: [], neons: [], skid: [] });
+      var gm = 0; for (var gi = i0; gi < i1; gi++) if (T.pts[gi].gim) gm = 1;
+      chunks.push({ k: k, i0: i0, i1: i1, x: pm.x, y: pm.y, tag: pm.tag, lamps: [], neons: [], skid: [], gim: gm && T.city.gimmick ? T.city.gimmick : null });
     }
     var sc = T.scene;
     sc.lamps.forEach(function (l) { var nr = T.nearest(l.x, l.y, null); chunks[Math.floor(nr.i / CH)].lamps.push(l); });
@@ -259,9 +260,10 @@
     // 고가 기둥 (30m 마다)
     var pillars = [];
     if (T.city.scenery.elevDrop) for (var s = 0; s < T.L; s += 30) { var p = T.at(s); if (p.tag === 'elevated') pillars.push({ x: p.x, y: p.y, a: p.a, z0: -T.city.scenery.elevDrop }); }
-    // 다리 기둥 (물 위)
-    if (T.city.id === 'seoul') for (var s2 = 0; s2 < T.L; s2 += 24) { var q = T.at(s2); if (q.tag === 'bridge') pillars.push({ x: q.x, y: q.y, a: q.a, z0: -9, bridge: true }); }
-    world = { T: T, chunks: chunks, pillars: pillars, city: T.city, skidN: 0 };
+    // 다리 기둥 (물 위) — (v0.4) 도시 이름 분기 대신 데이터(look.bridgePillars)
+    var LK = T.city.look || {};
+    if (LK.bridgePillars) for (var s2 = 0; s2 < T.L; s2 += 24) { var q = T.at(s2); if (q.tag === 'bridge') pillars.push({ x: q.x, y: q.y, a: q.a, z0: -9, bridge: true }); }
+    world = { T: T, chunks: chunks, pillars: pillars, city: T.city, skidN: 0 }; LOOK = LK;
     fogHex = T.city.pal.fog;
     return world;
   }
@@ -316,10 +318,18 @@
       p = pts[i]; q = pts[(i + 1) % n];
       any = quad(p.x - p.nx * p.w / 2, p.y - p.ny * p.w / 2, 0, q.x - q.nx * q.w / 2, q.y - q.ny * q.w / 2, 0, q.x + q.nx * q.w / 2, q.y + q.ny * q.w / 2, 0, p.x + p.nx * p.w / 2, p.y + p.ny * p.w / 2, 0) || any;
     }
-    if (any) { c.fillStyle = col(ch.k % 2 ? pal.asphalt : pal.asphalt2, 1, fog); c.fill(); }
+    var sandOn = ch.gim === 'sand' && env.gimOn;
+    if (any) { c.fillStyle = col(sandOn ? (ch.k % 2 ? G.CONFIG.gim.sand.col : '#DDB36C') : ch.k % 2 ? pal.asphalt : pal.asphalt2, 1, fog); c.fill(); }
+    if (sandOn && d < 160) {   // (v0.4) 모래 물결 무늬 (길을 가로지르는 짙은 줄)
+      c.beginPath(); any = false; p = pts[i0];
+      for (var rw = -2; rw <= 2; rw++) { var ro = rw * p.w / 5.5, ux0 = Math.cos(p.a), uy0 = Math.sin(p.a), wv = Math.sin(ch.k * 1.7 + rw) * 1.2;
+        any = quad(p.x + p.nx * (ro - 1.1) + ux0 * wv, p.y + p.ny * (ro - 1.1) + uy0 * wv, 0.025, p.x + p.nx * (ro + 1.1) + ux0 * (wv + 0.8), p.y + p.ny * (ro + 1.1) + uy0 * (wv + 0.8), 0.025, p.x + p.nx * (ro + 1.1) + ux0 * (wv + 1.3), p.y + p.ny * (ro + 1.1) + uy0 * (wv + 1.3), 0.025, p.x + p.nx * (ro - 1.1) + ux0 * (wv + 0.5), p.y + p.ny * (ro - 1.1) + uy0 * (wv + 0.5), 0.025) || any; }
+      if (any) { c.fillStyle = col('#B88A4A', 1, fog); c.fill(); }
+    }
     // 연석 (빨강·흰 띠: 코너만) / 가장자리 선
     var corner = Math.abs(pts[i0].k) > 0.02;
-    if (corner && !alley) band(-0.9, 0, 0.03, col(ch.k % 2 ? '#E04848' : '#F2EEE6', env.night ? 0.75 : 1, fog), true);
+    if (ch.gim === 'hairpin' && env.gimOn) band(-1.0, 0, 0.03, col(ch.k % 2 ? G.CONFIG.gim.hairpin.cueCol : '#2A2230', 1, fog), true);   // (v0.4) 헤어핀 구간 = 노랑·검정 주의 띠
+    else if (corner && !alley) band(-0.9, 0, 0.03, col(ch.k % 2 ? '#E04848' : '#F2EEE6', env.night ? 0.75 : 1, fog), true);
     else band(-0.55, -0.3, 0.03, col(pal.edge, 0.95, fog), true);
     // 가운데 점선 (조각마다 하나 건너)
     if (d < 180 && !corner) {
@@ -367,6 +377,7 @@
     // 길 가장자리 벽 (부딪히는 자리 = 보이는 자리): 고가 = 콘크리트 벽, 다리 = 난간, 거리 = 낮은 연석 벽
     if (elev) { edgeQuad(0.1, 0.1, 0, 1.0, col('#6A6F7C', env.night ? 0.8 : 1, fog)); edgeQuad(0.1, 0.1, 1.0, 1.15, col('#A9AFBC', env.night ? 0.9 : 1.1, fog)); }
     else if (bridge) { edgeQuad(0.1, 0.1, 0, 0.35, col('#5E6472', env.night ? 0.8 : 1, fog)); edgeQuad(0.1, 0.1, 0.85, 1.0, col(pal.rail, 1.1, fog)); }
+    else if (LOOK.stoneWall) { edgeQuad(0.1, 0.1, 0, 0.5, col(LOOK.stoneWall, 1, fog)); edgeQuad(0.1, 0.1, 0.5, 1.0, col(ch.k % 2 ? '#48484F' : '#2E2E34', 1, fog)); }   // (v0.4) 제주 현무암 돌담 (울퉁불퉁 두 겹)
     else { edgeQuad(0.1, 0.1, 0, 0.45, col(pal.curb, env.night ? 0.85 : 1, fog)); edgeQuad(0.1, 0.1, 0.45, 0.55, col('#E8E2D0', env.night ? 0.6 : 1, fog)); }
   }
   // 가운데 벽·난간은 조각 안에서 그리므로, 차가 벽 옆을 달릴 때 차가 나중(앞)에 그려짐
@@ -516,6 +527,8 @@
     c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
     c.fillStyle = col('#3F8A46', env.night ? 0.45 : 1, fog); c.beginPath(); c.arc(b[0], b[1], r, 0, 6.283); c.fill();
     c.fillStyle = col('#5FAE5A', env.night ? 0.45 : 1, fog); c.beginPath(); c.arc(b[0] - r * 0.25, b[1] - r * 0.3, r * 0.6, 0, 6.283); c.fill();
+    var fr = world.city.scenery.fruit;   // (v0.4) 제주 귤나무: 주황 열매 점
+    if (fr && r > 2) { c.fillStyle = col(fr, 1, fog); for (var q = 0; q < 5; q++) { var fa = q * 1.3 + (t.x % 3), fd = r * (0.35 + 0.1 * q % 0.5); c.beginPath(); c.arc(b[0] + Math.cos(fa) * fd, b[1] + Math.sin(fa) * fd * 0.8, Math.max(1, r * 0.16), 0, 6.283); c.fill(); } }
   }
   function drawPillar(pl, env) {
     var d = depthOf(pl.x, pl.y, 0), fog = fogOf(d), ca = Math.cos(pl.a), sa = Math.sin(pl.a), hw = 1.1, hd = pl.bridge ? 4 : 2.2;
@@ -532,7 +545,7 @@
     if (!pr) return;
     var r = Math.min(1.7, p.r) * cam.F / pr[2], a = p.life / p.max * Math.max(0, Math.min(1, (pr[2] - 7) / 9));
     if (r < 0.5 || a <= 0.01) return;
-    c.fillStyle = p.grey ? 'rgba(150,152,160,' + (0.5 * a) + ')' : env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
+    c.fillStyle = p.sand ? 'rgba(214,170,100,' + (0.45 * a) + ')' : p.grey ? 'rgba(150,152,160,' + (0.5 * a) + ')' : env.night ? 'rgba(190,195,215,' + (0.15 * a) + ')' : 'rgba(235,235,238,' + (0.24 * a) + ')';
     c.beginPath(); c.arc(pr[0], pr[1], r, 0, 6.283); c.fill();
   }
   function drawSpark(p) {
@@ -550,7 +563,10 @@
       var g = c.createLinearGradient(0, 0, 0, hy + 2);
       g.addColorStop(0, pal.sky[0]); g.addColorStop(0.6, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
       c.fillStyle = g; c.fillRect(0, 0, W, hy + 2);
-      if (env.night && !env.rain) {
+      if (LOOK.sunLow) {   // (v0.4) 노을: 지평선 가까이 큰 해 + 번짐 (별 없음)
+        var laz = angN(-2.35 - cam.yaw);
+        if (Math.abs(laz) < 1.1) { var lx = cam.cx + Math.tan(laz) * cam.F, ly = hy * 0.86, lg = c.createRadialGradient(lx, ly, 6, lx, ly, 160); lg.addColorStop(0, 'rgba(255,236,190,0.95)'); lg.addColorStop(0.25, 'rgba(255,190,120,0.55)'); lg.addColorStop(1, 'rgba(255,140,100,0)'); c.fillStyle = lg; c.fillRect(lx - 160, ly - 160, 320, 320); c.fillStyle = LOOK.sunLow; c.beginPath(); c.arc(lx, ly, 22, 0, 6.283); c.fill(); }
+      } else if (env.night && !env.rain) {
         if (!stars) { stars = []; var R = G.track.rng(77); for (var i = 0; i < 90; i++) stars.push([R() * 6.283, R(), R()]); }
         c.fillStyle = 'rgba(255,255,255,0.7)';
         for (var s = 0; s < stars.length; s++) {
@@ -597,6 +613,22 @@
           c.lineTo(sx, sy);
         }
         c.lineTo(cam.cx + Math.tan(1.25) * cam.F, hy + 2); c.closePath(); c.fill();
+      } else if (lm.kind === 'hillhouses' || lm.kind === 'dunes') {   // (v0.4) 산비탈 마을(불 켜진 작은 집 점) · 사구(부드러운 모래 물결)
+        var R2 = G.track.rng(lm.seed || 1), hp = [];
+        for (var k2 = 0; k2 <= 72; k2++) hp.push(0.45 + R2() * 0.55);
+        var dune = lm.kind === 'dunes';
+        c.fillStyle = dune ? col('#D9AE68', 1, 0.35) : col('#4A3A58', 1, 0.3);
+        c.beginPath(); var st2 = false, tops = [];
+        for (var a2 = -1.25; a2 <= 1.25; a2 += 0.04) {
+          var az2 = cam.yaw + a2, f2 = ((az2 % 6.283) + 6.283) % 6.283 / 6.283 * 72, i2 = Math.floor(f2), fr2 = f2 - i2, sm = fr2 * fr2 * (3 - 2 * fr2);
+          var hv = hp[i2 % 72] * (1 - sm) + hp[(i2 + 1) % 72] * sm;
+          var sx2 = cam.cx + Math.tan(a2) * cam.F, sy2 = hy - (lm.h * hv / lm.r) * cam.F;
+          if (!st2) { c.moveTo(sx2, hy + 2); st2 = true; }
+          c.lineTo(sx2, sy2); tops.push([sx2, sy2, az2]);
+        }
+        c.lineTo(cam.cx + Math.tan(1.25) * cam.F, hy + 2); c.closePath(); c.fill();
+        if (dune) { c.strokeStyle = 'rgba(255,240,200,0.5)'; c.lineWidth = 1.5; c.beginPath(); tops.forEach(function (q, qi) { if (qi) c.lineTo(q[0], q[1] + 1); else c.moveTo(q[0], q[1] + 1); }); c.stroke(); }
+        else { for (var hq = 0; hq < tops.length; hq++) { var tq = tops[hq], dep = hy - tq[1]; for (var hr2 = 0; hr2 < 3; hr2++) { var hf = hrand((hq * 7 + hr2) | 0, 3); if (hf < 0.55) continue; c.fillStyle = hf > 0.85 ? 'rgba(255,214,140,0.9)' : 'rgba(255,170,120,0.75)'; c.fillRect(tq[0] + hr2 * 4 - 4, tq[1] + dep * (0.2 + 0.25 * hr2), 2.5, 2); } } }
       }
     });
     // 스카이라인 (먼 건물 실루엣)
@@ -687,7 +719,7 @@
   var items = [];
   /** view = {st, camState, fx:{smoke, sparks}, env} */
   function world3d(view) {
-    var env = view.env, T = world.T, t = env.t;
+    var env = view.env, T = world.T, t = env.t; env.gimOn = !!view.gim;
     c.fillStyle = world.city.pal.ground; c.fillRect(0, 0, W, H);
     drawSky(env);
     drawFar(env);
@@ -783,7 +815,7 @@
     }
     // 비네트 (가장자리 어둡게, 부스터 = 파랑)
     var vg = c.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, boost > 0 ? 'rgba(20,70,160,' + (0.35 * boost) + ')' : env.night ? 'rgba(0,0,10,0.45)' : 'rgba(0,0,0,0.18)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, boost > 0 ? (env.big3 ? rgba(G.CONFIG.fx.big3, (0.42 * Math.max(0.5, boost)).toFixed(3)) : 'rgba(20,70,160,' + (0.35 * boost) + ')') : env.night ? 'rgba(0,0,10,0.45)' : 'rgba(0,0,0,0.18)');
     c.fillStyle = vg; c.fillRect(0, 0, W, H);
   }
 

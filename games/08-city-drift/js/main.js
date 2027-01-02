@@ -14,6 +14,7 @@
   function trackOf(id) { if (!tracks[id]) tracks[id] = G.track.build(G.cityById(id)); return tracks[id]; }
 
   var S = G.S = {
+    gimOn: null,   // (v0.4) 확인용: null = config gim.on 그대로, true/false = 이 탭에서 기믹 강제 켬/끔 (G.debug)
     screen: 'title', city: 'seoul', mode: 'race', st: null, paused: false, buttons: [], mouse: null, press: null,
     shake: store.getShake(), shakeT: 0, shakeA: 0, toast: null, pops: [], fx: { smoke: [], sparks: [] }, time: 0,
     camYaw: 0, camX: 0, camY: 0, camInit: false, result: null, coins: store.getCoins(), best: store.getBest(),
@@ -21,7 +22,9 @@
     drag: null, dragSteer: 0, tip: null, stockFx: 0, kickFx: 0, prevTDrift: false, tipT: 0, ghost: null, lastWheel: null, onboard: !store.isOnboarded(),
     // v0.3: 판 종류(free 도시 고르기 · daily 오늘의 도시 · lic 면허) · 달리는 도시(rc) · 고른 면허 · 면허 기록 · 공식 판 · 연출 타이머
     kind: 'free', rc: 'seoul', lic: 1, licRec: store.getLic(), official: false, offId: null, dailyDate: null,
-    fovT: null, flameT0: -9, shakeMs: C.shakeMs, kickHold: false
+    fovT: null, flameT0: -9, shakeMs: C.shakeMs, kickHold: false,
+    // v0.4: 여권 도장 · 도장 쾅 연출 {id, t} · 헤어핀 화살표 깜빡임 · 바람 줄무늬 · 기믹 안내
+    passport: store.getPassport(), stampFx: null, hpFx: null, windFx: 0, gimFx: 0
   };
   // (v0.3.1 스프린트 #22) 공용 손맛 ../../shared/feel.js — 번쩍임만 (히트스톱 상한 0 = 레이싱은 안 멈춤)
   var FEEL = G.feel = window.BuggiFeel ? window.BuggiFeel.create({ stopMax: 0 }) : { flash: function () { }, flashAlpha: function () { return 0; }, step: function (d) { return d; }, reset: function () { }, stopT: 0 };
@@ -38,12 +41,21 @@
   function anyMedal(id) { return !!(medalOf(id, 'race') || medalOf(id, 'ta') || medalOf(id, 'drift')); }
   function licPassed(n) { var o = S.licRec[n]; return !!(o && o.s > 0); }
   function licOpen(n) { return n <= 1 || licPassed(n - 1); }
-  /** 도시 열림: 앞 도시 동메달(v0.1~) 또는 면허(v0.3: 1·2 → 도쿄, 3·4 → 뉴욕). 이미 열린 사람은 메달로 그대로 열림 */
-  function unlocked(id) {
-    var need = C.unlock[id]; if (!need || anyMedal(need)) return true;
-    var L = C.unlockLic[id]; return !!L && L.every(licPassed);
+  /** 도시 열림 (v0.4): config.unlocks[도시] 조건 중 하나라도 맞으면. 조건 = {medal: 도시} 그 도시 동메달 이상 · {lic: [..]} 면허 모두 통과.
+   *  v0.3 사슬(서울 → 도쿄 → 뉴욕, 면허 ①② → 도쿄 · ③④ → 뉴욕) 그대로 + 뉴욕 → 부산 → 제주 → 두바이풍. 저장 키는 그대로라 기존 기록으로 열린 도시는 그대로 */
+  function condOk(q) { return q.medal ? anyMedal(q.medal) : q.lic ? q.lic.every(licPassed) : false; }
+  function unlocked(id) { var L = C.unlocks[id]; return !L || !L.length || L.some(condOk); }
+  function condText(q) { return q.medal ? G.cityById(q.medal).name + ' 동메달' : '면허 ' + q.lic.map(function (n) { return '①②③④⑤'.charAt(n - 1); }).join('') + ' 통과'; }
+  function lockText(id) { return (C.unlocks[id] || []).map(condText).join(' 또는 '); }
+  // ───── (v0.4) 월드 투어 여권: 도시 메달(동 이상)을 따면 도장 ─────
+  function stampCount() { var n = 0; G.CITIES.forEach(function (x) { if (S.passport[x.id]) n++; }); return n; }
+  /** 메달이 있는데 도장이 없는 도시에 도장 (v0.3 이전 기록 옮기기는 조용히 · 새로 딴 건 연출) → 새로 찍은 도시 id 목록 */
+  function stampNew() {
+    var got = [];
+    G.CITIES.forEach(function (x) { if (!S.passport[x.id] && anyMedal(x.id)) { S.passport[x.id] = G.daily.today(); got.push(x.id); } });
+    if (got.length) store.setPassport(S.passport);
+    return got;
   }
-  function lockText(id) { var L = C.unlockLic[id]; return G.cityById(C.unlock[id]).name + ' 동메달 또는 면허 ' + L.map(function (n) { return '①②③④⑤'.charAt(n - 1); }).join('') + ' 통과'; }
 
   // ───── 오늘의 도시: 첫 판만 공식 (7번과 같은 규칙: 중간에 나가면 공식 판 소모, 다른 탭에서 켜 둔 공식 판도 소모) ─────
   function settleOff(d) { d.off = { live: false, quit: true, city: d.off && d.off.city }; d.done = true; d.best = 0; d.medal = null; d.big = 0; d.laps = []; store.setDaily(d); }
@@ -80,12 +92,13 @@
     var gkey = cityId + '_' + S.mode + '_' + laps;
     var gh = S.mode === 'race' || S.mode === 'ta' ? store.getGhost(gkey) : null;
     R.prepare(T); R.clearSkids();
-    S.st = K.newRace(T, S.mode, { car: 'kart', paint: S.paint, seed: seed, first: first, laps: laps, lic: lic });
+    S.st = K.newRace(T, S.mode, { car: 'kart', paint: S.paint, seed: seed, first: first, laps: laps, lic: lic, gim: S.gimOn });
     S.ghost = gh; S.ghostKey = gkey;
     S.screen = 'race'; S.paused = false; S.result = null; S.finishHold = 0;
     S.pops.length = 0; S.fx.smoke.length = 0; S.fx.sparks.length = 0; S.chainFx = null; S.multFx = 0; S.boostFlash = 0;
     S.camInit = false; S.drag = null; S.dragSteer = 0; S.acc = 0; S.lastWheel = null; S.stockFx = 0; S.kickFx = 0; S.prevTDrift = false; S.tutDone = false;
     S.fovT = null; S.flameT0 = -9; S.kickHold = false; S.tutBoostTip = false; S.tutKickTip = false; S.tutStageTip = 0;
+    S.hpFx = null; S.windFx = 0; S.gimFx = 0; S.fx.trail = []; S.stampFx = null;
     S.tip = first ? (G.input.touch() ? '자동으로 달려요 · 빈 곳을 좌우로 끌어 조향' : '↑ 가속 · ← → 조향 · Shift 드리프트') : null; S.tipT = first ? 4 : 0;
     if (lic) { S.tip = '면허 ' + '①②③④⑤'.charAt(lic.id - 1) + ' ' + lic.goal; S.tipT = 4.5; }
     else if (S.kind === 'daily') { toast(S.official ? '오늘의 도시 — 첫 판만 공식 기록!' : '오늘의 도시 · 연습 (기록은 첫 판)', 2.2); }
@@ -158,6 +171,9 @@
     }
     S.coins = store.addCoins(res.coins);
     res.unlock = wasLocked.filter(function (id) { return unlocked(id); }).map(function (id) { return G.cityById(id).name; });
+    var stamped = stampNew();   // (v0.4) 월드 투어 여권: 이 판으로 메달을 처음 딴 도시 → 도장 (결과 화면 · 지도에서 쾅 0.4초)
+    if (stamped.length) { res.stamp = stamped[0]; res.stampAt = S.time; S.stampFx = { id: stamped[0], t: -0.5, title: true }; setTimeout(function () { A.stamp(); }, 650); }
+    res.stamps = stampCount();
     if (st.first) { store.setOnboarded(); S.onboard = false; res.firstDone = true; }
     S.result = res;
     if (res.coins) setTimeout(function () { A.coin(); }, 450);
@@ -293,7 +309,9 @@
     }
     var me = st.me;
     var slip = Math.min(1, Math.abs(me.slip) / 0.6);
-    A.update({ on: !S.paused && st.phase !== 'count', spd: me.speed, top: me.def.top, gas: S.lastInp && S.lastInp.gas, slip: slip * (me.speed > 8 ? 1 : 0), boost: me.boostT > 0, boostKind: me.boostKind === 'kick' && me.boostLv === 3 ? 'item' : me.boostKind, rain: G.cityById(S.rc).weather === 'rain' });
+    // (v0.4) 차지 단계 → 타이어 소리 반음씩 ↑ (stage) · 모래 미끄러지는 소리 · 옆바람 소리
+    A.update({ on: !S.paused && st.phase !== 'count', spd: me.speed, top: me.def.top, gas: S.lastInp && S.lastInp.gas, slip: slip * (me.speed > 8 ? 1 : 0), boost: me.boostT > 0, boostKind: me.boostKind === 'kick' && me.boostLv === 3 ? 'item' : me.boostKind, rain: G.cityById(S.rc).weather === 'rain',
+      stage: me.drifting ? me.stage : 0, sand: st.gim === 'sand' && me.inGim ? Math.max(0.35, slip) : 0, wind: st.gim === 'wind' ? Math.max(me.windK, S.windFx) : 0 });
     drawWorld(dt);
     if (!S.closeup) drawHud(dt);
     if (S.paused) drawPause();
@@ -353,7 +371,21 @@
         pop(st.mode === 'drift' ? '시간 끝!' : st.mode === 'race' ? (st.place + '등!') : '골인!', U.YEL, 56, 1.4, 0.34);
         break;
       case 'reset': toast('코스로 돌아왔어요', 1.2); break;
+      // ───── (v0.4) 도시 기믹: 보이고 들리게 ─────
+      case 'gimCue':   // 구간 0.7초 전: 소리 먼저 (바람 휘잉 · 모래 사락 · 헤어핀 딩)
+        if (d.kind === 'wind') { A.gust(); S.windFx = 1; pop('🌬 바람 소리 → 곧 옆으로 밀려요!', '#6BE3FF', st.gimN < 2 ? 22 : 18, 1.2, 0.5); }
+        else if (d.kind === 'sand') { A.sandIn(); pop('모래 구간 곧!', C.gim.sand.col, 20, 0.9, 0.5); }
+        else if (d.kind === 'hairpin') { A.hpBeep(); pop('헤어핀 구간 곧!', C.gim.hairpin.cueCol, 20, 0.9, 0.5); }
+        break;
+      case 'gimEnter':
+        S.gimFx = 1.2;
+        if (d.kind === 'hairpin') pop(d.n <= 2 ? '헤어핀 구간! 드리프트 점수 ×2' : '헤어핀 ×2!', C.gim.hairpin.cueCol, d.n <= 2 ? 28 : 24, 1.3, 0.56);
+        else if (d.kind === 'wind') pop(d.n <= 2 ? '옆바람! 바람 반대쪽으로 꺾어요' : '옆바람!', '#6BE3FF', d.n <= 2 ? 26 : 24, 1.3, 0.56);
+        else if (d.kind === 'sand') { A.sandIn(); pop(d.n <= 2 ? '모래! 미끄러워요 · 차지 ×1.5' : '모래 ×1.5', C.gim.sand.col, d.n <= 2 ? 26 : 24, 1.3, 0.56); }
+        break;
+      case 'hpCue': S.hpFx = { t: C.gim.hairpin.cueSec, sign: d.sign }; A.hpBeep(); break;   // 헤어핀 코너 0.5초 전: 노란 화살표 깜빡임 + 딩딩
     }
+    if (e.type === 'driftEnd' && d.gx > 1) pop('헤어핀 ×' + d.gx + '!', C.gim.hairpin.cueCol, 24, 0.9, 0.4);
   }
   /** 2·3단 순간 부스트를 놓침 → 뒤에 회색 연기 0.2초 (벌 없음) */
   function missPuff(o) {
@@ -368,7 +400,7 @@
   function shareDaily() {
     var r = S.result && S.result.share;
     if (!r) { toast('공유는 오늘 공식 첫 판을 끝낸 뒤에', 1.6); return; }
-    G.share.copy(G.share.text(r, S.result.date), function (how) { if (G.debug) G.debug.lastShare = how; toast(how === 'copied' ? '복사됨! 카톡에 붙여 넣어요' : '복사가 막혔어요', 1.8); });
+    G.share.copy(G.share.text(r, S.result.date, stampCount()), function (how) { if (G.debug) G.debug.lastShare = how; toast(how === 'copied' ? '복사됨! 카톡에 붙여 넣어요' : '복사가 막혔어요', 1.8); });
   }
   // ───── 효과 (연기·불꽃·스키드) ─────
   function sparks(x, y, n, col) {
@@ -411,6 +443,16 @@
     if (S.kickFx > 0) S.kickFx -= dt;
     if (S.fovT != null) { S.fovT += dt; if (S.fovT > C.fx.bigFovIn + C.fx.bigFovOut) S.fovT = null; }
     if (S.shakeT > 0) S.shakeT -= dt; else S.shakeA = 0;
+    if (S.hpFx) { S.hpFx.t -= dt; if (S.hpFx.t <= 0) S.hpFx = null; }
+    if (S.gimFx > 0) S.gimFx -= dt;
+    S.windFx = st.gim === 'wind' ? Math.max(me.windK, S.windFx - dt * 0.8) : 0;
+    // (v0.4) 드리프트 꼬리 빛줄: 드리프트 중(도시색) · 3단 큰 부스트 중(어디서나 보라). 뒤범퍼에서 trailSec 동안 사라짐
+    var tr = S.fx.trail || (S.fx.trail = []), bigOn = me.boostT > 0 && me.boostKind === 'kick' && me.boostLv === 3;
+    for (var ti = tr.length - 1; ti >= 0; ti--) { tr[ti].life -= dt; if (tr[ti].life <= 0) tr.splice(ti, 1); }
+    if ((me.drifting && me.speed > 8) || bigOn) { tr.push({ x: me.x - Math.cos(me.a) * 1.5, y: me.y - Math.sin(me.a) * 1.5, life: C.fx.trailSec, big: bigOn, stg: me.stage }); if (tr.length > 80) tr.shift(); }
+    else if (tr.length && !tr[tr.length - 1].br) tr.push({ br: true, life: C.fx.trailSec });   // 끊김 표시
+    // 모래 먼지 (바퀴 뒤)
+    if (st.gim === 'sand' && me.inGim && me.speed > 10 && S.fx.smoke.length < 100 && Math.random() < 0.5) S.fx.smoke.push({ x: me.x - Math.cos(me.a) * 1.6 + (Math.random() - 0.5) * 1.6, y: me.y - Math.sin(me.a) * 1.6 + (Math.random() - 0.5) * 1.6, z: 0.3, vx: -Math.cos(me.a) * 3 + (Math.random() - 0.5) * 3, vy: -Math.sin(me.a) * 3 + (Math.random() - 0.5) * 3, vz: 0.8, r: 0.5, grow: 2.2, life: 0.6, max: 0.6, sand: true });
   }
 
   // ───── 3D 장면 ─────
@@ -448,11 +490,47 @@
     var inp = S.lastInp || {};
     var bK = me.boostKind === 'kick' ? [0.55, 0.78, 1.2][Math.max(1, me.boostLv) - 1] : 1;   // 불꽃 크기: 1단 작게 · 3단 크게
     cars.push({ x: me.x, y: me.y, a: me.a, paint: S.paint, shape: 'kart', brake: inp.brake || me.drifting, boost: me.boostT > 0 ? 1 : 0, boostK: bK, ign: S.time - S.flameT0, fcol: fcol, driver: true, spd: me.speed, steer: me.steer });
-    var env = { t: S.time, night: city.weather !== 'day', rain: city.weather === 'rain', steer: me.steer };
-    R.world3d({ cars: cars, fx: S.fx, env: env, me: me });
+    var wthr = city.weather, big = me.boostT > 0 && me.boostKind === 'kick' && me.boostLv === 3;
+    var env = { t: S.time, night: wthr === 'night' || wthr === 'rain' || wthr === 'dusk', rain: wthr === 'rain', dusk: wthr === 'dusk', steer: me.steer, big3: big };
+    R.world3d({ cars: cars, fx: S.fx, env: env, me: me, gim: st.gim });
+    drawTrail(fcol);
+    if (st.gim === 'wind' && S.windFx > 0.02) drawWind(S.windFx, city.wind || [0, -1]);
     R.overlay(env, me.speed, S.boostK || 0);
     if (S.boostFlash > 0) { c.fillStyle = 'rgba(150,220,255,' + (S.boostFlash * 0.6) + ')'; c.fillRect(0, 0, sz.w, sz.h); }
     var fa = FEEL.flashAlpha(S.feelA || 0.3); if (fa > 0) { c.fillStyle = 'rgba(255,255,255,' + fa.toFixed(3) + ')'; c.fillRect(0, 0, sz.w, sz.h); }   // (v0.3.1) 부스트 발동 흰 번쩍임
+  }
+
+  /** (v0.4) 드리프트 꼬리: 뒤범퍼 자취를 도시색 빛줄로 (3단 큰 부스트 중 = 보라 big3, 어느 도시든) */
+  function drawTrail(fcol) {
+    var tr = S.fx.trail; if (!tr || tr.length < 2) return;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; c.globalCompositeOperation = 'lighter';
+    var prev = null;
+    for (var i = 0; i < tr.length; i++) {
+      var p = tr[i]; if (p.br) { prev = null; continue; }
+      var q = R.proj(p.x, p.y, 0.35);
+      if (q && prev) {
+        var k = p.life / C.fx.trailSec, w = Math.max(1.5, 0.55 * R.cam.F / q[2]);
+        c.strokeStyle = R.rgba(p.big ? C.fx.big3 : fcol, (0.75 * k).toFixed(3)); c.lineWidth = w * (0.4 + 0.6 * k);
+        c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(q[0], q[1]); c.stroke();
+      }
+      prev = q;
+    }
+    c.restore();
+  }
+  /** (v0.4) 제주 옆바람 줄무늬: 바람 방향(화면에 비친 좌우)으로 흐르는 흰 줄 — 세기 = 밀림 정도 */
+  var windR = null;
+  function drawWind(k, wd) {
+    var sz = R.size(), W = sz.w, H = sz.h, yaw = S.camYaw, side = wd[0] * -Math.sin(yaw) + wd[1] * Math.cos(yaw);   // 화면 오른쪽(+) 으로 미는 정도
+    var dir = side >= 0 ? 1 : -1;
+    if (!windR) { windR = []; var Rn = G.track.rng(31); for (var i = 0; i < 26; i++) windR.push([Rn(), Rn(), 0.6 + Rn() * 0.8]); }
+    c.save(); c.lineCap = 'round';
+    for (var j = 0; j < windR.length; j++) {
+      var d = windR[j], len = 40 + 70 * d[2], x = ((d[0] * (W + 200) + dir * S.time * 520 * d[2]) % (W + 200) + (W + 200)) % (W + 200) - 100, y = H * (0.12 + d[1] * 0.62);
+      c.strokeStyle = 'rgba(235,250,255,' + (0.5 * k * (0.5 + 0.5 * d[2])).toFixed(3) + ')'; c.lineWidth = 2 + d[2] * 1.5;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + dir * len * 0.5, y - 5, x + dir * len, y + 2); c.stroke();
+    }
+    U.textOut(dir > 0 ? '🌬 ➜' : '⬅ 🌬', W / 2 + dir * Math.min(W * 0.3, 140), H * 0.34, 28, '#CFF6FF', 'center', 900, 4);
+    c.restore();
   }
 
   // ───── HUD ─────
@@ -561,6 +639,16 @@
       var ca = st.T.curvAhead(me.s + 10, 70);
       if (ca.k > 0.015) { var ax = W / 2 + ca.sign * Math.min(W * 0.3, 150), ay = H * 0.45, bob = Math.sin(S.time * 8) * 6; U.textOut(ca.sign > 0 ? '➜' : '⬅', ax + bob * ca.sign, ay, 56, U.YEL, 'center', 900, 6); }
     }
+    // (v0.4) 부산 헤어핀: 코너 0.5초 전 노란 화살표 #FFC83D 깜빡임 (8번 깜빡 = 0.5초)
+    if (S.hpFx && st.phase === 'run') {
+      var on = Math.floor(S.hpFx.t / (C.gim.hairpin.cueSec / 8)) % 2 === 0;
+      if (on) { var hx = W / 2 + S.hpFx.sign * Math.min(W * 0.28, 150), hcol = C.gim.hairpin.cueCol; U.textOut(S.hpFx.sign > 0 ? '↱' : '↰', hx, H * 0.42, 72, hcol, 'center', 900, 7); U.textOut('헤어핀!', hx, H * 0.42 + 48, 18, hcol, 'center', 900, 4); }
+    }
+    if (st.gim && me.inGim && st.phase === 'run') {   // 구간 안: 가운데 위 작은 표
+      var gl = st.gim === 'hairpin' ? '헤어핀 구간 · 드리프트 ×2' : st.gim === 'wind' ? '🌬 옆바람 구간' : '모래 구간 · 차지 ×1.5', gc = st.gim === 'hairpin' ? C.gim.hairpin.cueCol : st.gim === 'wind' ? '#6BE3FF' : C.gim.sand.col;
+      var gw2 = U.width(gl, 13, 900) + 20, gx2 = small ? W - pad - gw2 : W / 2 - gw2 / 2, gy2 = small ? top + 80 : top + 2;   // 좁은 화면: 오른쪽 시간 아래 (드리프트 숫자·시간과 안 겹침)
+      U.panel(gx2, gy2, gw2, 26, 'rgba(16,21,28,0.7)', 10); U.text(gl, gx2 + gw2 / 2, gy2 + 14, 13, gc, 'center', 900);
+    }
     // 역주행
     if (me.wrong > 1) U.textOut('역주행! ↺', W / 2, H * 0.45, 34, '#FF6A5A', 'center', 900);
     // 손가락 조향 표시 (터치)
@@ -650,6 +738,12 @@
     U.text('🪙 +' + res.coins + '  (모은 코인 ' + S.coins + ')', W / 2, cy, 15, U.YEL, 'center', 900); cy += 22;
     if (res.ghostSaved) { U.text('👻 내 최고 기록 고스트를 저장했어요', W / 2, cy, 13, '#CFE4FF', 'center', 700); cy += 20; }
     if (res.unlock && res.unlock.length) { U.text('🔓 ' + res.unlock.join('·') + ' 열림!', W / 2, cy, 16, '#6AF0A0', 'center', 900); cy += 22; }
+    if (res.stamp) {   // (v0.4) 여권 도장 쾅 (결과 화면 0.6초 뒤 0.4초)
+      var sk2 = Math.max(-1, (S.time - res.stampAt - 0.6) / 0.4);
+      U.stampMark(W / 2 - U.width('여권 도장 쾅! ' + G.cityById(res.stamp).name + ' (' + res.stamps + '/' + G.CITIES.length + ')', 15, 900) / 2 - 14, cy, 10, sk2 >= 1 ? null : sk2 < 0 ? -1 : sk2);
+      if (sk2 >= 0) U.text('여권 도장 쾅! ' + G.cityById(res.stamp).name + ' (' + res.stamps + '/' + G.CITIES.length + ')', W / 2, cy, 15, '#FF9AA2', 'center', 900);
+      cy += 22;
+    }
     if (res.firstDone) { U.text('다음 판부터 2바퀴 · 메달·기록이 남아요', W / 2, cy, 13, 'rgba(255,246,229,0.75)', 'center', 700); cy += 20; }
     if (res.kind === 'daily') { fitText(res.official ? '오늘 공식 기록을 남겼어요 · 다음 판부터 연습' : '공식 기록은 오늘 첫 판 (' + (res.share ? fmt(res.share.best) : '완주 못 함') + ')', W / 2, cy, 13, iw, '#FFB547', 'center', 800); cy += 20; }
     var by = y + ph - 132, bw2 = (pw - 50) / 2;
@@ -679,6 +773,7 @@
     U.button('mute', W - 12 - 44, 12, 44, 44, A.isMuted() ? '🔇' : '🔊', { size: 18 });
     U.button('tutorial', W - 12 - 44 - 50, 12, 44, 44, '?', { size: 20 });   // 튜토리얼 다시 보기
     U.text('🪙 ' + S.coins, W - 116, 34, 16, U.YEL, 'right', 900);
+    U.text('🛂 ' + stampCount() + '/' + G.CITIES.length, W - 116, 54, 13, '#FF9AA2', 'right', 900);   // (v0.4) 월드 투어 여권
     var titleY = 84;
     U.textOut('버기 시티 드리프트', W / 2, titleY, W < 420 ? 26 : 34, U.CREAM, 'center', 900, 5);
     U.text('(가제) · 세계 도시 도로 레이싱 ' + C.version, W / 2, titleY + 28, 12, 'rgba(255,246,229,0.6)', 'center', 700);
@@ -686,10 +781,16 @@
     if (land) { var mw = Math.min(W * 0.6, (H - 140) * 2.3); mapR = { x: 20, y: 130, w: mw, h: mw / 2.3 }; panR = { x: mapR.x + mapR.w + 16, y: 130, w: W - mapR.w - 56, h: H - 150 }; }
     else { var mw2 = W - 24; mapR = { x: 12, y: 126, w: mw2, h: mw2 / 2.3 }; panR = { x: 12, y: mapR.y + mapR.h + 12, w: W - 24, h: H - mapR.y - mapR.h - 24 }; }
     U.worldMap(mapR, S.time);
-    G.CITIES.forEach(function (ct) {
-      var pr = U.pin(ct, mapR, S.time, ct.id === S.city, ct.id === G.daily.cityFor(G.daily.today()).id);
+    // (v0.4) 핀 밀어내기 (부산·제주·서울 안 겹침) · 여권 도장 · 새 도장 쾅 0.4초
+    var lay = U.pinLayout(G.CITIES, mapR); S.pinLay = lay;
+    var sfx = S.stampFx; if (sfx) { if (sfx.t <= 0 && sfx.t + dt > 0) A.stamp(); sfx.t += dt; if (sfx.t > 0.8) S.stampFx = null; }
+    var dId = G.daily.cityFor(G.daily.today()).id;
+    G.CITIES.filter(function (ct) { return ct.id !== S.city; }).concat([G.cityById(S.city)]).forEach(function (ct) {   // 고른 도시를 맨 위에
+      var sk = sfx && sfx.id === ct.id ? Math.min(1, sfx.t / 0.4) : null;
+      if (sk === 0 && sfx.t <= 0) sk = -1;
+      var pr = U.pin(ct, mapR, S.time, ct.id === S.city, ct.id === dId, lay[ct.id], !!S.passport[ct.id], sk);
       if (!unlocked(ct.id)) U.text('🔒', pr.x + 14, pr.y - 4, 14, U.CREAM, 'center', 900);
-      S.buttons.push({ id: 'city:' + ct.id, x: pr.x - pr.r, y: pr.y - pr.r - 18, w: pr.r * 2, h: pr.r * 2 + 18 });
+      var bx0 = lay[ct.id].box; S.buttons.push({ id: 'city:' + ct.id, x: bx0.x, y: bx0.y, w: bx0.w, h: bx0.h + 10 });   // 누름 상자 = 밀어낸 핀 상자 (서로 안 겹침)
     });
     if (land) { U.text('← → 도시 · 1 2 3 4 모드 · T 오늘의 도시 · Enter 출발', mapR.x + mapR.w / 2, mapR.y + mapR.h + 18, 13, 'rgba(255,246,229,0.55)', 'center', 700); fitText('달리기: ← → 조향 · ↑ 가속 · Shift 드리프트 · X/Z/Space 부스터 · 드리프트 뗀 순간 ↑ 톡 = 순간 부스트', mapR.x + mapR.w / 2, mapR.y + mapR.h + 40, 13, mapR.w, 'rgba(255,210,63,0.8)', 'center', 800); }
     // 도시 패널 (면허 모드면 면허 패널)
@@ -705,6 +806,8 @@
       U.text(city.name + ' · ' + city.en, px, y, 24, U.CREAM, 'left', 900);
       U.text(G.share.wIcon(city.weather) + ' ' + city.weatherName, px + pw, y, 14, 'rgba(255,246,229,0.75)', 'right', 800); y += 26;
       if (!compact) { wrap(city.blurb, pw, 13).forEach(function (l) { U.text(l, px, y, 13, 'rgba(255,246,229,0.72)', 'left', 700); y += 18; }); y += 4; }
+      var stamped = !!S.passport[S.city];
+      fitText((city.gimName ? '✨ 기믹: ' + city.gimName + '  ·  ' : '') + (stamped ? '🛂 여권 도장 ✓' : '🛂 메달을 따면 여권 도장'), px, y, 12, pw, stamped ? '#FF9AA2' : 'rgba(255,246,229,0.6)', 'left', 800); y += 18;
       var recs = [];
       recs.push('레이스 ' + (b.race ? b.race + '등 ' + U.medalIcon(medalOf(S.city, 'race')) : '-'));
       recs.push('타임 ' + (b.ta ? fmt(b.ta) + ' ' + U.medalIcon(medalOf(S.city, 'ta')) : '-'));
@@ -763,6 +866,7 @@
     if (store.getQuality() === 'low') R.setScale(0.6);
     var firstOpen = G.CITIES.filter(function (x) { return unlocked(x.id); }).pop();
     S.city = 'seoul';
+    stampNew();   // (v0.4) 예전 메달 → 여권 도장 (연출 없이)
     settleStale();
     requestAnimationFrame(frame);
     try { cv.focus(); } catch (e) { /* 무시 */ }
@@ -813,6 +917,8 @@
       carScreen: function () { var m = S.st && S.st.me; if (!m) return null; return R.proj(m.x, m.y, 1); },
       closeup: function (on) { S.closeup = !!on; },
       unlocked: unlocked, coins: function () { return S.coins; }, result: function () { return S.result; },
+      passport: function () { return S.passport; }, stampCount: stampCount, gim: function (on) { S.gimOn = on == null ? null : !!on; }, lockText: lockText,
+      pinLay: function () { return S.pinLay; }, shareText: function (rec, date) { return G.share.text(rec, date, stampCount()); },
       S: S
     };
   }

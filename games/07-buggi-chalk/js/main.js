@@ -688,7 +688,8 @@
   function frame(rdt) {
     // (v0.3.2) 히트스톱: 게임 시간·연출이 잠깐(≤60ms) 멈춤. 손가락 입력(그리기·버튼)은 input.js 가 바로 처리 → 막지 않음
     var dt = S.paused ? rdt : FEEL.step(rdt);
-    for (var hf = S.hitFx.length - 1; hf >= 0; hf--) { S.hitFx[hf].t -= rdt; if (S.hitFx[hf].t <= 0) S.hitFx.splice(hf, 1); }
+    // (v0.3.3) 명중 번쩍임은 일시정지·탭 숨김 중엔 그대로 (멈춘 화면에서 사라지지 않게) — 다시 움직이면 이어서 줄어듦
+    if (!S.paused && !document.hidden) for (var hf = S.hitFx.length - 1; hf >= 0; hf--) { S.hitFx[hf].t -= rdt; if (S.hitFx[hf].t <= 0) S.hitFx.splice(hf, 1); }
     S.time += dt;
     var st = S.st;
     if (S.screen === 'play' && st) {

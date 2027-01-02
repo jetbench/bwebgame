@@ -61,6 +61,9 @@
     clearOnboarded: function () { return rawSet(K.onboard, '0'); },
     /** (v0.3) 버기 면허 {1: {s: 별 1~3, t: 최고 통과 시간}, ...} */
     getLic: function () { var o = getJSON(K.lic, {}); if (!o || typeof o !== 'object') return {}; var r = {}; for (var k in o) { var v = o[k]; if (v && (v.s | 0) > 0) r[k] = { s: Math.min(3, v.s | 0), t: +v.t || 0 }; } return r; },
-    setLic: function (o) { return setJSON(K.lic, o); }
+    setLic: function (o) { return setJSON(K.lic, o); },
+    /** (v0.4) 월드 투어 여권 도장 {seoul: 'YYYY-MM-DD'(찍은 날), ...} — 그 도시에서 메달(동 이상)을 처음 딴 날 */
+    getPassport: function () { var o = getJSON(K.passport, {}); if (!o || typeof o !== 'object' || Array.isArray(o)) return {}; var r = {}; for (var k in o) if (o[k]) r[k] = String(o[k]); return r; },
+    setPassport: function (o) { return setJSON(K.passport, o); }
   };
 })();

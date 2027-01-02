@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.3.1',
+    version: 'v0.4',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 
@@ -71,7 +71,9 @@
     boost: { full: 100, stockMax: 2, sec: 1.25, acc: 16, topK: 1.25, firstGive: true },
     // (v0.3) 연출: 부스터 불꽃 3겹 원뿔 · 도시색 · 속도선 · 큰 부스트 흔들림·FOV 펀치 (히트스톱·슬로 없음)
     fx: {
-      cityCol: { seoul: '#FFC36B', tokyo: '#FF3FA4', newyork: '#FFC531' },
+      // (v0.4) 도시별 드리프트 꼬리색 (스키드 가장자리 · 부스트 불꽃 바깥 · 드리프트 꼬리 빛줄). 3단 큰 부스트 꼬리·비네트는 어디서나 보라(big3)
+      cityCol: { seoul: '#FFC36B', tokyo: '#FF3FA4', newyork: '#FFC531', busan: '#FF8A5C', jeju: '#6BE3FF', dubai: '#FFD27A' },
+      big3: '#A95CFF', trailSec: 0.45,
       flameIn: '#FFFFFF', flameMid: '#FFC36B', flameJit: 0.15, flameJitMs: 60, flameIgnite: 1.6, flameIgniteMs: 80, flameBackMs: 200,
       lines: 24, lineW: 2, lineA: 0.35,
       bigShakePx: 2, bigShakeMs: 180, bigFov: 0.13, bigFovIn: 0.12, bigFovOut: 0.6,   // (v0.3.1) 흔들림 4 → 2px (회의 #24: 기본 ≤2px). 화면 흔들림 합계도 2px 로 자름
@@ -105,8 +107,23 @@
 
     // ───── 진행 (실패 보상 없음: 4·5등·메달 없음 = 0 코인) ─────
     coins: { race: [120, 80, 55, 35, 20], ta: { gold: 90, silver: 55, bronze: 30, none: 10 }, drift: { gold: 90, silver: 55, bronze: 30, none: 10 }, lic: 30 },   // lic: 면허 첫 통과 때만 (v0.3)   // 끝까지 달리면 꼴찌도 조금 (2027-01-01 18시 회의)
-    unlock: { tokyo: 'seoul', newyork: 'tokyo' },   // 앞 도시에서 동메달(레이스 3등 안 · 타임어택 · 드리프트 아무거나) → 다음 도시
-    unlockLic: { tokyo: [1, 2], newyork: [3, 4] },   // (v0.3) 또는 버기 면허 통과로 열림 (동메달 해금과 OR, 이미 열린 도시는 그대로)
+    // (v0.4) 도시 해금 = 도시별 조건 목록 (하나라도 맞으면 열림). medal: 그 도시에서 동메달 이상(레이스 3등 안 · 타임어택 · 드리프트 아무거나) · lic: 면허 모두 통과.
+    //   v0.3 까지의 한 줄 고정(unlock/unlockLic)을 그대로 옮김 → 기존 저장(buggi8_best · buggi8_lic)으로 열린 도시는 그대로 열림. 목록에 없는 도시 = 처음부터 열림.
+    unlocks: {
+      tokyo: [{ medal: 'seoul' }, { lic: [1, 2] }],
+      newyork: [{ medal: 'tokyo' }, { lic: [3, 4] }],
+      busan: [{ medal: 'newyork' }],
+      jeju: [{ medal: 'busan' }],
+      dubai: [{ medal: 'jeju' }]
+    },
+    // (v0.4) 도시 기믹: 도시마다 주행 라인을 바꾸는 것 하나. on = 변수 하나로 전부 켬/끔 (봇 켬/끔 비교도 이것)
+    gim: {
+      on: true,
+      hairpin: { mult: 2, cueSec: 0.5, cueCol: '#FFC83D' },                         // 부산: 연속 헤어핀 구간 드리프트 체인 점수 ×2 · 코너 0.5초 전 노란 화살표 깜빡임
+      wind: { acc: 10, gust: 0.45, rampSec: 0.6, rub: 0.9 },                          // 제주: 옆바람 가로 가속(m/s²) · 돌풍 ±45% · 소리(cueSec) 뒤 밀림이 0.6초에 걸쳐 커짐 · 바람에 밀려 돌담에 붙으면 초당 속도 ×(1−rub·dt) 긁힘
+      sand: { grip: 0.35, lat: 0.55, turn: 0.65, charge: 1.5, col: '#E8C07A' },      // 두바이풍: 접지 ×0.35 · 그립 한계 ×0.55 · 드리프트 회전 ×0.75(밖으로 밀림) · 드리프트 차지 ×1.5
+      cueSec: 0.7                                                                  // 구간 들어가기 전 안내(소리·글자) 시간
+    },
     practiceCoins: 20,     // (v0.3) 첫 판 1바퀴 = 연습 판: 메달·기록 없음, 코인은 이만큼만 (레이스·타임어택 같게)
     // (v0.3) 버기 면허 5개: 한 판 30~60초 짧은 미션. stars = 통과 시간(초) [동(=제한), 은, 금] 안이면 그 별
     lic: [
@@ -125,14 +142,20 @@
     ],
     paints: ['#00C46A', '#FF5A4E', '#3D8BFF', '#FFD23F', '#F4F1EA', '#2B2F3A', '#FF7AC8', '#8C5BFF'],
 
-    daily: { salt: 'buggi-city-drift-daily:', kstOffsetMin: 540, url: 'https://jetbench.github.io/bwebgame/games/08-city-drift/', car: 'kart' },
+    // (v0.4) 오늘의 도시 순환: 날짜마다 그날 쓰는 목록(from 이후). 이미 지난 날짜·발표일(2027-01-02)은 v0.3 의 3도시 순환 그대로 → 지난 공식 기록 도시 안 바뀜.
+    //   6도시 순환은 발표일 다음 날(2027-01-03)부터, 그날부터 센 날짜 번호로 (전날 서울 → 첫날 부산: 이틀 연속 같은 도시 없음)
+    daily: { salt: 'buggi-city-drift-daily:', kstOffsetMin: 540, url: 'https://jetbench.github.io/bwebgame/games/08-city-drift/', car: 'kart',
+      rotations: [
+        { from: null, cities: ['seoul', 'tokyo', 'newyork'], epoch: 0 },
+        { from: '2027-01-03', cities: ['busan', 'tokyo', 'jeju', 'newyork', 'dubai', 'seoul'] }
+      ] },
 
     shakePx: 2, shakeMs: 120,
 
     keys: {
       coins: 'buggi8_coins', cars: 'buggi8_cars', car: 'buggi8_car', paint: 'buggi8_paint',
       best: 'buggi8_best', ghost: 'buggi8_ghost_', daily: 'buggi8_daily',
-      mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality', lic: 'buggi8_lic'
+      mute: 'buggi8_mute', shake: 'buggi8_shake', onboard: 'buggi8_onboard', quality: 'buggi8_quality', lic: 'buggi8_lic', passport: 'buggi8_passport'
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

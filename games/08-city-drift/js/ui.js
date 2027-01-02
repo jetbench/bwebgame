@@ -77,11 +77,42 @@
     c.restore();
     c.lineWidth = 2; c.strokeStyle = INK; rr(r.x, r.y, r.w, r.h, 18); c.stroke();
   }
-  /** 도시 핀. sel = 고른 도시, daily = 오늘의 도시 */
-  function pin(city, r, t, sel, daily) {
-    var q = mapXY(city.map[0], city.map[1], r), x = q[0], y = q[1];
-    var col = city.weather === 'night' ? '#8C7BFF' : city.weather === 'rain' ? '#27D3FF' : '#FFB020';
+  /** (v0.4) 핀 밀어내기: 도시 자리(앵커)는 그대로, 핀 머리+이름표 상자끼리 겹치지 않게 벌림 (부산·제주가 서울과 안 겹치게).
+   *  상자 = 이름표 폭 × (이름표 + 핀 머리) 높이. 지도 안으로 자르고 30번 반복 → {id: {ax, ay(앵커), x, y(핀 끝), box}} */
+  function pinLayout(cities, r) {
+    var P = cities.map(function (ct) {
+      var q = mapXY(ct.map[0], ct.map[1], r), lw = width(ct.name, 13, 900) + 14;
+      return { id: ct.id, ax: q[0], ay: q[1], x: q[0], y: q[1], w: Math.max(lw, 24) + 6, h: 50 };
+    });
+    function clampP(p) { p.x = Math.max(r.x + p.w / 2 + 2, Math.min(r.x + r.w - p.w / 2 - 2, p.x)); p.y = Math.max(r.y + p.h + 2, Math.min(r.y + r.h - 14, p.y)); }
+    P.forEach(clampP);
+    for (var it = 0; it < 60; it++) {
+      var moved = false;
+      for (var i = 0; i < P.length; i++) for (var j = i + 1; j < P.length; j++) {
+        var a = P[i], b = P[j], ox = (a.w + b.w) / 2 - Math.abs(a.x - b.x), oy = a.h - Math.abs(a.y - b.y);
+        if (ox > 0 && oy > 0) {
+          moved = true;
+          // 덜 겹친 쪽(가로/세로)으로 반씩 밀기. 같은 자리면 앵커 차이 방향
+          if (ox < oy * 1.4) { var sx = (a.x === b.x ? (a.ax <= b.ax ? -1 : 1) : (a.x < b.x ? -1 : 1)); a.x += sx * ox / 2; b.x -= sx * ox / 2; }
+          else { var sy = (a.y === b.y ? (a.ay <= b.ay ? -1 : 1) : (a.y < b.y ? -1 : 1)); a.y += sy * oy / 2; b.y -= sy * oy / 2; }
+          clampP(a); clampP(b);
+        }
+      }
+      if (!moved) break;
+    }
+    var out = {}; P.forEach(function (p) { out[p.id] = { ax: p.ax, ay: p.ay, x: p.x, y: p.y, box: { x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h } }; });
+    return out;
+  }
+  /** 도시 핀. sel = 고른 도시, daily = 오늘의 도시. pos = pinLayout 자리 (없으면 도시 자리 그대로).
+   *  밀려난 핀은 도시 자리에 작은 점 + 가는 선. stamp = 여권 도장 있음 · stampK = 도장 쾅 연출 (0~1, 0.4초) */
+  function pin(city, r, t, sel, daily, pos, stamp, stampK) {
+    var q = mapXY(city.map[0], city.map[1], r), x = pos ? pos.x : q[0], y = pos ? pos.y : q[1];
+    var col = city.weather === 'night' ? '#8C7BFF' : city.weather === 'rain' ? '#27D3FF' : city.weather === 'dusk' ? '#FF8A5C' : city.weather === 'morning' ? '#6BE3FF' : city.weather === 'desert' ? '#FFD27A' : '#FFB020';
     var bob = sel ? Math.sin(t * 4) * 3 : 0;
+    if (pos && Math.hypot(pos.x - q[0], pos.y - q[1]) > 3) {   // 밀려난 핀: 진짜 자리 점 + 선
+      c.strokeStyle = 'rgba(255,246,229,0.7)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(x, y + bob); c.stroke();
+      c.fillStyle = col; c.beginPath(); c.arc(q[0], q[1], 3.5, 0, 6.283); c.fill(); c.lineWidth = 1.5; c.strokeStyle = INK; c.stroke();
+    }
     if (sel) { c.strokeStyle = 'rgba(255,210,63,' + (0.5 + 0.3 * Math.sin(t * 5)) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 14 + 4 * Math.sin(t * 3), 0, 6.283); c.stroke(); }
     c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(x, y + 2, 7, 3, 0, 0, 6.283); c.fill();
     c.beginPath(); c.moveTo(x, y + bob); c.lineTo(x - 9, y - 16 + bob); c.arc(x, y - 18 + bob, 9.5, Math.PI * 0.82, Math.PI * 0.18, false); c.closePath();
@@ -90,8 +121,19 @@
     var lw = width(city.name, 13, 900) + 14, lx = x - lw / 2, ly = y - 46 + bob;
     rr(lx, ly, lw, 20, 8); c.fillStyle = sel ? YEL : CREAM; c.fill(); c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
     text(city.name, x, ly + 10.5, 13, INK, 'center', 900);
-    if (daily) { text('☀ 오늘', x, y + 14, 11, YEL, 'center', 900); }
+    if (stamp) stampMark(x + lw / 2 - 1, ly + 1, 8, stampK);
+    if (daily) { textOut('☀ 오늘', x, y + 9, 11, YEL, 'center', 900, 3); }
     return { x: x, y: y - 20, r: 26 };
+  }
+  /** (v0.4) 여권 도장 (빨간 동그라미 + ✓). k = 쾅 연출 진행 0~1 (없으면 다 찍힘): 크게(2.4배)·투명 → 제자리 0.4초, 끝에 살짝 눌림 */
+  function stampMark(x, y, rad, k) {
+    var sc = 1, a = 1;
+    if (k != null && k < 1) { if (k < 0) return; var e = k < 0.75 ? k / 0.75 : 1; sc = 2.4 - 1.4 * e * e + (k >= 0.75 ? -0.12 * Math.sin((k - 0.75) / 0.25 * Math.PI) : 0); a = Math.min(1, 0.25 + e); }
+    c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(-0.25); c.scale(sc, sc);
+    c.fillStyle = 'rgba(214,40,52,0.92)'; c.beginPath(); c.arc(0, 0, rad, 0, 6.283); c.fill();
+    c.lineWidth = 1.6; c.strokeStyle = '#FFF6E5'; c.beginPath(); c.arc(0, 0, rad - 2.2, 0, 6.283); c.stroke();
+    c.lineWidth = 2; c.beginPath(); c.moveTo(-rad * 0.42, 0); c.lineTo(-rad * 0.08, rad * 0.34); c.lineTo(rad * 0.45, -rad * 0.36); c.stroke();
+    c.restore();
   }
   function medalCol(m) { return m === 'gold' ? '#FFD23F' : m === 'silver' ? '#D6DCE8' : m === 'bronze' ? '#E09A5A' : '#6A7080'; }
   function medalIcon(m) { return m === 'gold' ? '🥇' : m === 'silver' ? '🥈' : m === 'bronze' ? '🥉' : ''; }
@@ -137,7 +179,7 @@
   G.ui = {
     init: function (ctx) { c = ctx; },
     rr: rr, text: text, textOut: textOut, width: width, button: button, panel: panel,
-    worldMap: worldMap, pin: pin, mapXY: mapXY, medalCol: medalCol, medalIcon: medalIcon,
+    worldMap: worldMap, pin: pin, pinLayout: pinLayout, stampMark: stampMark, mapXY: mapXY, medalCol: medalCol, medalIcon: medalIcon,
     speedo: speedo, gauge: gauge, minimap: minimap,
     FONT: FONT, INK: INK, CREAM: CREAM, YEL: YEL, MINT: MINT
   };

@@ -1,4 +1,4 @@
-/* 8번 봇: node vm 에 config/cities/track/core 를 올려 도시 3곳 × 모드 3개를 사람 흉내 운전자로 돌린다 (DOM 없음).
+/* 8번 봇: node vm 에 config/cities/track/core 를 올려 도시 6곳(v0.4) × 모드 3개를 사람 흉내 운전자로 돌린다 (DOM 없음).
  * 운전자 = 코스 중앙선 앞 점 쫓기(pure pursuit) + 코너 한계 속도 + 코너에서 드리프트 키(솜씨 0~1 로 타이밍·각이 흔들림).
  * v0.2: 드리프트 키 → 게이지 100 = 부스터 1개 저장(최대 2) · 드리프트 뗀 뒤 0.3초 안 가속 키 = 순간 부스트 (kick 성공률 측정).
  * 확인: 완주(벽 끼임·되돌림 횟수) · AI 완주 시간 분포(AI 만 달리는 판 포함) · 드리프트 점수 분포 · 메달 목표 비율 · 첫 드리프트/부스터 시각.
@@ -21,6 +21,9 @@ var G = ctx.G, C = G.CONFIG, K = G.core, angDiff = G.track.angDiff;
  * 그립으로 못 도는 코너(v²·곡률 > 그립 한계)에서 방향 + 드리프트 키 → 코너가 끝나면 뗌 → 잠깐 가속 키를 떼었다 다시 누름(순간 부스트 시도, 솜씨만큼 빠름). */
 function driver(skill, R, opt) {
   opt = opt || {};
+  // (v0.4) 도시 기믹을 아는 운전자(기본) vs 모르는 운전자(naive = 기존 도시에서 익힌 라인 그대로):
+  //   모래 = 코너 속도를 그립 한계 ×0.62 로 잡고 더 일찍 드리프트 · 바람 = 바람 반대쪽으로 미리 조향 · 헤어핀 = 구간 안 코너마다 드리프트하고 길게(3단·체인 유지)
+  var aware = !opt.naive, GM = C.gim;
   var P = C.phys, B = C.boost, hold = 0, kickWait = -1, gasOff = 0, reactJ = (1 - skill) * 0.25, wasDrift = false, useHold = false;
   return function (st) {
     var c = st.me, T = st.T, dt = 1 / 60;
@@ -36,16 +39,25 @@ function driver(skill, R, opt) {
       var into = (need / (P.driftTurn * c.def.drift) - 1) / P.driftSteerK;
       steer = c.dir * Math.max(-1, Math.min(1, into + (R() - 0.5) * reactJ * 2));
     } else steer = Math.max(-1, Math.min(1, angDiff(want, c.a) * 2.4 + (R() - 0.5) * reactJ));
+    var gz = st.gim && nr.gim, kind = st.gim;
+    if (aware && kind === 'wind' && (c.windK > 0 || (T.gimAhead(nr.s) < c.speed * 0.5))) {   // 바람 반대로 살짝 (솜씨만큼 정확)
+      var wd = T.city.wind || [0, -1], wn = (wd[0] * -Math.sin(c.a) + wd[1] * Math.cos(c.a));   // 바람의 오른쪽 성분
+      steer = Math.max(-1, Math.min(1, steer - wn * (0.18 + 0.2 * skill) * Math.max(0.5, c.windK)));
+    }
     var ca = T.curvAhead(nr.s + 1, 3 + c.speed * (0.22 + 0.08 * R()));
     var caFar = T.curvAhead(nr.s + 6, 14 + c.speed * 1.3);
     var latNeed = c.speed * c.speed * ca.k;
     var drift = false;
     var th = P.gripLat * (0.95 - 0.2 * skill);
+    var sandNear = kind === 'sand' && (gz || T.gimAhead(nr.s) < c.speed * 0.6);
+    if (aware && sandNear) th *= 0.5;
+    if (aware && gz && kind === 'hairpin') th *= 0.6;
     if (st.first && st.firstDriftStartT < 0 && ca.k > 0.015) th = 0;   // 첫 판: 안내 화살표가 뜨는 첫 코너에서 드리프트
     if (!c.drifting && latNeed > th && c.speed > P.driftMinSpeed + 2 && Math.abs(nr.off) < nr.w / 2 - 2) {
       hold = 0.12 + skill * 0.1 + R() * 0.1; steer = ca.sign;
     }
     if (c.drifting && latNeed > th * 0.55) hold = Math.max(hold, 0.05);
+    if (aware && c.drifting && gz && (kind === 'hairpin' || kind === 'sand') && c.stage < 3 && skill > 0.3) hold = Math.max(hold, 0.04);   // 헤어핀·모래 구간: 3단까지 끌기
     if (hold > 0) { drift = true; hold -= dt; }
     if (c.drifting && c.driftT > 0.15) {   // 코너가 풀리면(필요한 회전 < 카운터 최소 회전) 뗌
       var needR = angDiff(want, va) * (2.2 + skill) * c.dir, minR = P.driftTurn * c.def.drift * (1 - P.driftSteerK);
@@ -59,7 +71,7 @@ function driver(skill, R, opt) {
     if (wasDrift && !c.drifting && !opt.noKick) { gasOff = 0.03; kickWait = 0.04 + (1 - skill) * 0.35 * R() + R() * 0.08; }
     wasDrift = c.drifting;
     var lat = 19 + skill * 8;
-    var vt = Math.min(c.def.top * 1.4, T.limitSpeed(nr.s + 2, lat, 16 + skill * 8, 30 + c.speed * 1.6) * (c.drifting ? 1.25 : 1));
+    var vt = Math.min(c.def.top * 1.4, T.limitSpeed(nr.s + 2, lat, 16 + skill * 8, 30 + c.speed * 1.6, aware && (kind === 'sand' || kind === 'hairpin') ? (kind === 'sand' ? 0.6 : 0.8) : 0) * (c.drifting ? 1.25 : 1));
     var gas = c.speed < vt + 1 || c.drifting, brake = !c.drifting && c.speed > vt + 6;
     if (kickWait >= 0) { kickWait -= dt; gas = kickWait <= 0; if (kickWait <= 0) kickWait = -1; }
     else if (gasOff > 0) { gasOff -= dt; gas = false; }
@@ -78,8 +90,8 @@ function runOne(cityId, mode, skill, seed, opt) {
   opt = opt || {};
   var T = tracks[cityId];
   var R = G.track.rng(seed * 7 + 3);
-  var st = K.newRace(T, mode, { car: opt.car || 'kart', seed: seed, first: !!opt.first, laps: opt.laps, lic: opt.lic });
-  var drive = driver(skill, R, { noKick: opt.noKick, noBoost: opt.noBoost, double: opt.lic && opt.lic.id === 4 }), dt = C.dt, frame = 0, inp = { steer: 0 }, maxT = 400, prog = [], stuckMax = 0, lastTotal = -1e9, still = 0;
+  var st = K.newRace(T, mode, { car: opt.car || 'kart', seed: seed, first: !!opt.first, laps: opt.laps, lic: opt.lic, gim: opt.gim });
+  var drive = driver(skill, R, { noKick: opt.noKick, noBoost: opt.noBoost, double: opt.lic && opt.lic.id === 4, naive: opt.naive }), dt = C.dt, frame = 0, inp = { steer: 0 }, maxT = 400, prog = [], stuckMax = 0, lastTotal = -1e9, still = 0;
   while (!st.over && st.t < maxT) {
     if (frame % 2 === 0) inp = opt.noPlayer ? { steer: 0 } : drive(st);
     K.step(st, inp, dt); frame++;
@@ -96,6 +108,7 @@ function runOne(cityId, mode, skill, seed, opt) {
     lapTimes: st.lapTimes.map(function (x) { return +x.toFixed(2); }),
     boostPct: +(100 * st.boostTime / Math.max(1, mode === 'drift' ? C.driftSec : st.finishT || st.t)).toFixed(1), kickCh: st.kickCh.slice(), kickOk: st.kickOk.slice(), kickAny: st.kickAny, kickN: st.kickChances, big: st.bigKicks, longest: +st.longest.toFixed(2),
     licPass: st.licPass, licFail: st.licFail, stageHits: st.stageHits.slice(), dls: st.dls,
+    firstGim: +st.firstGimT.toFixed(1), gimN: st.gimN, gimDrifts: st.gimDrifts, gimBonus: st.gimBonus,
     aiTimes: st.ais.map(function (a) { return +(a.done ? a.finishT : a.finishT).toFixed(2); })
   };
 }
@@ -212,10 +225,40 @@ out.lic1First = (function () {   // 처음 하는 사람(솜씨 0~0.3) 20명: �
   for (var f = 0; f < 20; f++) { var sum = 0, n = 0, x; do { x = runOne('seoul', 'lic', f / 19 * 0.3, 5000 + f * 31 + n, { lic: C.lic[0] }); sum += x.finishT + 1; n++; } while (!x.licPass && n < 5); tot.push({ t: +sum.toFixed(1), tries: n, pass: x.licPass }); }
   return { within90: tot.filter(function (q) { return q.pass && q.t <= 90; }).length + '/20', time: dist(tot.map(function (q) { return q.t; })), tries: dist(tot.map(function (q) { return q.tries; })) };
 })();
-// ───── 오늘의 도시: 3도시 × 타임어택 2바퀴(시드 = 그날) — 완주·시간 ─────
+// ───── 오늘의 도시: 6도시 × 타임어택 2바퀴(시드 = 그날) — 완주·시간 ─────
 out.daily = G.CITIES.map(function (city) {
   var rs = []; for (var r = 0; r < 6; r++) rs.push(runOne(city.id, 'ta', r / 5, 6000 + r, { laps: C.laps }));
   return { city: city.id, done: rs.filter(function (x) { return x.done; }).length + '/' + rs.length, time: dist(rs.map(function (x) { return x.finishT; })) };
+});
+// ───── (v0.4) 새 도시 3개 + 도시 기믹 ─────
+// 완주 = 2바퀴 타임 어택을 60초(한 판 목표) 안에 · 되돌림 0. 초보 = 솜씨 0~0.33 (RUNS 판) · 기믹 켬/끔 = 같은 시드로 gim 만 바꿈(솜씨 0~1) ·
+// naive = 기존 도시에서 익힌 라인 그대로인 숙련 봇(솜씨 1, 기믹 모름) 6판 → 금메달 못 따야 함(부산: 드리프트 · 제주·두바이풍: 타임 어택) ·
+// 첫 기믹 = 출발 뒤 처음 기믹 구간에 들어간 시각(도시 입장 10~30초 안 1회 이상)
+out.v04 = {};
+G.CITIES.forEach(function (city) {
+  var id = city.id, nov = [], on = [], off = [], fg = [];
+  for (var r = 0; r < RUNS; r++) {
+    var sk = r / Math.max(1, RUNS - 1);
+    nov.push(runOne(id, 'ta', sk * 0.33, 7100 + r));
+    on.push(runOne(id, 'ta', sk, 7300 + r));
+    off.push(runOne(id, 'ta', sk, 7300 + r, { gim: false }));
+  }
+  function fin(x) { return x.done && x.finishT <= 60 && x.resets === 0; }
+  var m = city.medals, nT = [], nD = [];
+  for (var q = 0; q < 6; q++) { nT.push(runOne(id, 'ta', 1, 800 + q, { naive: true }).finishT); nD.push(runOne(id, 'drift', 1, 810 + q, { naive: true }).score); }
+  var o = out.v04[id] = {
+    gimmick: city.gimmick || null,
+    noviceFinish: +(nov.filter(fin).length / nov.length * 100).toFixed(1), noviceBronze: +(nov.filter(function (x) { return x.finishT <= m.ta[0]; }).length / nov.length * 100).toFixed(1),
+    noviceTA: dist(nov.map(function (x) { return x.finishT; })), noviceWalls: dist(nov.map(function (x) { return x.walls; })),
+    finishOn: +(on.filter(fin).length / on.length * 100).toFixed(1), finishOff: +(off.filter(fin).length / off.length * 100).toFixed(1),
+    taOn: dist(on.map(function (x) { return x.finishT; })), taOff: dist(off.map(function (x) { return x.finishT; })),
+    firstGim: dist(on.map(function (x) { return x.firstGim; }).filter(function (x) { return x >= 0; })), gimWithin30: on.filter(function (x) { return x.firstGim >= 0 && x.firstGim <= 30; }).length + '/' + on.length,
+    gimPerRun: dist(on.map(function (x) { return x.gimN; })),
+    naiveTA: nT.map(function (x) { return +x.toFixed(2); }), naiveDrift: nD, naiveGoldTA: nT.filter(function (t) { return t <= m.ta[2]; }).length + '/6', naiveGoldDrift: nD.filter(function (v) { return v >= m.drift[2]; }).length + '/6'
+  };
+  o.diffPP = +Math.abs(o.finishOn - o.finishOff).toFixed(1);
+  console.log('v04', id, (city.gimmick || '-'), '| novice finish', o.noviceFinish + '%', 'bronze', o.noviceBronze + '%', 'TA p50', o.noviceTA.p50, '| finish on/off', o.finishOn + '/' + o.finishOff + ' (' + o.diffPP + 'pp)', 'TA p50 on/off', o.taOn.p50 + '/' + o.taOff.p50,
+    '| firstGim p50/max', o.firstGim.p50 + '/' + o.firstGim.max, '≤30s', o.gimWithin30, '| naive gold ta', o.naiveGoldTA, 'drift', o.naiveGoldDrift, '(ta ' + o.naiveTA.join(',') + ' gold ' + m.ta[2] + ' · drift ' + nD.join(',') + ' gold ' + m.drift[2] + ')');
 });
 // ───── 표 (CHANGELOG 용) ─────
 function table() {

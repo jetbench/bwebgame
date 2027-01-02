@@ -1,4 +1,4 @@
-/* 한 번에 모두 확인 (스프린트 #22·#23) — 허브 + 01~10 게임. 낡은 sprint17-check 의 허브·7번 검사를 대신한다.
+/* 한 번에 모두 확인 (스프린트 #22·#23·#24) — 허브 + 01~10 게임. 낡은 sprint17-check 의 허브·7번 검사를 대신한다.
  * 실행: node tools/check-all.js [--only pages,hub,raid,daily,feel,bot,g10,regress] [--shots docs/sprint22-shots] [--games 1000] [--prod https://jetbench.github.io/bwebgame/]
  * 준비: tools/smoke.js 와 같음 (PW_CORE=.../node_modules/playwright-core, CHROME 은 %LOCALAPPDATA%/ms-playwright 자동).
  * pages   허브 + 01~09 를 file:// 375×667 로 열어: 콘솔 에러 0 · 가로 넘침 없음 · 「게임랜드」 버튼(DOM 글자/aria 또는 캔버스 G.home.draw) · games/list.js 버전 = 게임 실제 버전
@@ -15,7 +15,8 @@
  *         연타 10번 → 1대 · 컨베이어 가득 거부(소리·흔들림) · 빅 버기 합체(쿵·히트스톱 ≤90ms 중 입력) · 손맛 수치 · 위기 심장박동 · 색 5개+모양 ·
  *         새로 고침 복원 10/10 · 탭 숨김 일시정지 · 소리 꺼도 「남은 구슬 N개」 · 1스테이지 실시간 30초 클리어 · 오늘의 버기 그림(KST·저장 후 tries++·연습·공유 3줄) ·
  *         허브 카드·「오늘」 10번 칸 · 6번 #daily (모바일 PC 안내 / PC 도전의 돌)
- * regress 7·8번 기존 검사(play-check · v03-check) · 봇(bot-sim) · 10번 합체 단위 시험·bot-sim 종료 코드 0
+ * regress 7·8번 기존 검사(play-check · v03-check, 8번은 v0.4 6도시) · 봇(bot-sim) · tools/sprint24-check.js(8번 v0.4 · 10·6·2·7번 버그 재현) ·
+ *         10번 합체 단위 시험·bot-sim 종료 코드 0
  * --prod: 운영 허브·2·7·8·10번 200 · G.debug 없음 */
 'use strict';
 var path = require('path'), fs = require('fs'), cp = require('child_process');
@@ -127,7 +128,7 @@ function runNode(file, a, timeout) {
     var six = LIST.filter(function (g) { return g.no === 6; })[0];
     check('pages list.js 6번 설명 80자 이하', six.desc.length <= 80, six.desc.length + '자');
     var two = LIST.filter(function (g) { return g.no === 2; })[0];
-    check('pages list.js 2번 v0.5.1 · 6스테이지 · 3층 공명 · 오늘의 던전', two.version === 'v0.5.1' && /6스테이지/.test(two.desc) && /3층/.test(two.desc) && /공명/.test(two.desc) && two.daily === '오늘의 던전');
+    check('pages list.js 2번 v0.5.2 · 6스테이지 · 3층 공명 · 오늘의 던전', two.version === 'v0.5.2' && /6스테이지/.test(two.desc) && /3층/.test(two.desc) && /공명/.test(two.desc) && two.daily === '오늘의 던전');
   }
 
   // ───────── 허브 「오늘」 띠 ─────────
@@ -211,7 +212,7 @@ function runNode(file, a, timeout) {
     var de = await p2.evaluate(function () { var C = G.CONFIG, A = G.audio; return { hp: C.floorHpMult, semis: [1, 2, 3, 4, 5, 8, 9, 12].map(function (c) { return A.comboSemi(c); }), v: C.version, feel: !!window.BuggiFeel && G.feel && typeof G.feel.hitstop === 'function' }; });
     check('raid (d) floorHpMult 4층 ≥ 3층', de.hp[3] >= de.hp[2], JSON.stringify(de.hp));
     check('raid (e) 콤보 음 2부터 상승: 1 → 0, 2 → +1, 3 → +2, 5 → +4, 8 → +7, 최대 +7', de.semis.join(',') === '0,1,2,3,4,7,7,7', de.semis.join(','));
-    check('raid 2번 버전 v0.5.1 · 공용 feel.js 사용', de.v === 'v0.5.1' && de.feel, JSON.stringify({ v: de.v, feel: de.feel }));
+    check('raid 2번 버전 v0.5.2 · 공용 feel.js 사용', de.v === 'v0.5.2' && de.feel, JSON.stringify({ v: de.v, feel: de.feel }));
     // sprint21 손맛 수치 그대로
     var SETUP = function (hp) { var S = G.debug.S, r = S.run; for (var i = 0; i < 64; i++) { r.board[i] = 0; r.ice[i] = 0; r.mark[i] = 0; } for (var x = 1; x < 8; x++) r.board[56 + x] = 1; r.tray = [{ s: 0, c: 1 }, { s: 0, c: 2 }, { s: 0, c: 3 }]; if (hp != null) { r.monster.hp = hp; r.monster.block = 0; } S.omen = null; S.banner = null; S.ruleCard = null; };
     var h = await p2.evaluate(function (SETUPs) {
@@ -575,7 +576,7 @@ function runNode(file, a, timeout) {
       return { card: card, date: date, order: order, official: m1.official, rec: rec, same: JSON.stringify(d2.cols) === JSON.stringify(d3.cols) };
     });
     check('g10 오늘의 버기 그림: KST 날짜(devnow) · #daily → 안내 창 · 같은 날 같은 판', dy.card && dy.date === '2027-01-03' && dy.same, JSON.stringify({ c: dy.card, d: dy.date }));
-    check('g10 첫 판 공식: 판 저장(buggi10_run)이 tries++ 보다 먼저', dy.official === true && dy.order[0] === 'buggi10_run' && dy.order.indexOf('buggi10_daily:1') > 0, dy.order.join(' → '));
+    check('g10 첫 판 공식: 판 저장(v0.1.1 데일리 칸 buggi10_run_daily)이 tries++ 보다 먼저', dy.official === true && dy.order[0] === 'buggi10_run_daily' && dy.order.indexOf('buggi10_daily:1') > 0, dy.order.join(' → '));
     var dy2 = await pd.evaluate(function () {
       return new Promise(function (res) {
         var S = G.debug.S; S.result = null; G.debug.openDaily();
@@ -634,6 +635,7 @@ function runNode(file, a, timeout) {
   if (want('regress')) {
     [['7번 play-check', 'games/07-buggi-chalk/tools/play-check.js'], ['7번 bot-sim', 'games/07-buggi-chalk/tools/bot-sim.js'],
       ['8번 play-check', 'games/08-city-drift/tools/play-check.js'], ['8번 v03-check', 'games/08-city-drift/tools/v03-check.js'], ['8번 bot-sim', 'games/08-city-drift/tools/bot-sim.js'],
+      ['스프린트 24 (8번 v0.4 6도시·열림 사슬·핀·오늘의 도시·여권·기믹 · 10·6·2·7번 버그 재현)', 'tools/sprint24-check.js'],
       ['10번 합체 단위 시험', 'games/10-color-flow/tools/unit-merge.js'], ['10번 bot-sim (15스테이지·데일리 30일)', 'games/10-color-flow/tools/bot-sim.js']].forEach(function (t) {
       var r = runNode(t[1], []), tail = r.out.trim().split('\n').slice(-1)[0];
       check('regress ' + t[0] + ' (종료 코드 0)', r.code === 0, tail);

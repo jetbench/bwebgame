@@ -324,7 +324,7 @@
   function onEvents(ev) {
     var nHit = 0; for (var h0 = 0; h0 < ev.length; h0++) if (ev[h0].k === 'hit' || ev[h0].k === 'kill') nHit++;
     var busy = nHit > 5 || crowdN > 25;   // v0.4 무리 사냥: 글자를 줄여 화면이 보이게 (치명타·정예만 숫자)
-    hitStop = 0; hitIds.length = 0;
+    hitStop = 0; hitIds.length = 0; killCs.length = 0;
     for (var i = 0; i < ev.length; i++) {
       var e = ev[i];
       switch (e.k) {
@@ -353,6 +353,7 @@
           var d = C.mobs[e.type];
           if (e.cont) { R.shards(e.x, e.y - d.r, e.boss ? 40 : 22); R.ring(e.x, e.y, 80, '#B8D6FF', 0.6, 4); R.circle(e.x, e.y, d.r * 1.6, '#DDEBFF', 0.6); combo.n++; combo.t = 3; break; }
           R.corpse(e, d);   // 날아가며 터지는 몸 + 젤리 조각
+          killCs.push(R.fx.corpses[R.fx.corpses.length - 1]);   // (v0.5.2) 처치 히트스톱 대상 (몹은 이미 목록에서 빠짐 → 몸 그림을 멈춤)
           R.burst(e.x, e.y - d.r, C.mood && C.mood.on ? C.mood.ink[1] : d.color, e.boss ? 40 : e.elite ? 24 : 10, e.boss ? 200 : 130, e.boss ? 0.9 : 0.5, 40);
           killN++; hitStop = Math.max(hitStop, e.boss || e.elite ? 0.09 : 0.03);
           combo.n++; combo.t = 3; if (combo.n > combo.best) combo.best = combo.n;
@@ -894,10 +895,13 @@
   }
   function lerpOff(t) { for (var i = 0; i < LERP.length; i += 3) { LERP[i].x = LERP[i + 1]; LERP[i].y = LERP[i + 2]; } LERP.length = 0; if (t != null) W.t = t; }
   // ---------- v0.5 타격 정지: 맞은 몹만 그림에서 잠깐 멈춤 (실제 시간 · 최대 50ms). 플레이어·입력·계산은 그대로 ----------
-  var hitIds = [], FRZ = {}, FRZL = [], HS = { max: 0, n: 0, skipped: 0 };
+  var hitIds = [], killCs = [], FRZ = {}, FRZL = [], HS = { max: 0, n: 0, skipped: 0, kill: 0, killMax: 0 };
+  // (v0.5.2) 처치 히트스톱: 죽은 몹(hp ≤ 0)은 목록에서 빠져 FRZ 로 못 멈춤 → 그 몹의 쓰러지는 몸(corpse)을 ≤50ms 제자리에 (render.js)
+  G.killStop = function (ms) { HS.kill++; if (ms > HS.killMax) HS.killMax = ms; };
   function applyFreeze() {
-    if (!hitIds.length || hitStop <= 0) return;
+    if ((!hitIds.length && !killCs.length) || hitStop <= 0) return;
     var now = performance.now(), ms = Math.min(50, hitStop * 1000);
+    for (var k = 0; k < killCs.length; k++) if (killCs[k] && !killCs[k].hold) killCs[k].hold = now + ms;
     for (var i = 0; i < hitIds.length; i++) { var o = K.mobById(W, hitIds[i]); if (!o || o.hp <= 0) continue; var f = FRZ[o.id]; if (f && f.until > now) { f.until = Math.max(f.until, f.t0 + ms); continue; } FRZ[o.id] = { x: o.x, y: o.y, t0: now, until: now + ms, first: 0, last: 0 }; }
   }
   function freezeAll(ms) {   // 전설 장비: 화면 안 몹 전부 잠깐 멈춤 (그림만)
@@ -950,7 +954,7 @@
   if (location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
     G.debug = {
       frames: function (reset) { var r = frameReport(); if (reset) FT.length = 0; return r; },
-      hitStop: function (reset) { var r = { maxMs: +HS.max.toFixed(1), n: HS.n, skipped: HS.skipped }; if (reset) { HS.max = 0; HS.n = 0; } return r; }, keys: function () { return keys; }, q: function () { return { skill: qSkill, ult: qUlt, dodge: qDodge, scroll: qScroll, pot: qPot }; },
+      hitStop: function (reset) { var r = { maxMs: +HS.max.toFixed(1), n: HS.n, skipped: HS.skipped, kill: HS.kill, killMaxMs: +HS.killMax.toFixed(1) }; if (reset) { HS.max = 0; HS.n = 0; HS.kill = 0; HS.killMax = 0; } return r; }, keys: function () { return keys; }, q: function () { return { skill: qSkill, ult: qUlt, dodge: qDodge, scroll: qScroll, pot: qPot }; },
       S: function () { return S; }, W: function () { return W; },
       start: function (cls, o) { S = K.newChar(cls || 'knight', Date.now()); if (!(o && o.hook)) S.hook = 2;   /* 확인 도구는 기본으로 첫 훅을 건너뜀 (start(cls, {hook:true}) 로 켬) */ ST.setSave(S); startPlay(true); $('help').classList.add('hidden'); helpT = 0; },
       lv: function (n) { while (S.lv < n) K.addExp(S, W, C.expNeed(S.lv) - S.exp); buildSkills(); },

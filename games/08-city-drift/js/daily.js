@@ -31,14 +31,19 @@
 
   /** 그날의 시드 → 오늘의 도시 (모두 같은 도시·같은 차·같은 조건) */
   function seedFor(date) { return fnv(D.salt + date) || 1; }
-  /** 오늘의 도시: 날마다 돌아가며 (날짜 번호 순서 → 같은 도시가 이틀 연속 안 나옴) */
+  /** 오늘의 도시: 날마다 돌아가며 (날짜 번호 순서 → 같은 도시가 이틀 연속 안 나옴).
+   * (v0.4) 순환 목록은 날짜로 고름(config.daily.rotations): 2027-01-02(발표일)까지는 v0.3 의 3도시 그대로(day % 3) → 지난 날짜·오늘 공식 기록의 도시 불변.
+   *   6도시 순환은 다음 날부터, 그날부터 센 날짜 번호 % 6. 도시를 더 늘릴 때도 새 from 을 붙이면 지난 날짜는 안 바뀜 */
+  function dayNo(date) { var a = date.split('-'); return Math.floor(Date.UTC(+a[0], +a[1] - 1, +a[2]) / 86400000); }
   function cityFor(date) {
-    var list = G.CITIES, a = date.split('-'), day = Math.floor(Date.UTC(+a[0], +a[1] - 1, +a[2]) / 86400000);
-    return list[(day % list.length + list.length) % list.length];
+    var rots = D.rotations || [{ from: null, cities: G.CITIES.map(function (c) { return c.id; }), epoch: 0 }], r = rots[0];
+    for (var i = 1; i < rots.length; i++) if (rots[i].from && date >= rots[i].from) r = rots[i];
+    var n = r.cities.length, day = dayNo(date) - (r.from ? dayNo(r.from) : (r.epoch || 0));
+    return G.cityById(r.cities[(day % n + n) % n]);
   }
 
   G.daily = {
-    fnv: fnv, kstDate: kstDate, seedFor: seedFor, cityFor: cityFor,
+    fnv: fnv, kstDate: kstDate, dayNo: dayNo, seedFor: seedFor, cityFor: cityFor,
     today: function () { return kstDate(now()); },
     now: now, setDevNow: setDevNow,
     isNewYear: function (date) { return (date || kstDate(now())) === '2027-01-01'; }
