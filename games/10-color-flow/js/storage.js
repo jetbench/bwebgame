@@ -4,9 +4,10 @@
   'use strict';
   var G = window.G;
   var K = G.CONFIG.keys;
-  var memory = {}, blocked = false;
+  var memory = {}, blocked = false, staleRun = false;
 
   function rawGet(key) {
+    if (blocked && Object.prototype.hasOwnProperty.call(memory, key)) return memory[key];   // (v0.2.1) 저장이 막힌 뒤엔 메모리가 최신 (localStorage 에 남은 옛 값보다 먼저)
     try { var v = window.localStorage.getItem(key); if (v !== null) return v; } catch (e) { blocked = true; }
     return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null;
   }
@@ -32,10 +33,15 @@
     setFails: function (id, n) { var o = json(K.fails, {}); if (!o || typeof o !== 'object') o = {}; o[id] = n | 0; rawSet(K.fails, JSON.stringify(o)); },
     /** 이어하기 (판 도중 새로고침 → 그 판 복원). (v0.1.1) 스테이지 판과 오늘의 버기 판을 따로 저장 → 데일리가 스테이지 이어하기를 덮어쓰지 않음.
      *  kind = 'daily' | 그 밖(스테이지). 예전(v0.1) 한 칸 저장에 데일리 판이 있으면 데일리 칸으로 읽힘 */
+    /** (v0.2.1) 옛 버전 판을 버렸으면 한 번 true (안내 문구용) */
+    takeStaleRun: function () { var s = staleRun; staleRun = false; return s; },
     getRun: function (kind) {
       var d = kind === 'daily', o = json(d ? K.run + '_daily' : K.run, null);
       if (d && !(o && o.st)) { var old = json(K.run, null); if (old && old.meta && old.meta.mode === 'daily') o = old; }
       if (!d && o && o.meta && o.meta.mode === 'daily') o = null;
+      // (v0.2.1) 버전 확인: v0.1 스테이지 판(연쇄 필드 chainMax 없음 · 판 곡선도 달라짐)은 v0.2 규칙으로 이어 할 수 없음 → 폐기하고 새로 시작 안내 (staleRun)
+      //   오늘의 버기 그림 판은 v0.1 과 규칙·그림이 같아(daily-same) 그대로 이어 함 (공식 판이 사라지지 않게)
+      if (!d && o && o.st && !('chainMax' in o.st)) { rawDel(K.run); staleRun = true; o = null; }
       return o && o.st && o.st.v === 1 ? o : null;
     },
     setRun: function (o) { try { var d = o && o.meta && o.meta.mode === 'daily'; if (d) { var old = json(K.run, null); if (old && old.meta && old.meta.mode === 'daily') rawDel(K.run); } return rawSet(d ? K.run + '_daily' : K.run, JSON.stringify(o)); } catch (e) { return false; } },

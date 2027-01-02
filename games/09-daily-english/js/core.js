@@ -217,7 +217,92 @@
     return out;
   }
 
+  /* ---------- (v0.2) 표하슬핑 반응 · 이어 말하기 콤보 ---------- */
+  /** 채점 결과 → 표하슬핑 그림 (표정은 그림 그대로): 100% 축하 · 통과(스스로 체크 포함) 굿 · 50% 이상 힘내 · 50% 미만 엥 */
+  var FACES = { congrats: '05-congrats', good: '04-good', cheer: '03-cheer', huh: '02-huh' };
+  function reactionFor(res) {
+    res = res || {};
+    var k = res.self ? 'good' : (res.score | 0) >= 100 ? 'congrats' : res.pass ? 'good' : (res.score | 0) >= 50 ? 'cheer' : 'huh';
+    return { key: k, img: 'assets/' + FACES[k] + '.png' };
+  }
+  /** 한 번에(첫 시도) 통과한 줄인가: it.first (v0.2 에서 덧붙인 칸) */
+  function firstTry(it) { return !!(it && it.passed && it.first); }
+  /** 오늘 줄 items 에서 idx 줄까지 이어진 한 번에 통과 수 (idx 줄이 한 번에 통과가 아니면 0) */
+  function comboAt(items, idx) {
+    var n = 0;
+    for (var i = idx; i >= 0; i--) { if (firstTry(items[i])) n++; else break; }
+    return n;
+  }
+  /** 콤보 배수 표시: 2 이상일 때 ×2 · ×3 (없으면 0) */
+  function comboMult(combo) { return combo >= 2 ? Math.min(3, combo) : 0; }
+  /** 세 줄 모두 한 번에 통과 = 금색 도장 · self = 스스로 체크가 섞였는지 (별도 표시) */
+  function goldInfo(items) {
+    var all = items && items.length === 3 && items.every(firstTry);
+    return { gold: !!all, self: !!(all && items.some(function (x) { return x.self; })) };
+  }
+  /** 상단 띠: 오늘 통과한 줄 수 (실패해도 줄지 않음) */
+  function bandFill(items) { return (items || []).filter(function (x) { return x && x.passed; }).length; }
+
+  /* ---------- (v0.2) 주간 도장 (월~일, KST 날짜 키) · 주 1회 「버기가 지켜줌」 ---------- */
+  /** 요일 0 = 일 … 6 = 토 (1970-01-01 = 목요일) */
+  function weekday(k) { return ((dayNum(k) + 4) % 7 + 7) % 7; }
+  /** 월요일 시작 주 번호 */
+  function weekNo(k) { return Math.floor((dayNum(k) + 3) / 7); }
+  /** 그 주 월~일 7칸 날짜 키 */
+  function weekKeys(k) { var mon = addDays(k, -((weekday(k) + 6) % 7)), out = []; for (var i = 0; i < 7; i++) out.push(addDays(mon, i)); return out; }
+  /** 도장 + 오늘 → 지켜줌 반영 연속. 하루만 빠진 날(앞날 도장 · 다음 날 도장 또는 그 다음 날이 오늘)을 그 주 1번 자동으로 지켜 줌.
+   *  지켜준 날은 연속 일수에 더하지 않음(끊기지만 않음). {current, best, total, todayDone, alive, guarded: [날짜], guardWeek: {주번호: 날짜}} */
+  function streakGuard(stamps, today) {
+    var s = uniqSorted(stamps).filter(function (k) { return k <= today; }), set = {}, guarded = [], used = {};
+    s.forEach(function (k) { set[k] = 1; });
+    var run = 0, best = 0;
+    if (s.length) {
+      for (var d = dayNum(s[0]), end = dayNum(today); d <= end; d++) {
+        var k = keyFromNum(d);
+        if (set[k]) { run++; if (run > best) best = run; }
+        else if (k === today) { /* 오늘은 아직 */ }
+        else {
+          var prev = keyFromNum(d - 1), next = keyFromNum(d + 1), w = weekNo(k);
+          if (run > 0 && set[prev] && !used[w] && (set[next] || next === today)) { used[w] = k; guarded.push(k); }
+          else run = 0;
+        }
+      }
+    }
+    var todayDone = !!set[today];
+    return { current: run, best: best, total: s.length, todayDone: todayDone, alive: run > 0, guarded: guarded, guardWeek: used };
+  }
+  /** 이번 주 도장판: 7칸 {key, dow, state: stamp|guard|miss|today|future} · count · badge(5칸 이상) · guardUsed(이번 주 지켜줌 날짜 또는 '') */
+  function weekBoard(stamps, today) {
+    var g = streakGuard(stamps, today), set = {}, gs = {};
+    uniqSorted(stamps).forEach(function (k) { set[k] = 1; });
+    g.guarded.forEach(function (k) { gs[k] = 1; });
+    var days = weekKeys(today).map(function (k) {
+      var st = set[k] ? 'stamp' : gs[k] ? 'guard' : k === today ? 'today' : k > today ? 'future' : 'miss';
+      return { key: k, dow: weekday(k), state: st };
+    });
+    var count = days.filter(function (x) { return x.state === 'stamp'; }).length;
+    return { days: days, count: count, badge: count >= 5, guardUsed: g.guardWeek[weekNo(today)] || '' };
+  }
+  /** 주간 배지(5칸 이상인 주) 수 — 지난주까지 + 이번 주 */
+  function weekBadges(stamps) {
+    var by = {}, n = 0;
+    uniqSorted(stamps).forEach(function (k) { var w = weekNo(k); by[w] = (by[w] || 0) + 1; });
+    Object.keys(by).forEach(function (w) { if (by[w] >= 5) n++; });
+    return n;
+  }
+
+  /* ---------- (v0.2) 이모지 공유 한 줄 (문장 원문 없음) ---------- */
+  var SHARE_URL = 'https://jetbench.github.io/bwebgame/games/09-daily-english/';
+  /** 줄 하나 → 칸: 🟩 한 번에 통과 · 🟨 다시 해서 통과 · ⬜ 아직 */
+  function shareCells(items) { return [0, 1, 2].map(function (i) { var it = items && items[i]; return !it || !it.passed ? '⬜' : it.first ? '🟩' : '🟨'; }).join(''); }
+  function shareText(streak, items, sceneTitle, gold) {
+    return '버기 매일 영어 🔥' + (streak | 0) + '일 ' + shareCells(items) + (gold ? ' 🏅' : '') + ' — ' + String(sceneTitle || '') + '\n' + SHARE_URL;
+  }
+
   G.core = {
+    reactionFor: reactionFor, firstTry: firstTry, comboAt: comboAt, comboMult: comboMult, goldInfo: goldInfo, bandFill: bandFill,
+    weekday: weekday, weekNo: weekNo, weekKeys: weekKeys, streakGuard: streakGuard, weekBoard: weekBoard, weekBadges: weekBadges,
+    shareCells: shareCells, shareText: shareText, SHARE_URL: SHARE_URL,
     LEVELS: LEVELS, ROT: ROT, rotFor: rotFor, dateKey: dateKey, parseKey: parseKey, dayNum: dayNum, addDays: addDays,
     dailyPick: dailyPick, dailyScene: dailyScene, sceneInfo: sceneInfo, sceneById: sceneById, order: order, levelOf: levelOf, byId: byId, tokens: tokens, grade: grade, gradeBest: gradeBest, starsFor: starsFor, numWords: numWords,
     streakInfo: streakInfo, badges: badges, canStamp: canStamp, addStamp: addStamp, monthGrid: monthGrid

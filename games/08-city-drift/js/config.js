@@ -6,7 +6,7 @@
   var G = root.G = root.G || {};
 
   G.CONFIG = {
-    version: 'v0.4.1',
+    version: 'v0.4.2',
     hubUrl: '../../index.html',
     masterVolume: 0.5,
 

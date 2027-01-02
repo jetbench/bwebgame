@@ -29,14 +29,16 @@
   }
   G.fx = {
     /** x, y 에서 n 개 터뜨림 (기본: 화면 가운데 위) */
-    burst: function (n, x, y, stars) {
+    /** (v0.2) pal = 색 배열 (별 수·금색 도장마다 다름). 없으면 기본 */
+    burst: function (n, x, y, stars, pal) {
+      G.fx.last = { n: n, stars: !!stars, pal: pal || COLORS };   // 검사용
       if (!c || reduce) return;
       if (!running) size();
       x = x == null ? innerWidth / 2 : x; y = y == null ? innerHeight * 0.35 : y;
       for (var i = 0; i < n; i++) {
         var a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 250 + Math.random() * 420;
         parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - 0.5) * 12,
-          s: 7 + Math.random() * 7, col: COLORS[i % COLORS.length], life: 1.4 + Math.random() * 0.8, star: stars && i % 3 === 0 });
+          s: 7 + Math.random() * 7, col: (pal || COLORS)[i % (pal || COLORS).length], life: 1.4 + Math.random() * 0.8, star: stars && i % 3 === 0 });
       }
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
     },
