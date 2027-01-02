@@ -491,6 +491,7 @@
   /* ───────── 위기 카드 ───────── */
   function eventCard(id, sleepWake, next) {
     busy = true;
+    var shownAt = now();   // (v0.3.1) 동면 점프를 탭(pointerdown)으로 넘기면 같은 탭의 click 이 곧 뜬 카드 선택지에 떨어질 수 있음 → 카드가 뜬 뒤 300ms 안 click 무시
     var c = Sim.findCard(id);
     if (SV.audio) SV.audio.crisis();
     var h = '<img class="pyo" style="width:64px;height:64px" src="assets/pyo/01-surprised.png" alt="">' + (sleepWake ? '<span class="tag">💤 자는 동안 생긴 일</span>' : '<span class="tag" style="background:rgba(255,122,138,0.22);color:#ffc2cb">⚠ 위기</span>') +
@@ -502,13 +503,15 @@
     });
     modal(h);
     $ui.querySelectorAll('[data-o]').forEach(function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (e) {
+        if ((now() - shownAt) * 1000 < CARD_GUARD_MS) { if (e) { e.preventDefault(); e.stopPropagation(); } return; }
         var i = +b.getAttribute('data-o'), o = c.opts[i];
         if (o.game) playMini(o.game, function (score) { result(c, i, score, next); });
         else result(c, i, 1, next);
       });
     });
   }
+  var CARD_GUARD_MS = 300;   // (v0.3.1) 카드 뜬 뒤 입력 무시 시간
   function gameName(g) { return { meteor: '방어막', fire: '불 끄기', fix: '타이밍 수리' }[g]; }
   function needStr(n) { var s = []; for (var k in n) s.push(SV.RES_NAME[k] + ' ' + n[k]); return s.join(', '); }
   function result(c, i, score, next) {

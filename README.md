@@ -24,6 +24,7 @@ Original browser game collection built by the BWebGame team (planner, developer,
 | 08 | 버기 시티 드리프트 (Buggi City Drift, 가제) v0.4.1 | `games/08-city-drift/index.html` |
 | 09 | 버기 매일 영어 (Buggi Daily English) v0.1.1 | `games/09-daily-english/index.html` |
 | 10 | ~~버기 컬러 플로우~~ — 2027-01-03 종료 (빈 번호) | `games/10-color-flow/index.html` = 종료 안내 페이지 |
+| 11 | 버기 스포츠 대회 (Buggi Sports Cup) v0.1 | `games/11-buggi-sports/index.html` |
 
 ## 01 · 버기 스카이 레이드
 버기 비행기로 아침 하늘을 날며 태엽 군단을 쏘는 종스크롤 슈팅. 드래그로 움직이면 자동 발사, 색 아이템으로 무기 3색 Lv1~4(Lv3부터 윙맨), 보스 부위를 부수면 그 무기를 빼앗는 「부품 강탈」, 적 탄을 스쳐 채우는 연어 게이지(연어 돌진 + 폭탄 +1). 스테이지마다 중간보스·최종보스, 12스테이지, 첫 클리어마다 표하슬핑 도감 카드 1장. v0.2: 부위를 부수면 「강탈!」 도장과 함께 부품이 버기에게 날아와 붙고, 매일 바뀌는 「오늘의 비행」(하루 한 맵, 오늘 최고 점수)과 결과 공유 카드.
@@ -67,6 +68,12 @@ Original browser game collection built by the BWebGame team (planner, developer,
 
 - **조작**: 🔊 듣기 / 🐢 천천히 / 단어 톡 = 그 단어만, 버기 말풍선 🔊 = 상대 대사 다시, 🎤 따라 말하기(누를 때만 마이크 권한). PC: L 듣기, S 천천히, B 버기 대사, Space·R 말하기, Enter 다음, Esc 뒤로, M 소리.
 - 설계: `docs/GDD.md` 9번, 상황 은행 `games/09-daily-english/js/scenes.js`(끝에만 붙이기), 단위 테스트 `node games/09-daily-english/tools/unit-test.js`(은행·결정성·채점·출석 63항목), 화면 확인 `node games/09-daily-english/tools/play-check.js`(인식·읽어 주기 목, 스샷 `docs/daily-english-shots/`).
+
+## 11 · 버기 스포츠 대회
+버기 컵에 나가 높이뛰기 → 달리기 100m → 컬링 과녁 3투 → 시상대. 높이뛰기는 꾹 눌러 달리다 선에서 손을 떼고(타이밍) 꼭대기에서 한 번 더 탭해 젖히기, 달리기는 박자 링에 맞춰 좌우 번갈아 탭(한 박자에 한 발 — 마구 연타보다 박자가 빠름, 「꾹 누르기 리듬」 모드도), 컬링은 당겼다 놓아 던지고 문질러 스위핑. 고스트·「금메달까지 0.12초」·탭 한 번 다시, 노란 버기·버카·도토리·솜솜과 종이 시상대, 매일 「오늘의 기록 도전」(조건 하나, 첫 대회만 공식, 이모지 한 줄).
+
+- **조작**: 높이뛰기 꾹/떼기 · 탭(PC Space·↑). 달리기 왼쪽·오른쪽 반 화면(PC ←→·A D, 꾹 누르기 모드는 Space 누름·뗌). 컬링 끌어 당기기 · 문지르기(PC ←→ 조준, Space 꾹 세기, 미끄러질 때 Space 연타). P·Esc 일시정지, M 소리, 결과 화면 Space·R 다시 / Enter 다음.
+- 설계: `docs/GDD.md` 11번, 봇: `node games/11-buggi-sports/tools/bot-sim.js 1000 --json docs/bot/buggi-sports.json`, 화면 확인: `node tools/sprint29-check.js`.
 
 ## 실행
 - `index.html`(허브)이나 `games/01-sky-raid/index.html`을 더블클릭하면 브라우저에서 바로 실행된다(file://).

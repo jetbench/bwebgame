@@ -51,7 +51,7 @@ window.BUGGI_GAMES = [
     titleEn: 'Buggi Star Voyage',
     desc: '버기 혼자 우주선을 타고 태양계 끝까지! 산소·물·식량·전력을 지키고, 동면 캡슐로 먼 길을 건너고, 진짜 행성 자료로 그려진 행성에 내려가 탐험해요. 깨어서 가면 혜성·오로라 같은 관측 순간을 만나 항해 일지 스티커를 모아요(v0.3).',
     tags: ['교육', '우주 생존', '행성 도감', '탐험'],
-    version: 'v0.3',
+    version: 'v0.3.1',
     playtime: '약 20~30분',
     href: 'games/04-star-voyage/index.html',
     preview: 'star-voyage',
@@ -78,7 +78,7 @@ window.BUGGI_GAMES = [
     titleEn: 'Buggi Quest: Level Up',
     desc: '어두운 판타지 핵앤슬래시. 기사·마법사·요정으로 괴물 무리를 쓸어요. 랜덤 장비·+10 강화·격리 경보·매일 「오늘의 보스」(PC 전용).',
     tags: ['PC 전용', 'RPG', '핵앤슬래시', '다크 판타지', '격리 경보', '오늘의 보스'],
-    version: 'v0.6.1',
+    version: 'v0.6.2',
     playtime: '한 번 3~5분 · 이어하기',
     href: 'games/06-buggi-quest/index.html',
     preview: 'buggi-quest',
@@ -112,5 +112,19 @@ window.BUGGI_GAMES = [
     preview: 'daily-english',
     thumb: 'games/09-daily-english/assets/thumb.svg',
     daily: '오늘의 상황'
+  },
+  {
+    no: 11,
+    status: 'live',
+    title: '버기 스포츠 대회',
+    titleEn: 'Buggi Sports Cup',
+    desc: '버기 컵에 나가요! 꾹 눌러 달려 선에서 떼는 높이뛰기, 박자 링에 맞춰 좌우를 번갈아 탭하는 100m 달리기(꾹 누르기 리듬 모드도), 당겼다 놓고 문질러 스위핑하는 컬링 과녁 3투. 고스트·「금메달까지 0.12초」·한 번 탭 다시, 노란 버기·버카와 시상대, 매일 「오늘의 기록 도전」.',
+    tags: ['스포츠 대회', '타이밍', '리듬 달리기', '컬링', '고스트'],
+    version: 'v0.1',
+    playtime: '대회 한 판 약 2분',
+    href: 'games/11-buggi-sports/index.html',
+    preview: 'buggi-sports',
+    thumb: 'games/11-buggi-sports/assets/thumb.svg'
   }
+
 ];
